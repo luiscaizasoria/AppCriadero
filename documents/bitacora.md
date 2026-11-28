@@ -2,6 +2,16 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`.
 
+## 2026-11-28 sesión 1
+- Hecho: push de `0a6366b`, `8c2c70d` y `177380a` (aprobado); rama igual al remoto. Sin cambios de código; commit local de esta documentación, sin push.
+- Medido en el Worker de pruebas (plan Free, límite 10 ms de CPU) con `wrangler tail`: `/auth/google` 5 ms; `/auth/register` 24 ms (2 muestras); `/auth/verification/verify` 3 ms; `/auth/login` 15 ms; `/auth/verification/resend` 6 ms. Sin 1102, 5xx ni excepciones.
+- Estimado (una o dos muestras por petición): del registro, PBKDF2 ~13 ms, SMTP ~5 ms y resto ~6 ms.
+- PBKDF2 en 100000 iteraciones, el tope de Workers; se guardan con el hash y pueden cambiarse sin invalidar contraseñas.
+- BLOQUEANTE antes de publicar: CPU de registro y login. A) Workers Paid (recomendada para publicar); B) bajar iteraciones y enviar el correo aparte (desaconsejada); C) derivar en el teléfono y Resend por HTTP (descartada por complejidad). El login por formulario se repite cada 60 min (sin refresco de token); Google evita el hash.
+- Teléfono: probados Google y registro con verificación por código. Pendiente: código mal escrito, bloqueo tras 5 intentos y los 19 puntos de `documents/ux/pendiente-en-telefono.md`.
+- Incidencia: la sesión de Cloudflare caducó y el tail se cayó; resuelto con `wrangler login` del usuario.
+- Próximo paso exacto: probar en el teléfono el código erróneo y el bloqueo; después los 19 puntos.
+
 ## 2026-11-27 sesión 1
 - Hecho (commits locales, sin push): `0a6366b` (bitácora y estado del 2026-11-26) y `8c2c70d` (3 tests de vinculación de Google, 5 casos); además, el commit de documentación de esta entrada. Remoto comprobado hasta `62ecd58`; sin secretos ni huella del keystore en archivos versionados.
 - Google funciona en el dev client; el `DEVELOPER_ERROR` era una SHA-1 mal copiada y ya está corregida.

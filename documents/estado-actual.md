@@ -1,10 +1,10 @@
 # Estado actual (resumen de sesión)
 
-Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-11-27.
+Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-11-28.
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; remoto hasta `62ecd58` (comprobado el 2026-11-27); los commits del 2026-11-27 son locales. Push solo con aprobación; sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; igual al remoto en `177380a` (comprobado el 2026-11-28): `0a6366b`, `8c2c70d` y `177380a` ya están en el remoto. Push solo con aprobación; sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. Expo por túnel (puerto 8090; URL solo en variables de sesión). Emulador, `/probar smoke` y `/probar completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
 ## Cambios recientes (2026-11-16 a 2026-11-26, en remoto)
@@ -23,8 +23,24 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - No existe recuperación de contraseña: pendiente antes de publicar.
 - Cada criadero tiene un solo dueño (`user_id`), sin miembros ni roles.
 
+## Mediciones de CPU en el Worker de pruebas (2026-11-28; plan Free, límite 10 ms)
+
+| Petición | CPU medida |
+|---|---|
+| `POST /auth/google` | 5 ms |
+| `POST /auth/register` (2 muestras) | 24 ms |
+| `POST /auth/verification/verify` | 3 ms |
+| `POST /auth/login` | 15 ms |
+| `POST /auth/verification/resend` | 6 ms |
+
+- Ninguna dio 1102, 5xx ni excepciones.
+- Reparto del registro, **estimado** (una o dos muestras por petición): PBKDF2 ~13 ms, SMTP ~5 ms, resto ~6 ms.
+- PBKDF2 está en 100000 iteraciones, el tope de Workers; las iteraciones se guardan con el hash y pueden cambiarse sin invalidar contraseñas.
+- Probado en el teléfono: Google y registro con verificación por código. Pendiente: código mal escrito y bloqueo tras 5 intentos, y los 19 puntos de `documents/ux/pendiente-en-telefono.md`.
+
 ## Pendiente antes de publicar
 
+- **BLOQUEANTE:** resolver la CPU del registro y del login. Opciones evaluadas: A) plan Workers Paid (**recomendada para publicar**); B) bajar iteraciones y enviar el correo en una segunda petición (desaconsejada); C) derivar la clave en el teléfono y usar Resend por HTTP (descartada por complejidad). El login por formulario se repite cada 60 min porque no hay refresco del token; Google evita el hash.
 - Recuperación de contraseña.
 - Auditoría de aislamiento entre criaderos.
 - Quitar `RECORD_AUDIO` del manifest si no se usa audio.
@@ -36,7 +52,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 | Módulo | API | Cliente app | Probado (Worker de pruebas) | Teléfono |
 |---|---|---|---|---|
-| Auth, criaderos, onboarding (`0012`, `0013`, `/auth/google`) | sí | sí | sí (datos 122/122) | email y contraseña sí; Google sí (2026-11-26); verificación por código: por confirmar |
+| Auth, criaderos, onboarding (`0012`, `0013`, `/auth/google`) | sí | sí | sí (datos 122/122) | email y contraseña sí; Google sí (2026-11-26); registro y verificación por código sí (2026-11-28); código erróneo y bloqueo: pendiente |
 | Jaulas (`0005`) y catálogos (42 ítems) | sí | `JaulaRepository.api.js`, `ConfiguracionRepository.api.js` | sí | sí (jaulas sin historial) |
 | Aves (`0006`), cuidados (`0007`), salud (`0008`), huevos (`0009`) | sí | repositorios y fachadas (sin `actualizarEstadoSaludAve`) | sí | no |
 | Genealogía y ciclo de vida (sin migración) | `GET /aves`, `GET .../evolucion` | `GenealogiaRepository`, `CicloVidaRepository` | sí (`80`, `81`) | no |
@@ -45,10 +61,10 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** en el teléfono, la verificación por código y los puntos de `documents/ux/pendiente-en-telefono.md`; medir la CPU de `/auth/google` y del registro con SMTP con `wrangler tail --env test --format json`.
+**Siguiente paso exacto:** en el teléfono, código mal escrito y bloqueo tras 5 intentos, y los puntos de `documents/ux/pendiente-en-telefono.md`; antes de publicar, decidir la solución de CPU (bloqueante).
 
-1. Teléfono: verificación por código, puntos 1-19 de `documents/ux/pendiente-en-telefono.md` y fase 6.
-2. Ambientes: dominio propio y Resend; medir CPU del SMTP; centinela de `api/wrangler.jsonc`; secretos por stdin solo con orden expresa.
+1. Teléfono: código mal escrito y bloqueo tras 5 intentos, puntos 1-19 de `documents/ux/pendiente-en-telefono.md` y fase 6.
+2. Ambientes: dominio propio y Resend; centinela de `api/wrangler.jsonc`; secretos por stdin solo con orden expresa.
 3. `/probar completo` verde del paquete (sin ejecutar); notas de variables en `api/.dev.vars.example`, `pruebas/.entorno.local.example` y `pruebas/README.md`.
 4. Luego fotos en R2, `/auth/me`, refresh token, recuperación de contraseña, producción, zona horaria local y retiro de SQLite con respaldo.
 
@@ -64,7 +80,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Inicio: sin lector de negocio en SQLite en modo API salvo fotos (R2) y `obtenerEvolucionAve`; CPU en D1 real sin medir. Fallo de red: Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran error con «Reintentar». Genealogía muestra texto, no `Alert`.
 - Bajas: V1 no libera la jaula al dar de baja (replicado). Finanzas: periodos en UTC como V1; `CREACION_POR_CORRECCION` solo cubierto por integración. Huevos: concurrencia sin probar. Reportes: `OrigenId` del CSV sale como UUID. Alertas: D-2 y D-3 abiertas.
 - Salud: «Guardar diagnóstico» sin `disabled`; finalizar tratamiento no escribe `RECUPERACION`. Fotos: R2 sin hacer; `foto_r2_key` guarda la ruta local.
-- Auth: correo por Gmail SMTP probado en real en pruebas (llega a spam; CPU sin medir); `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo; Google probado en teléfono (2026-11-26); la cuenta del usuario perdió su contraseña al vincular Google y no hay recuperación de contraseña (diseño); `/auth/me` pendiente; token de 60 min sin refresh; PBKDF2 a 100000 iteraciones: 13–20 ms de CPU. `shell-quote` crítico preexistente, solo de desarrollo (sin `npm audit fix`).
+- Auth: correo por Gmail SMTP probado en real en pruebas (llega a spam; CPU medida el 2026-11-28, ver arriba); `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo; Google probado en teléfono (2026-11-26); la cuenta del usuario perdió su contraseña al vincular Google y no hay recuperación de contraseña (diseño); `/auth/me` pendiente; token de 60 min sin refresh; PBKDF2 a 100000 iteraciones: registro y login superan los 10 ms de CPU (bloqueante). `shell-quote` crítico preexistente, solo de desarrollo (sin `npm audit fix`).
 
 ## Excepciones aprobadas a pantallas V1 (seis)
 
