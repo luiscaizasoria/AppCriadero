@@ -2,6 +2,11 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`.
 
+## 2026-11-28 sesión 2
+- Decisiones (usuario), motivo no gastar por ahora: Workers Free, CPU de registro y login como riesgo aceptado (deja de bloquear); sin dominio, Gmail SMTP (spam, 80 envíos/día; la app avisará); prueba cerrada de Play al terminar el desarrollo (12 testers, 14 días).
+- Orden: recuperación de contraseña, introducción para nuevos, fotos en R2, ficha de Play (privacidad en GitHub Pages), Google fuera de Testing, ambientes y despliegue. Por comprobar: si R2 exige método de pago.
+- Hecho: spec borrador `auth-recuperacion-contrasena.md`, sin código; remoto en `274785f`. Próximo paso exacto: responder las decisiones D1–D8.
+
 ## 2026-11-28 sesión 1
 - Hecho: push de `0a6366b`, `8c2c70d` y `177380a` (aprobado); rama igual al remoto. Sin cambios de código; commit local de esta documentación, sin push.
 - Medido en el Worker de pruebas (plan Free, límite 10 ms de CPU) con `wrangler tail`: `/auth/google` 5 ms; `/auth/register` 24 ms (2 muestras); `/auth/verification/verify` 3 ms; `/auth/login` 15 ms; `/auth/verification/resend` 6 ms. Sin 1102, 5xx ni excepciones.

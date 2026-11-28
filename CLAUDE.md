@@ -34,6 +34,11 @@ App móvil (React Native + Expo, V1 local con SQLite) en evolución a V2 **onlin
 - Orden del plan: (1) prueba final del usuario en el teléfono, (2) fotos en R2, (3) login con Google, (4) ambientes de pruebas y producción, (5) retiro de SQLite con respaldo.
 - **Fase UX CERRADA (2026-11-10):** variante «Pajarera tropical», fuentes Fredoka (títulos, botones, números) y Nunito (cuerpo), mascota SVG; dependencias añadidas: expo-font, expo-linear-gradient, react-native-svg y @expo-google-fonts/*. Reglas del tema: tokens en `src/theme/`, componentes en `src/components/`, máximo 2 degradados por pantalla, toques ≥44, contraste AA, sin verde ni amarillo como marca, avisos de éxito no bloqueantes (`Aviso`/`useAvisoExito`; los `Alert` de error y confirmación se mantienen). Lógica de negocio, datos, paridad y mensajes de error de las APIs no cambian; los cambios de texto o estructura rompen los flujos de `pruebas/movil`. Último `/probar completo` VERDE (2026-11-10, 29 PASO, 0 regresiones, 73,1 min). Detalle: `documents/ux/inventario-cambios.md`.
 
+## Decisiones del usuario (2026-11-28; sustituyen al «Orden del plan» anterior)
+
+- Todo gratis: Workers Free; CPU de registro (24 ms) y login (15 ms) como riesgo aceptado hasta una versión posterior. Sin dominio propio: Gmail SMTP (va a spam, 80 envíos/día; la app debe avisar de revisar spam). Prueba cerrada de Play al terminar el desarrollo (12 testers, 14 días).
+- Orden: 1) recuperación de contraseña, 2) introducción para usuarios nuevos, 3) fotos en R2 antes de producción, 4) ficha de Play Console en paralelo (privacidad en GitHub Pages), 5) Google fuera de Testing, 6) ambientes y despliegue. Por comprobar: si R2 exige método de pago.
+
 ## Fuera de alcance (no implementar sin orden expresa)
 
 - Sincronización SQLite ↔ D1, cola offline, resolución de conflictos, motor offline-first.

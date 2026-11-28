@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; igual al remoto en `177380a` (comprobado el 2026-11-28): `0a6366b`, `8c2c70d` y `177380a` ya están en el remoto. Push solo con aprobación; sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; remoto en `274785f` (comprobado el 2026-11-28). Push solo con aprobación; sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. Expo por túnel (puerto 8090; URL solo en variables de sesión). Emulador, `/probar smoke` y `/probar completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
 ## Cambios recientes (2026-11-16 a 2026-11-26, en remoto)
@@ -38,15 +38,22 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - PBKDF2 está en 100000 iteraciones, el tope de Workers; las iteraciones se guardan con el hash y pueden cambiarse sin invalidar contraseñas.
 - Probado en el teléfono: Google y registro con verificación por código. Pendiente: código mal escrito y bloqueo tras 5 intentos, y los 19 puntos de `documents/ux/pendiente-en-telefono.md`.
 
+## Decisiones del usuario (2026-11-28)
+
+- **Todo gratis:** se sigue en Workers Free. La CPU del registro (24 ms) y del login (15 ms) es un **riesgo aceptado** hasta encontrar otra alternativa en una versión posterior.
+- **Sin dominio propio:** el correo sigue por Gmail SMTP. Consecuencia: va a spam y el tope práctico es de 80 envíos al día. La app debe avisar de que se revise spam (sin implementar).
+- **Prueba cerrada de Play** pospuesta hasta terminar el desarrollo (Play exige 12 testers durante 14 días).
+- **Orden de trabajo:** 1) recuperación de contraseña; 2) introducción para usuarios nuevos; 3) fotos en R2 antes de producción; 4) ficha de Play Console en paralelo (política de privacidad en GitHub Pages); 5) Google fuera del modo Testing; 6) ambientes y despliegue.
+- **Por comprobar:** si activar R2 exige método de pago.
+
 ## Pendiente antes de publicar
 
-- **BLOQUEANTE:** resolver la CPU del registro y del login. Opciones evaluadas: A) plan Workers Paid (**recomendada para publicar**); B) bajar iteraciones y enviar el correo en una segunda petición (desaconsejada); C) derivar la clave en el teléfono y usar Resend por HTTP (descartada por complejidad). El login por formulario se repite cada 60 min porque no hay refresco del token; Google evita el hash.
+- CPU del registro y del login: **ya no es bloqueante** (riesgo aceptado). Alternativas evaluadas: Workers Paid, bajar iteraciones y enviar el correo aparte, o derivar la clave en el teléfono. El login por formulario se repite cada 60 min porque no hay refresco del token; Google evita el hash.
 - Recuperación de contraseña.
 - Auditoría de aislamiento entre criaderos.
 - Quitar `RECORD_AUDIO` del manifest si no se usa audio.
 - Perfil de producción de EAS y AAB.
 - Prueba cerrada de Play con 12 testers durante 14 días.
-- Dominio y Resend para evitar el spam.
 
 ## Módulos hechos (migraciones `0001`–`0013`; siguiente `0014`; paridad con V1 salvo alertas de Salud)
 
@@ -61,12 +68,12 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** en el teléfono, código mal escrito y bloqueo tras 5 intentos, y los puntos de `documents/ux/pendiente-en-telefono.md`; antes de publicar, decidir la solución de CPU (bloqueante).
+**Siguiente paso exacto:** responder las decisiones D1–D8 de `documents/specs/auth-recuperacion-contrasena.md` (borrador, sin implementar).
 
 1. Teléfono: código mal escrito y bloqueo tras 5 intentos, puntos 1-19 de `documents/ux/pendiente-en-telefono.md` y fase 6.
-2. Ambientes: dominio propio y Resend; centinela de `api/wrangler.jsonc`; secretos por stdin solo con orden expresa.
+2. Orden vigente: el de «Decisiones del usuario (2026-11-28)». En ambientes: centinela de `api/wrangler.jsonc`; secretos por stdin solo con orden expresa.
 3. `/probar completo` verde del paquete (sin ejecutar); notas de variables en `api/.dev.vars.example`, `pruebas/.entorno.local.example` y `pruebas/README.md`.
-4. Luego fotos en R2, `/auth/me`, refresh token, recuperación de contraseña, producción, zona horaria local y retiro de SQLite con respaldo.
+4. También pendientes: `/auth/me`, refresh token, zona horaria local y retiro de SQLite con respaldo.
 
 ## Incidencias recurrentes
 
@@ -80,7 +87,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Inicio: sin lector de negocio en SQLite en modo API salvo fotos (R2) y `obtenerEvolucionAve`; CPU en D1 real sin medir. Fallo de red: Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran error con «Reintentar». Genealogía muestra texto, no `Alert`.
 - Bajas: V1 no libera la jaula al dar de baja (replicado). Finanzas: periodos en UTC como V1; `CREACION_POR_CORRECCION` solo cubierto por integración. Huevos: concurrencia sin probar. Reportes: `OrigenId` del CSV sale como UUID. Alertas: D-2 y D-3 abiertas.
 - Salud: «Guardar diagnóstico» sin `disabled`; finalizar tratamiento no escribe `RECUPERACION`. Fotos: R2 sin hacer; `foto_r2_key` guarda la ruta local.
-- Auth: correo por Gmail SMTP probado en real en pruebas (llega a spam; CPU medida el 2026-11-28, ver arriba); `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo; Google probado en teléfono (2026-11-26); la cuenta del usuario perdió su contraseña al vincular Google y no hay recuperación de contraseña (diseño); `/auth/me` pendiente; token de 60 min sin refresh; PBKDF2 a 100000 iteraciones: registro y login superan los 10 ms de CPU (bloqueante). `shell-quote` crítico preexistente, solo de desarrollo (sin `npm audit fix`).
+- Auth: correo por Gmail SMTP probado en real en pruebas (llega a spam; CPU medida el 2026-11-28, ver arriba); `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo; Google probado en teléfono (2026-11-26); la cuenta del usuario perdió su contraseña al vincular Google y no hay recuperación de contraseña (diseño); `/auth/me` pendiente; token de 60 min sin refresh; PBKDF2 a 100000 iteraciones: registro y login superan los 10 ms de CPU (riesgo aceptado). `shell-quote` crítico preexistente, solo de desarrollo (sin `npm audit fix`).
 
 ## Excepciones aprobadas a pantallas V1 (seis)
 
