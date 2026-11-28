@@ -2,7 +2,7 @@
 
 ## Estado
 
-borrador (2026-11-28). **Nada implementado.** Las decisiones abiertas (D1–D8, al final) están sin responder; el texto describe la opción recomendada.
+revisada (2026-11-28). Decisiones D1–D8 aprobadas por el usuario (la opción recomendada en todas); el texto describe lo aprobado. En implementación.
 
 ## Base y alcance
 
@@ -34,9 +34,9 @@ Estado del código que condiciona el diseño:
 |---|---|---|---|
 | `reset_cooldown` (nuevo) | correo | 60 s | 1 |
 | `send_email` (compartido) | correo | 1 h | 5 |
-| `reset_email_day` (nuevo, D5) | correo | 24 h | 10 |
+| `reset_email_day` (nuevo, D5: aprobado) | correo | 24 h | 10 |
 | `send_ip` (compartido) | IP | 1 h | 15 |
-| `reset_global` (nuevo, D6) | `global` | 24 h | 30 |
+| `reset_global` (nuevo, D6: aprobado) | `global` | 24 h | 30 |
 | `send_global` (compartido) | `global` | 24 h | 80 |
 | `reset_verify_email` (nuevo) | correo | 10 min | 10 |
 | `reset_verify_ip` (nuevo) | IP | 1 h | 40 |
@@ -73,19 +73,19 @@ Orden en `reset`: validar campos y longitud → límites → buscar usuario → 
 | Marcador `NULL` (registrada con la bandera apagada) | Reemplaza la contraseña y marca `CODE` |
 | Inactiva, dada de baja o inexistente | No se envía nada; respuesta uniforme |
 
-### Solo Google (D1)
+### Solo Google (D1: aprobado, sí)
 
-- **Propuesta:** quien introduce el código demuestra que controla el correo y puede crear una contraseña. Resuelve el caso real de la cuenta que perdió su contraseña al vincular Google.
+- **Decisión:** quien introduce el código demuestra que controla el correo y puede crear una contraseña. Resuelve el caso real de la cuenta que perdió su contraseña al vincular Google.
 - **Riesgo:** el control del buzón basta para añadir una segunda forma de entrar, permanente, a una cuenta que hoy solo abre Google. Es relevante si el correo de la cuenta de Google no es Gmail y el buzón cambia de dueño o se ve comprometido sin comprometer Google. El titular solo se entera por el correo del código.
 - **Alternativa:** no permitirlo; la respuesta sigue siendo uniforme y no se envía código (o se envía un correo «tu cuenta entra con Google», que gasta cupo). Más estricta, pero quien pierda acceso a Google no recupera sus datos. Otra variante, crear la contraseña desde una sesión abierta con Google, necesita una pantalla y un endpoint autenticado y no ayuda si no puede entrar.
 
-### Sin verificar (D2)
+### Sin verificar (D2: aprobado, sí)
 
 El código prueba la propiedad del correo, así que se verifica la cuenta. Si un tercero registró ese correo, su contraseña queda reemplazada; una cuenta sin verificar no tiene datos porque nunca recibió token. La limpieza de cuentas sin verificar de más de 24 h no cambia.
 
-## Sesiones abiertas (D3)
+## Sesiones abiertas (D3: siguen hasta 60 min)
 
-- **Propuesta:** no revocar. Un token ya emitido sigue valiendo hasta 60 min. Sin cambios en el middleware ni lectura extra por petición.
+- **Decisión:** no revocar. Un token ya emitido sigue valiendo hasta 60 min. Sin cambios en el middleware ni lectura extra por petición.
 - **Riesgo:** si alguien entró con la contraseña robada, conserva el acceso hasta que venza su token; no puede renovarlo sin la contraseña nueva. Cambiar la contraseña tampoco desvincula Google.
 - **Alternativa:** columna `users.password_changed_at` y comprobación del `iat` en `jwtMiddleware`. Corta las sesiones al instante, pero añade una lectura a D1 en cada petición protegida, toca todos los routers y alarga la migración.
 
@@ -108,7 +108,7 @@ CREATE TABLE password_reset_codes (
 CREATE INDEX ix_password_reset_codes_expires_at ON password_reset_codes(expires_at);
 ```
 
-`rate_limits` se reutiliza. Tabla separada para no reconstruir `email_verification_codes`. Solo si D3 elige revocar: `ALTER TABLE users ADD COLUMN password_changed_at INTEGER`. La limpieza existente (`purgeExpired`) ya cubre las ventanas de 24 h.
+`rate_limits` se reutiliza. Tabla separada para no reconstruir `email_verification_codes`. D3 no añade columnas a `users`: la migración es solo aditiva. La limpieza existente (`purgeExpired`) ya cubre las ventanas de 24 h.
 
 ## Correo
 
@@ -144,10 +144,10 @@ Referencias medidas el 2026-11-28: login 15 ms, reenvío 6 ms, verificación 3 m
 
 | Petición | Estimado |
 |---|---|
-| `forgot`, cuenta existente (SMTP, sin PBKDF2) | 6–8 ms |
+| `forgot`, cuenta existente (SMTP, sin PBKDF2) | 6–8 ms (objetivo ≤ 8 ms) |
 | `forgot`, cuenta inexistente | 1–3 ms |
 | `reset`, código erróneo (sin PBKDF2) | 2–4 ms |
-| `reset`, código correcto (un PBKDF2) | 15–19 ms |
+| `reset`, código correcto (un PBKDF2) | 15–19 ms (objetivo ≤ 19 ms) |
 
 `waitUntil` mejora el tiempo de respuesta, pero su CPU cuenta en la misma petición.
 
@@ -157,7 +157,7 @@ Reglas para no superar lo que ya cuesta el registro:
 - Ningún envío de correo dentro de `reset` (D7).
 - Sin limpiezas oportunistas en estos dos endpoints.
 - Mismas 100.000 iteraciones.
-- Criterio de aceptación: medir con `wrangler tail`; `reset` por debajo de 24 ms, `forgot` por debajo de 10 ms y ningún 1102. El exceso de `reset` queda dentro del riesgo aceptado para registro y login.
+- Criterio de aceptación: medir con `wrangler tail`; `forgot` ≤ 8 ms, `reset` ≤ 19 ms y ningún 1102. El exceso de `reset` queda dentro del riesgo aceptado para registro y login.
 
 ## Pruebas
 
@@ -183,15 +183,15 @@ Reglas para no superar lo que ya cuesta el registro:
 
 Autenticación y correo: no existen en V1.
 
-## DECISIONES ABIERTAS
+## Decisiones (usuario, 2026-11-28)
 
-| N.º | Pregunta | Recomendación | Alternativa |
-|---|---|---|---|
-| D1 | ¿Una cuenta solo Google puede crear contraseña con el código? | Sí | No (quien pierda Google no recupera la cuenta) |
-| D2 | ¿Recuperar en una cuenta sin verificar la verifica? | Sí | No enviar código |
-| D3 | ¿Qué pasa con las sesiones abiertas? | Siguen hasta 60 min | Revocar: columna nueva y lectura en cada petición |
-| D4 | Tras cambiarla, ¿entra directo? | Sí | Volver a «Iniciar sesión» (otro PBKDF2, ~15 ms) |
-| D5 | ¿Tope diario de códigos por correo? | 10 en 24 h | Solo 5 por hora |
-| D6 | ¿Tope propio de recuperación dentro de los 80 envíos diarios? | Máximo 30, para no dejar sin registro | Cupo compartido sin tope propio |
-| D7 | ¿Correo de aviso «tu contraseña cambió»? | No por ahora (CPU y cupo) | Sí (~5 ms más y un envío) |
-| D8 | ¿Disponible con la bandera de verificación apagada? | Sí, si hay correo configurado | Solo con la bandera encendida |
+| N.º | Decisión |
+|---|---|
+| D1 | Una cuenta solo Google puede crear contraseña tras introducir el código |
+| D2 | Recuperar una cuenta sin verificar la deja verificada |
+| D3 | Las sesiones abiertas siguen hasta 60 min |
+| D4 | Tras cambiar la contraseña entra directo |
+| D5 | Máximo 10 códigos en 24 h por correo |
+| D6 | Máximo 30 envíos de recuperación en 24 h, dentro de los 80 diarios |
+| D7 | Sin correo de aviso de cambio |
+| D8 | Funciona con la verificación apagada si hay correo configurado |
