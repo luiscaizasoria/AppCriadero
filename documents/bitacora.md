@@ -2,6 +2,31 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`.
 
+## 2026-11-26 sesión 1
+- Hecho: `3ea9f37` (`GOOGLE_CLIENT_IDS` con el ID Web, público, en `env.test`, desplegado con `--env test`; `POST /auth/google` con token inválido responde 401 `INVALID_GOOGLE_TOKEN`; variables públicas de EAS en entorno development) y `62ecd58` (log de diagnóstico solo en `__DEV__`, en `src/api/googleAuth.js`). Empujados con aprobación; rama igual al remoto.
+- Hecho: build de desarrollo de Android con EAS terminado (paquete `com.luiscaizasoria.micriadero`). Previo: typecheck OK, unitarias 433/433, `expo-doctor` 21/21.
+- Incidencia: el primer intento de Google falló con `DEVELOPER_ERROR` (10) sin llegar al Worker. La huella del cliente Android dada en un informe previo estaba mal transcrita; se entregó la correcta, el usuario corrigió el cliente en Google Cloud y el login funcionó en el teléfono (`POST /auth/google` y `GET /criaderos` Ok).
+- Verificación de solo lectura en pruebas: sin cruces de datos entre cuentas, sin correos duplicados, 0 triggers; alta por Google o formulario no crea criaderos, jaulas ni aves. Tests de autenticación 82/82 y `criadero.list` 2/2; integración y `/probar datos` no ejecutados hoy.
+- Incidencia: la cuenta del usuario perdió su contraseña al vincular Google (diseño: marcador NULL); sin recuperación de contraseña. Vitest falla si el cwd lleva la unidad en minúscula; Node era v24 (validar con Node 22).
+- Decisión: logs de Google solo en `__DEV__`; motivo: ver el código nativo sin dejarlo en producción.
+- Decisión: commits y push aprobados por el usuario; motivo: pedido expreso.
+- Pendiente: decidir los tests propuestos, no escritos (Google y luego registro: 409 y una sola fila; vincular y login con mayúsculas; integración: tras vincular, mismo criadero y jaulas); probar en teléfono lo restante de verificación y `documents/ux/pendiente-en-telefono.md`; commit de bitácora y estado solo si el usuario lo pide. Servicios en marcha: Expo dev client por túnel y `wrangler tail --env test` (caducan con la sesión).
+- Próximo paso exacto: decidir si se escriben los tests propuestos; luego ambientes (dominio propio y Resend), fotos en R2, `/auth/me`, refresh token y recuperación de contraseña.
+
+## 2026-11-24 sesión 1
+- Hecho: pushes aprobados hasta `a5972ac`: `84a945d` (parches de Expo SDK 57), `2a103ff` (icono 1024 y `app.json` sin `navigationBarColor`), `1857e6f` (plugin de Google quitado), `f499654` (librería 16.1.5), `467417e` (expo-dev-client), `8b0aa69` (`eas.json`), `e35056d` y `4972352` (docs), `e223480` (correo por Gmail SMTP), `f20641d` (`.gitignore`), `af4be54`, `6ff16a1` (variables de `env.test`) y `a5972ac` (docs).
+- Hecho: correo real comprobado en el Worker de pruebas (plan Free, 2,7 s): registro 201, código erróneo 400, reenvío 429, código válido 200, reregistro 409; cuenta desechable limpiada; bandera de verificación encendida solo en pruebas; el correo llega a spam. Flujo `102-verificar-correo` VERDE (101 s) y movido a `completo/` (`9e94a46`).
+- Hecho: renombrado a MiCriadero en `45ae343` (config y paquete de Android), `c6016f8` (textos y correo), `59b3886` (pruebas) y `65dda79` (docs); se conservan slug, EAS, Workers, bases D1, SQLite y claves.
+- Resultado: `expo-doctor` 21/21; typecheck OK; unitarias 433/433; integración 228/228; `/probar datos` 122/122 sin omitidos; `/probar smoke` VERDE tras reinicio en frío del emulador; `/probar completo` del paquete sin ejecutar.
+- Incidencias: `adb` colgado dos veces (25 procesos), parados con permiso; el túnel de Expo no conectaba por ello; la unitaria «80 envíos por día» falló una vez por el límite de 5 s y pasa suelta.
+- Decisión: plugin de Google fuera de `app.json`; motivo: sin opciones aplica Firebase y rompe el build sin `google-services.json`.
+- Decisión: librería de Google fijada en 16.1.5 exacta; motivo: validada por el usuario con Expo 57 y RN 0.86.3.
+- Decisión: cliente SMTP propio en vez de librería; motivo: no añadir dependencias sin aprobación (worker-mailer queda como alternativa viable).
+- Decisión: `api/wrangler.jsonc` sin cambios por ahora (regla: siempre `--env test`); motivo: su nivel superior apunta a desarrollo y las pruebas locales dependen de él; se resuelve en la fase de ambientes.
+- Decisión: renombrar antes de crear keystore y cliente OAuth Android; motivo: el paquete cambia y así no hay nada que invalidar.
+- Pendiente: aprobar el push de 6 commits (`1ded2f4`, `9e94a46`, `45ae343`, `c6016f8`, `59b3886`, `65dda79`); ID Web de Google para `env.test`; pasos manuales de Google y build de desarrollo con EAS; dominio propio y Resend; CPU del SMTP; `shell-quote` (solo desarrollo); prueba en teléfono (puntos 1-19 de `documents/ux/pendiente-en-telefono.md`).
+- Próximo paso exacto: aprobar el push de los 6 commits y entregar el ID de cliente Web de Google para `GOOGLE_CLIENT_IDS` de `env.test`.
+
 ## 2026-11-17 sesión 1
 - Hecho: push `c9ea633..354e168` (7 commits en remoto, aprobado). Commits locales sin push: `f15a867` (Google exige verificación por código y anula la contraseña al vincular; migración `0013`, `users.email_verified_via`), `07f4248` (`--sin-verificar` en `pruebas/movil`; flujo `102` omitido sin secreto; `95` y `96` con scroll hacia arriba) y `f98647c` (docs y CLAUDE.md: migraciones `0001`–`0013`, siguiente `0014`).
 - Hecho sin commit, a la espera del visto bueno al diff: librería de Google Sign-In (paquete con ámbito `react-native-google-signin`) ^17.0.0 en `package.json` y `package-lock.json`, y plugin en `app.json` sin opciones.
