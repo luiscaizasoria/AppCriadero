@@ -325,6 +325,15 @@ export default function VerificarCorreoScreen({
             testID="pantalla-verificar-correo"
         >
 
+            <View style={estilos.spam}>
+                <Aviso
+                    mensaje="Revisa también la carpeta de spam."
+                    tono="info"
+                    duracion={0}
+                    testID="verificar-aviso-spam"
+                />
+            </View>
+
             {
                 hayCodigo ?
                 <CampoTexto
@@ -441,6 +450,10 @@ const estilos = StyleSheet.create({
     },
 
     exito: {
+        marginBottom: spacing.md
+    },
+
+    spam: {
         marginBottom: spacing.md
     }
 

@@ -150,6 +150,22 @@ export default function LoginScreen({
                 {...v.props('password')}
             />
 
+            <View style={estilos.olvide}>
+
+                <Boton
+                    titulo="¿Olvidaste tu contraseña?"
+                    variante="terciario"
+                    onPress={
+                        () => navigation.navigate(
+                            'RecuperarContrasena',
+                            { email: email.trim() }
+                        )
+                    }
+                    testID="login-olvide"
+                />
+
+            </View>
+
             <MensajeError mensaje={error} />
 
             <Boton
@@ -182,6 +198,10 @@ export default function LoginScreen({
 
 
 const estilos = StyleSheet.create({
+
+    olvide: {
+        marginBottom: spacing.sm
+    },
 
     principal: {
         marginTop: spacing.sm

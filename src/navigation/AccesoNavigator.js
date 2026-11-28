@@ -1,8 +1,22 @@
 import React from 'react';
 
 import {
+    View,
+    Platform,
+    StatusBar,
+    StyleSheet
+} from 'react-native';
+
+import {
     createNativeStackNavigator
 } from '@react-navigation/native-stack';
+
+import {
+    spacing
+} from '../theme';
+
+import Aviso from '../components/Aviso';
+import useAvisoExito from '../components/useAvisoExito';
 
 import LoginScreen
 from '../screens/acceso/LoginScreen';
@@ -16,12 +30,24 @@ from '../screens/acceso/VerificarCorreoScreen';
 import CambiarCorreoScreen
 from '../screens/acceso/CambiarCorreoScreen';
 
+import RecuperarContrasenaScreen
+from '../screens/acceso/RecuperarContrasenaScreen';
+
+import NuevaContrasenaScreen
+from '../screens/acceso/NuevaContrasenaScreen';
+
 import SeleccionCriaderoScreen
 from '../screens/acceso/SeleccionCriaderoScreen';
 
 
 const Stack =
     createNativeStackNavigator();
+
+
+const INSET_SUPERIOR =
+    Platform.OS === 'android'
+        ? (StatusBar.currentHeight || 24)
+        : 48;
 
 
 /**
@@ -33,55 +59,118 @@ export default function AccesoNavigator({
     autenticado
 }) {
 
+    // Vive aquí porque al cambiar la contraseña se entra directo y las pantallas
+    // sin sesión se desmontan; este navegador sigue montado.
+    const exito = useAvisoExito();
+
+
     return (
 
-        <Stack.Navigator
-            screenOptions={{
-                headerShown: false
-            }}
-        >
+        <View style={estilos.contenedor}>
+
+            <Stack.Navigator
+                screenOptions={{
+                    headerShown: false
+                }}
+            >
+
+                {
+                    autenticado
+                        ? (
+
+                            <Stack.Screen
+                                name="SeleccionCriadero"
+                                component={SeleccionCriaderoScreen}
+                            />
+
+                        )
+                        : (
+
+                            <>
+
+                                <Stack.Screen
+                                    name="Login"
+                                    component={LoginScreen}
+                                />
+
+                                <Stack.Screen
+                                    name="Registro"
+                                    component={RegistroScreen}
+                                />
+
+                                <Stack.Screen
+                                    name="VerificarCorreo"
+                                    component={VerificarCorreoScreen}
+                                />
+
+                                <Stack.Screen
+                                    name="CambiarCorreo"
+                                    component={CambiarCorreoScreen}
+                                />
+
+                                <Stack.Screen
+                                    name="RecuperarContrasena"
+                                    component={RecuperarContrasenaScreen}
+                                />
+
+                                <Stack.Screen
+                                    name="NuevaContrasena"
+                                >
+                                    {
+                                        props => (
+                                            <NuevaContrasenaScreen
+                                                {...props}
+                                                onActualizada={
+                                                    () => exito.mostrar('Contraseña actualizada')
+                                                }
+                                            />
+                                        )
+                                    }
+                                </Stack.Screen>
+
+                            </>
+
+                        )
+                }
+
+            </Stack.Navigator>
 
             {
-                autenticado
-                    ? (
-
-                        <Stack.Screen
-                            name="SeleccionCriadero"
-                            component={SeleccionCriaderoScreen}
-                        />
-
-                    )
-                    : (
-
-                        <>
-
-                            <Stack.Screen
-                                name="Login"
-                                component={LoginScreen}
-                            />
-
-                            <Stack.Screen
-                                name="Registro"
-                                component={RegistroScreen}
-                            />
-
-                            <Stack.Screen
-                                name="VerificarCorreo"
-                                component={VerificarCorreoScreen}
-                            />
-
-                            <Stack.Screen
-                                name="CambiarCorreo"
-                                component={CambiarCorreoScreen}
-                            />
-
-                        </>
-
-                    )
+                exito.aviso ?
+                <View
+                    style={estilos.aviso}
+                    pointerEvents="none"
+                >
+                    <Aviso
+                        titulo={exito.aviso.titulo}
+                        tono="exito"
+                        duracion={0}
+                        testID="acceso-aviso"
+                    />
+                </View>
+                : null
             }
 
-        </Stack.Navigator>
+        </View>
 
     );
 
 }
+
+
+const estilos = StyleSheet.create({
+
+    contenedor: {
+        flex: 1
+    },
+
+    aviso: {
+        position: 'absolute',
+        top: INSET_SUPERIOR + spacing.sm,
+        left: spacing.pantalla,
+        right: spacing.pantalla,
+        zIndex: 20,
+        elevation: 6
+    }
+
+});

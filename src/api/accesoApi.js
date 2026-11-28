@@ -134,6 +134,45 @@ export async function changeEmail({
 }
 
 
+// Responde igual exista o no la cuenta: { expiresIn, resendAfterSeconds }.
+export async function solicitarRecuperacion({
+    email
+}) {
+
+    const data = await apiFetch(
+        '/api/v1/auth/password/forgot',
+        {
+            method: 'POST',
+            auth: false,
+            body: { email }
+        }
+    );
+
+    return data;
+
+}
+
+
+export async function restablecerContrasena({
+    email,
+    code,
+    password
+}) {
+
+    const data = await apiFetch(
+        '/api/v1/auth/password/reset',
+        {
+            method: 'POST',
+            auth: false,
+            body: { email, code, password }
+        }
+    );
+
+    await guardarSesion(data);
+
+}
+
+
 export async function listarCriaderos() {
 
     const data = await apiFetch('/api/v1/criaderos');
