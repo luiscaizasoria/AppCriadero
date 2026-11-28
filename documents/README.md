@@ -32,6 +32,7 @@ Ante una contradicción prevalece, de mayor a menor:
 | `documents/arquitectura/` | `arquitectura-v2.md` (arquitectura online-first, identidad, riesgos), `modelo-datos-v2.md` (estado real de D1 y borrador del modelo futuro) y `roadmap-v2.md` (siete fases) |
 | `documents/referencia-v1/` | `baseline-v1.md` (funciones y restricciones de V1) y `analisis-v1-mapeo-api.md` (análisis de V1 y mapeo repositorio → endpoint; el Anexo B es literal) |
 | `documents/specs/` | Una spec por módulo (`aves`, `catalogos`, `jaulas`, `cuidados-jaula`, `salud`, `huevos`, `genealogia`, `ciclo-vida`, `bajas`, `finanzas`, `clientes`, `reportes`, `alertas` e `inicio`), `alertas-del-dia.md` (alertas de Salud solo el día del plazo; excepción a la paridad, 2026-11-16), `auth-verificacion-google.md` (verificación de cuenta por código y login con Google) y `plantilla-spec.md` (plantilla ligera) |
+| `documents/specs/auth-recuperacion-contrasena.md` | Borrador (sin implementar): recuperar o crear contraseña con código por correo; decisiones D1–D8 abiertas |
 | `documents/ux/inicio-navegable.md` | Fase UX: Inicio navegable, cada tarjeta o métrica abre su destino dentro de la pila de Inicio (2026-11-16) |
 | `documents/ux/colores-estado.md` | Fase UX: colores por estado en tarjetas de jaulas y aves, contraste AA (2026-11-16) |
 | `documents/ux/inventario-actual.md` | Fase UX: inventario de pantallas, componentes y estados de la app antes de los cambios |
