@@ -2,6 +2,16 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`.
 
+## 2026-11-27 sesión 1
+- Hecho (commits locales, sin push): `0a6366b` (bitácora y estado del 2026-11-26) y `8c2c70d` (3 tests de vinculación de Google, 5 casos); además, el commit de documentación de esta entrada. Remoto comprobado hasta `62ecd58`; sin secretos ni huella del keystore en archivos versionados.
+- Google funciona en el dev client; el `DEVELOPER_ERROR` era una SHA-1 mal copiada y ya está corregida.
+- Verificado en vivo: formulario sin verificar y luego Google vincula a la misma cuenta y anula la contraseña. Entrar con Google no crea criaderos ni datos.
+- Resultado (Node 24): typecheck OK; unitarias 433/433; integración 233/233; `/probar datos` 122/122, sin fugas. La prueba de 80 envíos por día no falló (~1,1 s): límite sin cambios.
+- Regla de migraciones: ya decía «siguiente `0014`» desde `4972352`; sin cambio. `CLAUDE.md` con 155 líneas.
+- No existe recuperación de contraseña: pendiente antes de publicar. Cada criadero tiene un solo dueño (`user_id`), sin miembros ni roles.
+- Pendiente antes de publicar: auditoría de aislamiento entre criaderos; quitar `RECORD_AUDIO` del manifest si no se usa audio; perfil de producción de EAS y AAB; prueba cerrada de Play con 12 testers durante 14 días; dominio y Resend para evitar spam.
+- Próximo paso exacto: prueba en el teléfono (`documents/ux/pendiente-en-telefono.md` y verificación por código) y medición de CPU de `/auth/google` y del registro con SMTP.
+
 ## 2026-11-26 sesión 1
 - Hecho: `3ea9f37` (`GOOGLE_CLIENT_IDS` con el ID Web, público, en `env.test`, desplegado con `--env test`; `POST /auth/google` con token inválido responde 401 `INVALID_GOOGLE_TOKEN`; variables públicas de EAS en entorno development) y `62ecd58` (log de diagnóstico solo en `__DEV__`, en `src/api/googleAuth.js`). Empujados con aprobación; rama igual al remoto.
 - Hecho: build de desarrollo de Android con EAS terminado (paquete `com.luiscaizasoria.micriadero`). Previo: typecheck OK, unitarias 433/433, `expo-doctor` 21/21.
