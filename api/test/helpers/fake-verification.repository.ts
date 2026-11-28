@@ -24,7 +24,9 @@ export class FakeVerificationRepository implements VerificationRepository {
   codes = new Map<string, CodeRow>();
 
 
-  constructor(private users: FakeAuthRepository){}
+  constructor(private users: FakeAuthRepository){
+    users.alCambiarCorreo.push((userId) => this.codes.delete(userId));
+  }
 
 
   async upsertCode(data: {
@@ -78,16 +80,27 @@ export class FakeVerificationRepository implements VerificationRepository {
   }
 
 
-  async completeVerification(userId: string): Promise<void> {
+  async completeVerification(userId: string, email: string): Promise<boolean> {
 
-    const user = this.users.users.find(x => x.id === userId);
+    // Espejo del SQL: nada cambia si la cuenta ya no tiene ese correo.
+    const user = this.users.users.find(
+      x => x.id === userId && x.email === email
+    );
 
-    if(user && user.email_verified_at === null){
+    if(!user){
+      return false;
+    }
+
+    const cambia = user.email_verified_at === null;
+
+    if(cambia){
       user.email_verified_at = "2026-01-01 00:00:00";
       user.email_verified_via = "CODE";
     }
 
     this.codes.delete(userId);
+
+    return cambia;
 
   }
 

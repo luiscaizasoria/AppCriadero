@@ -62,12 +62,20 @@ export class FakeAuthRepository implements AuthRepository {
   }
 
 
-  async linkGoogle(userId: string, googleSub: string): Promise<boolean> {
+  /** Los fakes de codigos se apuntan aqui: espejo del borrado al cambiar de correo. */
+  alCambiarCorreo: Array<(userId: string) => void> = [];
+
+
+  async linkGoogle(
+    userId: string,
+    email: string,
+    googleSub: string
+  ): Promise<boolean> {
 
     await Promise.resolve();
 
     const user = this.users.find(
-      x => x.id === userId && !x.google_sub
+      x => x.id === userId && x.email === email && !x.google_sub
     );
 
     if(!user){
@@ -168,6 +176,7 @@ export class FakeAuthRepository implements AuthRepository {
 
     if(user){
       user.email = email;
+      this.alCambiarCorreo.forEach(borrar => borrar(userId));
     }
 
   }

@@ -12,8 +12,8 @@ let estado = null; // { activa: boolean, motivo }
 async function detectar() {
     if (estado) return estado;
     if (!secretoVerificacion()) return (estado = { activa: false, motivo: 'sin VERIFICATION_BYPASS_SECRET en el PC' });
-    // Un registro sin cabeceras devuelve token solo si la bandera esta apagada (cuenta desechable, la limpia el ejecutor).
-    const sonda = await http('POST', '/api/v1/auth/register', { body: { nombre: 'verif-sonda', email: `verif-${sufijo}-sonda@${DOMINIO}`, password: claveAleatoria() } });
+    // Con la cabecera de codigo de prueba no se envia correo; devuelve token solo si la bandera esta apagada (cuenta desechable, la limpia el ejecutor).
+    const sonda = await http('POST', '/api/v1/auth/register', { body: { nombre: 'verif-sonda', email: `verif-${sufijo}-sonda@${DOMINIO}`, password: claveAleatoria() }, testCode: true });
     if (sonda.data?.accessToken) return (estado = { activa: false, motivo: 'EMAIL_VERIFICATION_REQUIRED apagada en el Worker' });
     return (estado = { activa: true, motivo: '' });
 }

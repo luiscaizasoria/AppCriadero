@@ -229,6 +229,62 @@ describe("AuthService verificacion de cuenta", () => {
   });
 
 
+  const cambioDeCorreo = {
+    email: registro.email,
+    password: registro.password,
+    nuevoEmail: "victima@test.com"
+  };
+
+
+  it("debe invalidar el codigo anterior al cambiar el correo aunque el nuevo no se emita", async () => {
+
+    const { service, users, codes, limits, reloj } = crear();
+
+    await service.register(registro);
+    limits.rows.set("send_global|global", { windowStart: reloj.ahora, count: 80 });
+
+    expect(await service.changeEmail(cambioDeCorreo)).toMatchObject({ error: "RATE_LIMITED" });
+    expect(codes.codes.size).toBe(0);
+    expect(await service.verifyEmail({ email: "victima@test.com", code: "123456" }))
+      .toMatchObject({ error: "INVALID_VERIFICATION_CODE" });
+    expect(users.users[0].email_verified_at).toBeNull();
+
+  });
+
+
+  it("debe no aceptar en el correo nuevo un codigo emitido para el anterior", async () => {
+
+    const { service, users, codes } = crear();
+
+    await service.register(registro);
+    users.users[0].email = "victima@test.com";
+
+    expect(codes.codes.size).toBe(1);
+    expect(await service.verifyEmail({ email: "victima@test.com", code: "123456" }))
+      .toMatchObject({ error: "INVALID_VERIFICATION_CODE" });
+    expect(users.users[0].email_verified_at).toBeNull();
+
+  });
+
+
+  it("debe no verificar si el correo cambia entre la comprobacion y el guardado", async () => {
+
+    const { service, users, codes } = crear();
+
+    await service.register(registro);
+    const original = codes.completeVerification.bind(codes);
+    codes.completeVerification = async (userId, email) => {
+      users.users[0].email = "victima@test.com";
+      return original(userId, email);
+    };
+
+    expect(await service.verifyEmail({ email: registro.email, code: "123456" }))
+      .toMatchObject({ error: "INVALID_VERIFICATION_CODE" });
+    expect(users.users[0].email_verified_at).toBeNull();
+
+  });
+
+
   it("debe aplicar el cooldown de 60 s y responder igual con correo inexistente", async () => {
 
     const { service, reloj, mailer } = crear();
