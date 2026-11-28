@@ -71,3 +71,31 @@ Arranque de Expo Go: `npx expo start --go --tunnel --port 8090`.
 19. Módulos de la fase 6 (Bajas, Finanzas, Clientes, Reportes, Alertas, Inicio), sin probar aún en teléfono.
     Hacer: registrar una baja por venta y otra por muerte; revisar Finanzas, Clientes, Reportes (exportar) y Alertas.
     Esperado: mismos resultados que en V1; con modo avión, las pantallas de lectura muestran error con «Reintentar».
+
+Puntos añadidos el 2026-11-28 (recuperación de contraseña; prueba conjunta, sin probar en emulador ni teléfono; solo modo API).
+
+20. Recuperación completa.
+    Hacer: en Login, «¿Olvidaste tu contraseña?», pedir el código, revisar spam, escribir código y contraseña nueva.
+    Esperado: el correo llega (puede estar en spam); al cambiar, entra directo a la selección de criadero con el aviso «Contraseña actualizada».
+
+21. Código erróneo.
+    Hacer: escribir un código equivocado.
+    Esperado: «Código incorrecto o vencido. Revisa el código o solicita uno nuevo.»; no cambia la contraseña.
+
+22. Reenvío antes y después de 60 s.
+    Esperado: antes, el botón está desactivado con cuenta atrás; después, envía un código nuevo y el anterior deja de valer. Al volver atrás y pedir otro antes de 60 s, anotar qué se ve (decide el enlace «Ya tengo un código»).
+
+23. Cuenta solo Google.
+    Hacer: crear una contraseña con la recuperación y entrar de las dos formas.
+    Esperado: entra con la contraseña y Google sigue entrando a la misma cuenta, con sus datos.
+
+24. Sin red.
+    Hacer: modo avión al pedir el código y al cambiar la contraseña.
+    Esperado: «No fue posible conectar con el servidor.»; se puede reintentar.
+
+25. Botón atrás de Android y pantalla pequeña.
+    Esperado: la navegación vuelve sin quedar bloqueada; campos, botones y enlaces se alcanzan con el teclado abierto.
+
+26. CPU y tiempo de respuesta (con `wrangler tail --env test`, solo con aprobación).
+    Hacer: `forgot` y `reset` con envíos reales; comparar `forgot` con un correo existente y otro inexistente.
+    Esperado: `forgot` hasta 8 ms y `reset` hasta 19 ms de CPU (sin envíos, `reset` correcto dio 22-28 ms), sin 1102; tiempo de respuesta similar en ambos correos.

@@ -26,7 +26,8 @@ Google (resumen, actualizado 2026-11-24): `POST /api/v1/auth/google` y botón «
 **Hallazgo del 2026-11-16: RESUELTO (2026-11-17, decisión del usuario, A y B).** El problema era que, con la bandera apagada, `register` marcaba verificadas las cuentas sin probar el correo (pre-registro y toma de cuenta al vincular Google). Resolución:
 - (A) `POST /auth/google` responde `403 GOOGLE_REQUIRES_EMAIL_VERIFICATION` («El acceso con Google no está disponible por ahora.») si `EMAIL_VERIFICATION_REQUIRED` no vale exactamente `"true"`. Orden de comprobaciones: `idToken` requerido (`400 VALIDATION_ERROR`) -> `GOOGLE_NOT_CONFIGURED` (`503`) -> bandera apagada (`403`) -> validar el token.
 - (B) Migración `0013`: `users.email_verified_via TEXT` (`NULL` = correo nunca probado; `'CODE'` = verificación por código; `'GOOGLE'`). Las filas existentes quedan `NULL`. `linkGoogle` anula `password_hash` si el marcador es `NULL` y escribe `COALESCE(email_verified_via,'GOOGLE')`; `register` con la bandera apagada deja `NULL`.
-- Consecuencia aceptada: las cuentas previas con marcador `NULL` pierden su contraseña la primera vez que vinculan Google, y no hay recuperación de contraseña (fuera de alcance).
+- Consecuencia aceptada: las cuentas previas con marcador `NULL` pierden su contraseña la primera vez que vinculan Google. Desde el 2026-11-28 pueden crear otra con la recuperación de contraseña (`auth-recuperacion-contrasena.md`).
+- Cambio del 2026-11-28 (commit `2c10e69`): `linkGoogle` y `completeVerification` exigen además el correo de la cuenta, y `changeUnverifiedEmail` borra el código de verificación y el de recuperación.
 - Esto sustituye a la parte «Riesgo de vinculación con bandera OFF» y a la regla de vinculación de las secciones de Google de más abajo (diseño original: la vinculación decidía por `email_verified_at`; el código real decide por `email_verified_via`).
 
 Pendientes (los secretos y `vars` de correo ya están en `env.test`; ver arriba): `GOOGLE_CLIENT_IDS` en `env.test` (orden expresa); notas de las variables nuevas en `api/.dev.vars.example`, `pruebas/.entorno.local.example` y `pruebas/README.md`; dominio propio y Resend (spam); medir CPU de SMTP; centinela de `wrangler.jsonc` y regla de usar siempre `--env test`; build de desarrollo con EAS y clientes de Google Cloud (orden vigente en la sección 3 de Google). El texto de abajo conserva el diseño original; donde difiera, el código real prevalece.
@@ -71,7 +72,7 @@ Interfaz actual: `iniciarSesion({email,password})` y `registrarUsuario({nombre,e
 | Intentos | 5 por código; al 5.º fallo el código se invalida (queda `attempts = 5`, hay que reenviar) | Contador sumado de forma **atómica antes de comparar** (`UPDATE … SET attempts = attempts + 1 WHERE user_id = ? AND attempts < 5 AND expires_at > ? RETURNING code_hash, salt, attempts`), así peticiones paralelas no esquivan el límite |
 | Espera entre reenvíos | 60 s | Se aplica con `rate_limits` por correo **exista o no** la cuenta (misma respuesta) |
 | Códigos activos | uno por cuenta: `UNIQUE(user_id)`; reenviar = `INSERT … ON CONFLICT(user_id) DO UPDATE` (reemplaza hash, sal, vigencia y pone `attempts = 0`); el código anterior deja de valer | |
-| Almacenamiento | `code_hash = hex(SHA-256(salt ‖ código))`, `salt` = 16 bytes aleatorios por código (base64). Nunca el código en claro | `crypto.subtle.digest('SHA-256')`: microsegundos, no consume el límite de 10 ms de CPU del plan Free (a diferencia de PBKDF2, que ya usa 13–20 ms según `documents/estado-actual.md`). El endpoint de verificar **no** ejecuta PBKDF2 |
+| Almacenamiento | `code_hash = hex(SHA-256(salt ‖ correo ‖ código))` (ligado al correo desde el 2026-11-28; el diseño original no lo incluía), `salt` = 16 bytes aleatorios por código (base64). Nunca el código en claro | `crypto.subtle.digest('SHA-256')`: microsegundos, no consume el límite de 10 ms de CPU del plan Free (a diferencia de PBKDF2, que ya usa 13–20 ms según `documents/estado-actual.md`). El endpoint de verificar **no** ejecuta PBKDF2 |
 | Comparación | tiempo constante sobre el hex; hay que exportar `constantTimeCompare` a un util compartido (hoy es privada, `auth.repository.ts:177`) | |
 | Éxito | `db.batch([UPDATE users SET email_verified_at, updated_at; DELETE código])`; se emite el mismo JWT que el login | |
 | Límite teórico | un código de 6 dígitos hasheado se rompe por fuerza bruta offline si se filtra la base; la vigencia de 10 min lo acota. Adivinanza en línea: <= 5 intentos por código y <= 5 envíos/hora/correo => <= 25 intentos/hora (< 0,003 % por hora) | |
@@ -141,7 +142,7 @@ UPDATE users SET email_verified_at = COALESCE(created_at, CURRENT_TIMESTAMP)
 CREATE TABLE email_verification_codes (
     id TEXT PRIMARY KEY NOT NULL,              -- UUID v7
     user_id TEXT NOT NULL UNIQUE,              -- un solo código activo por cuenta
-    code_hash TEXT NOT NULL,                   -- hex(SHA-256(salt || codigo))
+    code_hash TEXT NOT NULL,                   -- hex(SHA-256(salt || correo || codigo)) desde el 2026-11-28
     salt TEXT NOT NULL,                        -- 16 bytes, base64
     expires_at INTEGER NOT NULL,               -- epoch ms
     attempts INTEGER NOT NULL DEFAULT 0,

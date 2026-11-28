@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; remoto en `274785f` (comprobado el 2026-11-28). Push solo con aprobación; sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; remoto en `acd0687`; commits locales sin push: `4a5667e`, `13915fa`, `2c10e69`, `4fdcddd`, `188edab` (2026-11-28). Push solo con aprobación; sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. Expo por túnel (puerto 8090; URL solo en variables de sesión). Emulador, `/probar smoke` y `/probar completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
 ## Cambios recientes (2026-11-16 a 2026-11-26, en remoto)
@@ -20,7 +20,6 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Google funciona en el dev client. El `DEVELOPER_ERROR` era una SHA-1 mal copiada y ya está corregida.
 - Verificado en vivo: formulario sin verificar y luego Google vincula a la misma cuenta y anula la contraseña. Entrar con Google no crea criaderos ni datos.
 - Tests nuevos en `api/test/integration/auth-google-vinculacion.d1.test.ts` (409 y una sola fila sin contraseña; mayúsculas en Google y login; mismo criadero y jaulas tras vincular). Typecheck OK, unitarias 433/433, integración 233/233, `/probar datos` 122/122 sin fugas.
-- No existe recuperación de contraseña: pendiente antes de publicar.
 - Cada criadero tiene un solo dueño (`user_id`), sin miembros ni roles.
 
 ## Mediciones de CPU en el Worker de pruebas (2026-11-28; plan Free, límite 10 ms)
@@ -38,10 +37,17 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - PBKDF2 está en 100000 iteraciones, el tope de Workers; las iteraciones se guardan con el hash y pueden cambiarse sin invalidar contraseñas.
 - Probado en el teléfono: Google y registro con verificación por código. Pendiente: código mal escrito y bloqueo tras 5 intentos, y los 19 puntos de `documents/ux/pendiente-en-telefono.md`.
 
+## Recuperación de contraseña (2026-11-28)
+
+- Implementada (spec `documents/specs/auth-recuperacion-contrasena.md`, D1–D8). `0014` en integración y base remota de pruebas; Worker de pruebas desplegado (`--env test`); dev y producción sin tocar.
+- Revisión: 1.ª RECHAZADA (un código de un correo verificaba otro tras `change-email`); corregida ligando el hash a sal, correo y código (también en verificación); 2.ª APROBADA.
+- Node 24: typecheck OK; unitarias y HTTP 513/513; integración 253/253; `/probar datos` 132/132 sin omitidos ni fugas. App sin probar en emulador ni teléfono.
+- CPU sin envíos: `forgot` y `reset` erróneo 1–2 ms; `reset` correcto 22–28 ms (**objetivo ≤19 no cumplido**); misma sesión: login 20–32 ms, registro 22–31 ms; sin 1102 ni 5xx.
+
 ## Decisiones del usuario (2026-11-28)
 
 - **Todo gratis:** se sigue en Workers Free. La CPU del registro (24 ms) y del login (15 ms) es un **riesgo aceptado** hasta encontrar otra alternativa en una versión posterior.
-- **Sin dominio propio:** el correo sigue por Gmail SMTP. Consecuencia: va a spam y el tope práctico es de 80 envíos al día. La app debe avisar de que se revise spam (sin implementar).
+- **Sin dominio propio:** el correo sigue por Gmail SMTP. Consecuencia: va a spam y el tope práctico es de 80 envíos al día. La app avisa de que se revise spam (verificación y recuperación).
 - **Prueba cerrada de Play** pospuesta hasta terminar el desarrollo (Play exige 12 testers durante 14 días).
 - **Orden de trabajo:** 1) recuperación de contraseña; 2) introducción para usuarios nuevos; 3) fotos en R2 antes de producción; 4) ficha de Play Console en paralelo (política de privacidad en GitHub Pages); 5) Google fuera del modo Testing; 6) ambientes y despliegue.
 - **Por comprobar:** si activar R2 exige método de pago.
@@ -49,17 +55,18 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 ## Pendiente antes de publicar
 
 - CPU del registro y del login: **ya no es bloqueante** (riesgo aceptado). Alternativas evaluadas: Workers Paid, bajar iteraciones y enviar el correo aparte, o derivar la clave en el teléfono. El login por formulario se repite cada 60 min porque no hay refresco del token; Google evita el hash.
-- Recuperación de contraseña.
+- Recuperación de contraseña: probarla en el teléfono.
 - Auditoría de aislamiento entre criaderos.
 - Quitar `RECORD_AUDIO` del manifest si no se usa audio.
 - Perfil de producción de EAS y AAB.
 - Prueba cerrada de Play con 12 testers durante 14 días.
 
-## Módulos hechos (migraciones `0001`–`0013`; siguiente `0014`; paridad con V1 salvo alertas de Salud)
+## Módulos hechos (migraciones `0001`–`0014`; siguiente `0015`; paridad con V1 salvo alertas de Salud)
 
 | Módulo | API | Cliente app | Probado (Worker de pruebas) | Teléfono |
 |---|---|---|---|---|
 | Auth, criaderos, onboarding (`0012`, `0013`, `/auth/google`) | sí | sí | sí (datos 122/122) | email y contraseña sí; Google sí (2026-11-26); registro y verificación por código sí (2026-11-28); código erróneo y bloqueo: pendiente |
+| Recuperación de contraseña (`0014`) | `POST /auth/password/{forgot,reset}` | `RecuperarContrasena` y `NuevaContrasena` | sí (datos 132/132, caso `19`) | no |
 | Jaulas (`0005`) y catálogos (42 ítems) | sí | `JaulaRepository.api.js`, `ConfiguracionRepository.api.js` | sí | sí (jaulas sin historial) |
 | Aves (`0006`), cuidados (`0007`), salud (`0008`), huevos (`0009`) | sí | repositorios y fachadas (sin `actualizarEstadoSaludAve`) | sí | no |
 | Genealogía y ciclo de vida (sin migración) | `GET /aves`, `GET .../evolucion` | `GenealogiaRepository`, `CicloVidaRepository` | sí (`80`, `81`) | no |
@@ -68,9 +75,14 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** responder las decisiones D1–D8 de `documents/specs/auth-recuperacion-contrasena.md` (borrador, sin implementar).
+**Siguiente paso exacto:** prueba conjunta de recuperación en el teléfono (puntos 20-26 de `documents/ux/pendiente-en-telefono.md`, con CPU de `forgot` y `reset` con envíos reales) y estas decisiones:
 
-1. Teléfono: código mal escrito y bloqueo tras 5 intentos, puntos 1-19 de `documents/ux/pendiente-en-telefono.md` y fase 6.
+- **Gravedad alta según el revisor (preexistente):** en una cuenta sin verificar, un re-registro ajeno cambia la contraseña y, si el dueño verifica con el último código, queda esa.
+- UX: aprobar títulos y mensajes fuera de la tabla de la spec; ¿enlace «Ya tengo un código» al volver atrás antes de 60 s?
+- Menores sin corregir: exigir `email_verified_at` tras `completeVerification` falso (`auth.service.ts` ~610) y `AND email = ?` en `updateUnverifiedCredentials`.
+- `.claude/rules/api-migraciones-d1.md` aún dice `0001`–`0013` y siguiente `0014`. Dos `/probar datos` en la misma hora dan 429 (`register_ip` 5/h).
+
+1. Teléfono además: código mal escrito y bloqueo tras 5 intentos, puntos 1-19 y fase 6.
 2. Orden vigente: el de «Decisiones del usuario (2026-11-28)». En ambientes: centinela de `api/wrangler.jsonc`; secretos por stdin solo con orden expresa.
 3. `/probar completo` verde del paquete (sin ejecutar); notas de variables en `api/.dev.vars.example`, `pruebas/.entorno.local.example` y `pruebas/README.md`.
 4. También pendientes: `/auth/me`, refresh token, zona horaria local y retiro de SQLite con respaldo.
@@ -87,7 +99,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Inicio: sin lector de negocio en SQLite en modo API salvo fotos (R2) y `obtenerEvolucionAve`; CPU en D1 real sin medir. Fallo de red: Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran error con «Reintentar». Genealogía muestra texto, no `Alert`.
 - Bajas: V1 no libera la jaula al dar de baja (replicado). Finanzas: periodos en UTC como V1; `CREACION_POR_CORRECCION` solo cubierto por integración. Huevos: concurrencia sin probar. Reportes: `OrigenId` del CSV sale como UUID. Alertas: D-2 y D-3 abiertas.
 - Salud: «Guardar diagnóstico» sin `disabled`; finalizar tratamiento no escribe `RECUPERACION`. Fotos: R2 sin hacer; `foto_r2_key` guarda la ruta local.
-- Auth: correo por Gmail SMTP probado en real en pruebas (llega a spam; CPU medida el 2026-11-28, ver arriba); `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo; Google probado en teléfono (2026-11-26); la cuenta del usuario perdió su contraseña al vincular Google y no hay recuperación de contraseña (diseño); `/auth/me` pendiente; token de 60 min sin refresh; PBKDF2 a 100000 iteraciones: registro y login superan los 10 ms de CPU (riesgo aceptado). `shell-quote` crítico preexistente, solo de desarrollo (sin `npm audit fix`).
+- Auth: correo por Gmail SMTP probado en real en pruebas (llega a spam; CPU medida el 2026-11-28, ver arriba); `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo; Google probado en teléfono (2026-11-26); la cuenta del usuario perdió su contraseña al vincular Google (diseño; puede crear otra con la recuperación, sin probar en el teléfono); `/auth/me` pendiente; token de 60 min sin refresh; PBKDF2 a 100000 iteraciones: registro y login superan los 10 ms de CPU (riesgo aceptado). `shell-quote` crítico preexistente, solo de desarrollo (sin `npm audit fix`).
 
 ## Excepciones aprobadas a pantallas V1 (seis)
 

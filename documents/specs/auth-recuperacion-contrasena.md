@@ -2,16 +2,38 @@
 
 ## Estado
 
-revisada (2026-11-28). Decisiones D1–D8 aprobadas por el usuario (la opción recomendada en todas); el texto describe lo aprobado. En implementación.
+implementada (2026-11-28). Decisiones D1–D8 aprobadas por el usuario (la opción recomendada en todas). **Sin probar en emulador ni teléfono**; criterio de CPU de `reset` no cumplido (ver «CPU»).
+
+- Commits locales sin push: `4a5667e` (decisiones y archivo de la bitácora), `13915fa` (migración `0014` y repositorio), `2c10e69` (endpoints y códigos ligados al correo), `4fdcddd` (pruebas y caso 19), `188edab` (pantallas). Remoto en `acd0687`.
+- Migración `0014` aplicada en integración y en la base remota de pruebas; Worker de pruebas desplegado con `--env test`. `criadero-kikirikis-dev` y producción sin tocar. Siguiente migración: `0015`.
+- Revisión: la primera fue RECHAZADA (un código enviado a un correo servía para verificar otro tras `change-email` en una cuenta sin verificar). Corregido: el hash se liga a sal, correo y código en recuperación **y** en verificación; `completeReset`, `completeVerification` y `linkGoogle` exigen el correo; `changeUnverifiedEmail` borra ambos códigos. La segunda revisión fue APROBADA.
+- Pruebas (Node 24): typecheck OK; unitarias y HTTP 513/513 (antes 433); integración 253/253 (antes 233); `/probar datos` 132/132, sin omitidos ni fugas, con el caso nuevo `19-recuperacion`; la sonda del caso 18 ya no intenta enviar correo.
+
+## Desviaciones y detalles de la implementación
+
+- **Hash:** `code_hash = hex(SHA-256(sal ‖ correo ‖ código))`, con el correo normalizado (`password-reset.service.ts`, `verification.service.ts`).
+- El servicio de recuperación genera su propio JWT (mismo formato que el login): el código está duplicado.
+- La vía de prueba (`X-Verification-Test-Code`, solo correos `@kikirikis.test`) emite el código de forma **síncrona**, sin `waitUntil`; no envía correo ni consume `reset_global` ni `send_global`.
+- Un código que no tiene 6 dígitos responde `400 VALIDATION_ERROR` («El código debe tener 6 dígitos»), no `INVALID_VERIFICATION_CODE`.
+- `CONFIGURATION_ERROR` por correo no configurado se responde también en la vía de prueba.
+
+## Pendientes
+
+- Prueba conjunta en el teléfono (puntos desde el 20 de `documents/ux/pendiente-en-telefono.md`), con CPU de `forgot` y `reset` con envíos reales y comparación del tiempo de respuesta de `forgot` entre correo existente e inexistente.
+- Menores, sin corregir: en `auth.service.ts` (~línea 610), si `completeVerification` devuelve `false`, exigir además `email_verified_at`; añadir `AND email = ?` a `updateUnverifiedCredentials` (`auth.repository.ts`).
+- **Preexistente, gravedad alta según el revisor, decisión de producto pendiente:** en una cuenta sin verificar, un nuevo registro hecho por un tercero cambia la contraseña; si el dueño verifica con el último código, queda esa contraseña.
+- UX: aprobar los títulos y mensajes que no están en la tabla de «Pantallas» (lista en `documents/ux/inventario-cambios.md`) y decidir si, al volver atrás y pedir otro código antes de 60 s, se añade un enlace «Ya tengo un código».
+- Límites por IP: dos `/probar datos` en la misma hora dan 429 (`register_ip`, 5/h).
+- `.claude/rules/api-migraciones-d1.md` aún dice `0001`–`0013` y siguiente `0014`.
 
 ## Base y alcance
 
 - V1 no tiene cuentas: es una función nueva del paso a online (autenticación).
-- Reutiliza lo de `auth-verificacion-google.md`: código de 6 dígitos, hash `SHA-256(sal ‖ código)`, `rate_limits`, `EnvioCorreo` y comparación en tiempo constante (`api/src/auth/verification.service.ts`, `verification.repository.ts`, `rate-limit.repository.ts`, `correo/`).
+- Reutiliza lo de `auth-verificacion-google.md`: código de 6 dígitos, hash `SHA-256(sal ‖ correo ‖ código)`, `rate_limits`, `EnvioCorreo` y comparación en tiempo constante (`api/src/auth/verification.service.ts`, `verification.repository.ts`, `rate-limit.repository.ts`, `correo/`).
 - Correo por Gmail SMTP, sin dominio propio: puede llegar a spam. Tope global de la app: 80 envíos cada 24 h (`send_global`).
 - Fuera de alcance: refresh token, `/auth/me`, cambiar la contraseña con la sesión iniciada.
 
-Estado del código que condiciona el diseño:
+Estado del código antes de implementar, que condicionó el diseño:
 
 - `users.password_hash` es `NULL` en cuentas creadas con Google y en cuentas con `email_verified_via` `NULL` que se vincularon a Google (`auth.repository.ts`, `linkGoogle`). Hoy no hay forma de recuperarla.
 - `email_verification_codes` tiene `UNIQUE(user_id)` y su `completeVerification` solo marca la verificación: no sirve para dos propósitos a la vez.
@@ -89,7 +111,7 @@ El código prueba la propiedad del correo, así que se verifica la cuenta. Si un
 - **Riesgo:** si alguien entró con la contraseña robada, conserva el acceso hasta que venza su token; no puede renovarlo sin la contraseña nueva. Cambiar la contraseña tampoco desvincula Google.
 - **Alternativa:** columna `users.password_changed_at` y comprobación del `iat` en `jwtMiddleware`. Corta las sesiones al instante, pero añade una lectura a D1 en cada petición protegida, toca todos los routers y alarga la migración.
 
-## Tabla D1: migración `0014` (borrador; el archivo no se crea todavía)
+## Tabla D1: migración `0014` (`api/migrations/0014_recuperacion_contrasena.sql`)
 
 ```sql
 CREATE TABLE password_reset_codes (
@@ -140,7 +162,21 @@ Disponible siempre que el correo esté configurado, con independencia de `EMAIL_
 
 ## CPU (plan Free, límite 10 ms)
 
-Referencias medidas el 2026-11-28: login 15 ms, reenvío 6 ms, verificación 3 ms, registro 24 ms. Lo siguiente es **estimado**:
+### Medido tras implementar (Worker de pruebas, `wrangler tail`, sin envíos de correo)
+
+| Petición | CPU |
+|---|---|
+| `forgot` (cuenta existente con código de prueba, e inexistente) | 1–2 ms |
+| `reset`, código erróneo | 1–2 ms |
+| `reset`, código correcto (4 muestras) | 22, 23, 24 y 28 ms: **objetivo ≤ 19 ms NO cumplido** |
+| En la misma sesión: login | 20–32 ms |
+| En la misma sesión: registro | 22–31 ms |
+
+El login medido antes en el teléfono fue de 15 ms. Sin 1102 ni 5xx. `forgot` con envío real y su CPU quedan para la prueba conjunta (objetivo ≤ 8 ms).
+
+### Estimación previa
+
+Referencias medidas el 2026-11-28 antes de implementar: login 15 ms, reenvío 6 ms, verificación 3 ms, registro 24 ms. Lo siguiente era **estimado**:
 
 | Petición | Estimado |
 |---|---|
@@ -173,7 +209,7 @@ Reglas para no superar lo que ya cuesta el registro:
 
 **Pantalla y teléfono:** flujo Maestro nuevo (solo a petición); en el teléfono: correo real en spam, cambiar y entrar, y la cuenta de Google creando contraseña.
 
-## Archivos a tocar (cuando se apruebe)
+## Archivos previstos
 
 - API: `migrations/0014_recuperacion_contrasena.sql`; en `src/auth/`: repositorio y servicio de recuperación nuevos (sin agrandar `auth.service.ts`), `auth.routes.ts`, `auth.factory.ts`, `auth.types.ts`, `correo/*`.
 - App: `LoginScreen.js`, dos pantallas nuevas, `VerificarCorreoScreen.js`, `AccesoNavigator.js`, `accesoApi.js`.

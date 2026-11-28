@@ -2,6 +2,15 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-11-28 sesión 3
+- Hecho (commits locales sin push; remoto en `acd0687`): recuperación de contraseña en `4a5667e` (decisiones y archivo de bitácora), `13915fa` (`0014`), `2c10e69` (endpoints y códigos ligados al correo), `4fdcddd` (pruebas, caso 19) y `188edab` (app).
+- `0014` (solo aditiva) en integración y base remota de pruebas; Worker de pruebas desplegado (`--env test`); dev y producción sin tocar; siguiente `0015`.
+- Revisión: 1.ª RECHAZADA (un código de un correo verificaba otro tras `change-email`); corregido ligando el hash a sal, correo y código; 2.ª APROBADA.
+- Node 24: typecheck OK; unitarias y HTTP 513/513; integración 253/253; `/probar datos` 132/132 sin omitidos ni fugas. App sin probar en emulador ni teléfono.
+- CPU sin envíos: `forgot` y `reset` erróneo 1–2 ms; `reset` correcto 22–28 ms (objetivo ≤19 no cumplido); login 20–32 y registro 22–31 ms; sin 1102 ni 5xx.
+- Pendiente: dos hallazgos menores; riesgo alto preexistente (re-registro ajeno cambia la contraseña de una cuenta sin verificar, decisión de producto); dudas UX; regla de migraciones atrasada; dos `/probar datos` por hora dan 429.
+- Próximo paso exacto: prueba conjunta en el teléfono (puntos 20 en adelante de `documents/ux/pendiente-en-telefono.md`, con `wrangler tail`) y esas decisiones.
+
 ## 2026-11-28 sesión 2
 - Decisiones (usuario), motivo no gastar por ahora: Workers Free, CPU de registro y login como riesgo aceptado (deja de bloquear); sin dominio, Gmail SMTP (spam, 80 envíos/día; la app avisará); prueba cerrada de Play al terminar el desarrollo (12 testers, 14 días).
 - Orden: recuperación de contraseña, introducción para nuevos, fotos en R2, ficha de Play (privacidad en GitHub Pages), Google fuera de Testing, ambientes y despliegue. Por comprobar: si R2 exige método de pago.

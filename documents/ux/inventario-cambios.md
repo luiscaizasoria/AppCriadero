@@ -458,6 +458,21 @@ Sin cambios de lógica, repositorios, importes, periodos (UTC), exportación CSV
 - Sin verificar: rendimiento en gama baja, scroll al campo con error, foco bajo el Alert nativo, liberación del botón, aviso de Salud en la ficha y su temporizador de 4 s, tarjetas de alertas con fuente grande. Detalle en `pendiente-en-telefono.md`; otras validaciones: `validacion-cierre-total.md`, `validacion-correcciones-usuario.md`, `validacion-ronda2.md`; medición en `rendimiento.md`.
 - Siguiente: prueba final del usuario en el teléfono; luego R2, Google, ambientes y retiro de SQLite con respaldo.
 
+## Recuperación de contraseña (2026-11-28, commit `188edab`, solo modo API)
+
+Contrato: `documents/specs/auth-recuperacion-contrasena.md`. Sin probar en emulador ni teléfono.
+
+| Pantalla | Cambio y textos visibles |
+|---|---|
+| `LoginScreen` | Enlace «¿Olvidaste tu contraseña?» bajo Contraseña (`login-olvide`); pasa el correo escrito |
+| `RecuperarContrasenaScreen` (nueva) | Título «Recuperar contraseña»; subtítulo «Escribe tu correo para pedir un código de 6 dígitos.»; campo «Correo» (`correo@ejemplo.com`); aviso «Revisa también la carpeta de spam.»; botón «Enviar código» / «Enviando...»; «Volver a iniciar sesión»; errores «Ingresa tu correo.» y «No fue posible enviar el código.» (por defecto) |
+| `NuevaContrasenaScreen` (nueva) | Título «Nueva contraseña»; subtítulo «Escribe el código y tu contraseña nueva.»; aviso fijo «Si el correo está registrado, te enviamos un código. Revisa también la carpeta de spam.» (resaltado tras reenviar); campos «Código» (`000000`), «Contraseña nueva» y «Repetir contraseña»; botón «Cambiar contraseña» / «Guardando...»; «Reenviar código (N s)» / «Reenviar código» / «Enviando...»; «Volver a iniciar sesión»; errores «Ingresa el código de 6 dígitos.», «La contraseña debe tener al menos 8 caracteres», «Las contraseñas no coinciden.», «No fue posible cambiar la contraseña.» y «No fue posible enviar el código.» (por defecto) |
+| Mensajes por código (ambas nuevas) | «Código incorrecto o vencido. Revisa el código o solicita uno nuevo.»; «Demasiados intentos. Espera N segundos e inténtalo de nuevo.» o, sin segundos, «Demasiados intentos. Espera un momento e inténtalo de nuevo.»; «No fue posible conectar con el servidor.»; «El servicio de correo no está disponible por ahora. Inténtalo más tarde.» |
+| `VerificarCorreoScreen` | Aviso «Revisa también la carpeta de spam.» (`verificar-aviso-spam`) |
+| `AccesoNavigator` | Registra las dos pantallas sin sesión; aviso no bloqueante «Contraseña actualizada» sobre la selección de criadero (`acceso-aviso`) |
+
+Revertir: deshacer el commit `188edab`. Pendiente de aprobar: los títulos y mensajes que no están en la tabla de la spec, y un posible enlace «Ya tengo un código».
+
 ## Inicio navegable (2026-11-16)
 
 Detalle y tabla de destinos en `inicio-navegable.md`. Archivos: `InicioScreen`, `AvesScreen` (parámetros iniciales y filtro de raza «Sin raza»), `JaulasScreen` y `FinanzasScreen` (sin cabecera propia si van apiladas), `InicioStackNavigator` (cinco pantallas registradas), `usePantallaApilada` y `TarjetaEnlace` (nuevos), `MetricCard`, `ProductionMetricCard` y `ProductionInfoCard` (`onPress`). Sin textos visibles cambiados. Revertir: deshacer estos archivos.

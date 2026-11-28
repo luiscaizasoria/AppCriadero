@@ -4,7 +4,7 @@
 
 Este documento registra el modelo de datos de V2 en tres niveles, de mayor a menor autoridad:
 
-1. **Estado real de D1** (migraciones `0001`–`0013`): lo que existe hoy. Si algo no coincide con una decisión posterior, el esquema real y el código prevalecen.
+1. **Estado real de D1** (migraciones `0001`–`0014`): lo que existe hoy. Si algo no coincide con una decisión posterior, el esquema real y el código prevalecen.
 2. **Decisiones y modelos aprobados**: reglas de diseño tomadas de forma incremental.
 3. **Modelo futuro de negocio**: borrador **no aprobado** (sección final), que debe validarse contra el código real de V1 antes de crear migraciones.
 
@@ -16,11 +16,11 @@ Este documento registra el modelo de datos de V2 en tres niveles, de mayor a men
 - **Multi-criadero:** `users 1 — N criaderos 1 — N entidades de negocio`. Los datos se aíslan por `criadero_id`; la propiedad se resuelve por `entidad.criadero_id -> criaderos.user_id`, sin duplicar `user_id` salvo necesidad técnica documentada.
 - **Aves individuales, sin lotes.** El alcance funcional es el de V1.
 - **Fotos:** el binario va a R2; D1 guarda la clave del objeto y metadatos.
-- **El esquema D1 de negocio está parcial.** Hoy están implementadas las tablas descritas en la sección siguiente (hasta `0013`: jaulas, aves, historiales, cuidados de jaula, tratamientos de salud, huevos, bajas, movimientos financieros y su historial, códigos de verificación de correo y límites de uso); el resto es borrador.
+- **El esquema D1 de negocio está parcial.** Hoy están implementadas las tablas descritas en la sección siguiente (hasta `0014`: jaulas, aves, historiales, cuidados de jaula, tratamientos de salud, huevos, bajas, movimientos financieros y su historial, códigos de verificación de correo y de recuperación de contraseña y límites de uso); el resto es borrador.
 
 > **Nota sobre la numeración.** Las decisiones #1–#11 se redactaron cuando la arquitectura todavía era offline-first. Se conservan con su numeración porque el código las cita (por ejemplo, `api/src/catalogs/defaultCatalogItems.ts` cita el "Modelo aprobado #11"). Lo que dependía de sincronización fue **reemplazado por online-first** y así se indica en cada caso.
 
-## Estado real de D1 (migraciones 0001–0013)
+## Estado real de D1 (migraciones 0001–0014)
 
 Migraciones aplicadas, en `api/migrations/`:
 
@@ -38,7 +38,8 @@ Migraciones aplicadas, en `api/migrations/`:
 | `0010_bajas.sql` | `bajas_ave` y `movimientos_financieros` (columnas de V1; `tipo` sin `CHECK`; importes `REAL`; `origen_id TEXT` sin FK, en `VENTA_AVE` es `bajas_ave.id`; `fecha_creacion`, sin `version`/`deleted_at`; FK `RESTRICT` a criaderos y aves; índices `ix_bajas_ave_ave`, `ix_bajas_ave_celular`, `ix_movimientos_criadero_fecha` e `ix_movimientos_origen`; aplicada en local, integración y base remota de pruebas) |
 | `0011_finanzas_historial.sql` | `movimientos_financieros_historial` (auditoría de correcciones; 15 columnas de datos de V1 con su nulabilidad; `accion` sin `CHECK`; `origen_id` sin FK; `id`, `movimiento_id` y `origen_id` `TEXT`; `criadero_id` con FK; FK `RESTRICT` a criaderos y movimientos; sin `fecha_creacion`, `version` ni `deleted_at`; índice `ix_movimientos_historial_movimiento (movimiento_id)`; aplicada en local, integración y base remota de pruebas) |
 | `0012_verificacion_cuenta.sql` | Marca como verificadas (`users.email_verified_at`, columna ya existente desde `0001`) las cuentas existentes; crea `email_verification_codes` (un código activo por cuenta, `UNIQUE(user_id)`, hash con sal, intentos y vigencia; FK `ON DELETE CASCADE` a `users`) y `rate_limits` (ventana fija por `bucket` y `key`, `WITHOUT ROWID`). Aplicada en local, integración y base remota de pruebas. Contrato y DDL en `documents/specs/auth-verificacion-google.md`; el archivo `api/migrations/0012_verificacion_cuenta.sql` prevalece sobre el borrador de la spec |
-| `0013_email_verified_via.sql` | `ALTER TABLE users ADD COLUMN email_verified_via TEXT` (marcador de cómo se probó el correo: `NULL` = correo nunca probado; `'CODE'` = verificación por código; `'GOOGLE'` = verificado por Google; las filas existentes quedan `NULL`). Lo usa `linkGoogle` para anular `password_hash` si el marcador es `NULL` y escribir `COALESCE(email_verified_via,'GOOGLE')`; `register` con la bandera apagada deja `NULL`. Aplicada en local, integración y base remota de pruebas; siguiente migración `0014`. Contrato en `documents/specs/auth-verificacion-google.md`; el archivo `api/migrations/0013_email_verified_via.sql` prevalece |
+| `0013_email_verified_via.sql` | `ALTER TABLE users ADD COLUMN email_verified_via TEXT` (marcador de cómo se probó el correo: `NULL` = correo nunca probado; `'CODE'` = verificación por código; `'GOOGLE'` = verificado por Google; las filas existentes quedan `NULL`). Lo usa `linkGoogle` para anular `password_hash` si el marcador es `NULL` y escribir `COALESCE(email_verified_via,'GOOGLE')`; `register` con la bandera apagada deja `NULL`. Aplicada en local, integración y base remota de pruebas; Contrato en `documents/specs/auth-verificacion-google.md`; el archivo `api/migrations/0013_email_verified_via.sql` prevalece |
+| `0014_recuperacion_contrasena.sql` | `password_reset_codes` (un código activo por cuenta, `user_id UNIQUE`; `code_hash`, `salt`, `expires_at`, `attempts`, `sent_at`, `created_at`, `updated_at`; sin `deleted_at` ni `version`; FK a `users` `ON DELETE CASCADE ON UPDATE RESTRICT`; índice `ix_password_reset_codes_expires_at`). Solo aditiva; reutiliza `rate_limits`. Aplicada en integración y en la base remota de pruebas; `criadero-kikirikis-dev` y producción sin tocar; siguiente migración `0015`. Contrato en `documents/specs/auth-recuperacion-contrasena.md` |
 
 DDL real de `0011` (`api/migrations/0011_finanzas_historial.sql`, sin los comentarios):
 
@@ -399,7 +400,8 @@ La migración futura de datos V1 es un proceso específico y no altera esta regl
 - `POST /api/v1/auth/login`: `INVALID_CREDENTIALS` (401) sin revelar si el email existe, `USER_INACTIVE` (403) si la cuenta no está activa.
 - Emite un **JWT propio** de 1 hora. No hay refresh token (decisión abierta).
 - **Verificación de correo por código (implementada desde `0012`, bandera `EMAIL_VERIFICATION_REQUIRED` apagada en todos los entornos):** tablas `email_verification_codes` y `rate_limits`; endpoints `POST /auth/verification/{verify,resend,change-email}`. No existe `email_verification_tokens`. El registro sigue insertando `active = 1`.
-- **Pendiente / no implementado:** recuperación de contraseña y `password_reset_tokens`, y `GET /auth/me`.
+- **Recuperación de contraseña (implementada desde `0014`):** tabla `password_reset_codes`; endpoints `POST /auth/password/{forgot,reset}`. No existe `password_reset_tokens`.
+- **Pendiente / no implementado:** `GET /auth/me`.
 
 ### Autenticación con Google — implementada con restricciones (`POST /auth/google`)
 
@@ -755,7 +757,7 @@ La relación con `criaderos` es **uno-a-muchos**. La referencia de pertenencia e
 
 ### Pendientes
 
-Quedan para fases posteriores: `refresh_tokens`, sesiones, `password_reset_tokens`, `oauth_states` y expiración distinta de la actual. La verificación por código y el rate limiting ya existen (`0012`, tablas `email_verification_codes` y `rate_limits`; en lugar de `email_verification_tokens`).
+Quedan para fases posteriores: `refresh_tokens`, sesiones, `oauth_states` y expiración distinta de la actual. La recuperación de contraseña ya existe (`0014`, tabla `password_reset_codes`; en lugar de `password_reset_tokens`). La verificación por código y el rate limiting ya existen (`0012`, tablas `email_verification_codes` y `rate_limits`; en lugar de `email_verification_tokens`).
 
 ---
 
