@@ -34,8 +34,11 @@ export interface VerificationRepository {
    */
   registerAttempt(userId: string, now: number): Promise<StoredCode | null>;
 
-  /** Atomico: marca la cuenta verificada y borra el codigo. */
-  completeVerification(userId: string): Promise<void>;
+  /**
+   * Atomico y solo si la cuenta conserva `email`: la marca verificada y borra el
+   * codigo. Devuelve false si no cambio ninguna cuenta.
+   */
+  completeVerification(userId: string, email: string): Promise<boolean>;
 }
 
 export class D1VerificationRepository implements VerificationRepository {
@@ -105,18 +108,24 @@ export class D1VerificationRepository implements VerificationRepository {
     return { codeHash: row.code_hash, salt: row.salt, attempts: row.attempts };
   }
 
-  async completeVerification(userId: string): Promise<void> {
-    await this.db.batch([
+  async completeVerification(userId: string, email: string): Promise<boolean> {
+    const results = await this.db.batch([
       this.db
         .prepare(`
           UPDATE users
              SET email_verified_at = CURRENT_TIMESTAMP, email_verified_via = 'CODE', updated_at = CURRENT_TIMESTAMP
-           WHERE id = ? AND email_verified_at IS NULL
+           WHERE id = ? AND email = ? AND email_verified_at IS NULL
         `)
-        .bind(userId),
+        .bind(userId, email),
       this.db
-        .prepare('DELETE FROM email_verification_codes WHERE user_id = ?')
-        .bind(userId),
+        .prepare(`
+          DELETE FROM email_verification_codes
+           WHERE user_id = ?
+             AND EXISTS (SELECT 1 FROM users WHERE id = ? AND email = ?)
+        `)
+        .bind(userId, userId, email),
     ]);
+
+    return (results[0]?.meta?.changes ?? 0) > 0;
   }
 }

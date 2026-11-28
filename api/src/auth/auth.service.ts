@@ -532,7 +532,7 @@ export class AuthService {
       return { error: GOOGLE_CONFLICT_ERROR };
     }
 
-    const linked = await this.repository.linkGoogle(byEmail.id, identity.sub);
+    const linked = await this.repository.linkGoogle(byEmail.id, email, identity.sub);
     if (!linked) {
       return { retry: true };
     }
@@ -595,7 +595,7 @@ export class AuthService {
         return INVALID_CODE_ERROR;
       }
 
-      const outcome = await verification.checkCode(user.id, code);
+      const outcome = await verification.checkCode(user.id, email, code);
       if (outcome === 'exceeded') {
         return {
           success: false,
@@ -607,8 +607,14 @@ export class AuthService {
         return INVALID_CODE_ERROR;
       }
 
-      await verification.completeVerification(user.id);
-      return this.sessionFor(user.id, user.email, user.nombre);
+      if (!(await verification.completeVerification(user.id, email))) {
+        // Sin cambios: otra peticion ya la verifico, o la cuenta cambio de correo.
+        const current = await this.repository.findUserByEmail(email);
+        if (current?.id !== user.id) {
+          return INVALID_CODE_ERROR;
+        }
+      }
+      return this.sessionFor(user.id, email, user.nombre);
     } catch (error) {
       console.error('Error en verificacion de correo:', error);
       return {

@@ -1,9 +1,13 @@
 import {
   ASUNTO_CODIGO,
+  ASUNTO_RECUPERACION,
   EnvioCorreoConfigError,
   EnvioCorreoError,
   construirHtmlCodigo,
+  construirHtmlRecuperacion,
   construirTextoCodigo,
+  construirTextoRecuperacion,
+  type CodigoRecuperacionCorreo,
   type CodigoVerificacionCorreo,
   type EnvioCorreo,
 } from './envio-correo';
@@ -38,6 +42,31 @@ export class EnvioCorreoHttp implements EnvioCorreo {
   async enviarCodigoVerificacion(
     datos: CodigoVerificacionCorreo
   ): Promise<void> {
+    await this.enviar(
+      datos.to,
+      ASUNTO_CODIGO,
+      construirTextoCodigo(datos),
+      construirHtmlCodigo(datos)
+    );
+  }
+
+  async enviarCodigoRecuperacion(
+    datos: CodigoRecuperacionCorreo
+  ): Promise<void> {
+    await this.enviar(
+      datos.to,
+      ASUNTO_RECUPERACION,
+      construirTextoRecuperacion(datos),
+      construirHtmlRecuperacion(datos)
+    );
+  }
+
+  private async enviar(
+    to: string,
+    subject: string,
+    text: string,
+    html: string
+  ): Promise<void> {
     let response: { ok: boolean; status: number };
     try {
       response = await this.fetchFn(this.endpoint, {
@@ -48,10 +77,10 @@ export class EnvioCorreoHttp implements EnvioCorreo {
         },
         body: JSON.stringify({
           from: this.options.from,
-          to: [datos.to],
-          subject: ASUNTO_CODIGO,
-          text: construirTextoCodigo(datos),
-          html: construirHtmlCodigo(datos),
+          to: [to],
+          subject,
+          text,
+          html,
         }),
       });
     } catch {
@@ -73,6 +102,10 @@ export class EnvioCorreoNoConfigurado implements EnvioCorreo {
   ) {}
 
   async enviarCodigoVerificacion(): Promise<void> {
+    throw new EnvioCorreoConfigError(this.mensaje);
+  }
+
+  async enviarCodigoRecuperacion(): Promise<void> {
     throw new EnvioCorreoConfigError(this.mensaje);
   }
 }

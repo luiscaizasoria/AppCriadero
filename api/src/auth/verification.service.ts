@@ -134,7 +134,8 @@ export class VerificationService {
 
     const codigo = this.generateCode();
     const salt = generateSaltBase64();
-    const codeHash = await sha256Hex(`${salt}${codigo}`);
+    // Ligado al correo: el codigo no vale si la cuenta cambia de correo.
+    const codeHash = await sha256Hex(`${salt}${user.email}${codigo}`);
     const now = this.now();
 
     await this.deps.codes.upsertCode({
@@ -186,13 +187,17 @@ export class VerificationService {
   }
 
   /** Suma el intento de forma atomica y compara en tiempo constante. */
-  async checkCode(userId: string, code: string): Promise<CheckCodeResult> {
+  async checkCode(
+    userId: string,
+    email: string,
+    code: string
+  ): Promise<CheckCodeResult> {
     const stored = await this.deps.codes.registerAttempt(userId, this.now());
     if (!stored) {
       return 'invalid';
     }
 
-    const candidate = await sha256Hex(`${stored.salt}${code}`);
+    const candidate = await sha256Hex(`${stored.salt}${email}${code}`);
     if (constantTimeCompare(candidate, stored.codeHash)) {
       return 'ok';
     }
@@ -200,7 +205,7 @@ export class VerificationService {
     return stored.attempts >= 5 ? 'exceeded' : 'invalid';
   }
 
-  async completeVerification(userId: string): Promise<void> {
-    await this.deps.codes.completeVerification(userId);
+  async completeVerification(userId: string, email: string): Promise<boolean> {
+    return this.deps.codes.completeVerification(userId, email);
   }
 }

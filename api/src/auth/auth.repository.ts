@@ -29,11 +29,12 @@ export interface AuthRepository {
     googleSub: string;
   }): Promise<void>;
   /**
-   * Vincula `googleSub` solo si la cuenta aun no tiene uno. Marca el correo
+   * Vincula `googleSub` solo si la cuenta aun no tiene uno y conserva `email`
+   * (el que probo Google). Marca el correo
    * verificado; si el correo nunca se probo (email_verified_via NULL) anula la contraseña y borra
    * su codigo pendiente (atomico). Devuelve false si no cambio ninguna fila.
    */
-  linkGoogle(userId: string, googleSub: string): Promise<boolean>;
+  linkGoogle(userId: string, email: string, googleSub: string): Promise<boolean>;
   emailExists(email: string): Promise<boolean>;
   /** verified = true escribe email_verified_at = CURRENT_TIMESTAMP; false lo deja en NULL. */
   createUser(data: {
@@ -51,7 +52,10 @@ export interface AuthRepository {
   ): Promise<void>;
   /** Borrado fisico, solo si la cuenta sigue sin verificar y sin criaderos. */
   deleteUnverifiedUser(userId: string): Promise<void>;
-  /** Solo cuentas sin verificar: cambia el correo. */
+  /**
+   * Solo cuentas sin verificar: cambia el correo y borra (atomico) sus codigos
+   * de recuperacion y de verificacion, emitidos para el correo anterior.
+   */
   changeUnverifiedEmail(userId: string, email: string): Promise<void>;
   /** Limpieza oportunista: borra hasta `limit` cuentas sin verificar creadas antes de `cutoff` ('YYYY-MM-DD HH:MM:SS'). */
   purgeStaleUnverified(cutoff: string, limit: number): Promise<number>;
@@ -120,7 +124,11 @@ export class D1AuthRepository implements AuthRepository {
       .run();
   }
 
-  async linkGoogle(userId: string, googleSub: string): Promise<boolean> {
+  async linkGoogle(
+    userId: string,
+    email: string,
+    googleSub: string
+  ): Promise<boolean> {
     const results = await this.db.batch([
       this.db
         .prepare(`
@@ -130,9 +138,9 @@ export class D1AuthRepository implements AuthRepository {
                  email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP),
                  email_verified_via = COALESCE(email_verified_via, 'GOOGLE'),
                  updated_at = CURRENT_TIMESTAMP
-           WHERE id = ? AND google_sub IS NULL
+           WHERE id = ? AND email = ? AND google_sub IS NULL
         `)
-        .bind(googleSub, userId),
+        .bind(googleSub, userId, email),
       this.db
         .prepare(`
           DELETE FROM email_verification_codes
@@ -204,14 +212,28 @@ export class D1AuthRepository implements AuthRepository {
   }
 
   async changeUnverifiedEmail(userId: string, email: string): Promise<void> {
-    await this.db
-      .prepare(`
-        UPDATE users
-           SET email = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND email_verified_at IS NULL
-      `)
-      .bind(email, userId)
-      .run();
+    const deleteCodes = (
+      table: 'password_reset_codes' | 'email_verification_codes'
+    ): D1PreparedStatement =>
+      this.db
+        .prepare(`
+          DELETE FROM ${table}
+           WHERE user_id = ?
+             AND EXISTS (SELECT 1 FROM users WHERE id = ? AND email_verified_at IS NULL)
+        `)
+        .bind(userId, userId);
+
+    await this.db.batch([
+      this.db
+        .prepare(`
+          UPDATE users
+             SET email = ?, updated_at = CURRENT_TIMESTAMP
+           WHERE id = ? AND email_verified_at IS NULL
+        `)
+        .bind(email, userId),
+      deleteCodes('password_reset_codes'),
+      deleteCodes('email_verification_codes'),
+    ]);
   }
 
   async purgeStaleUnverified(cutoff: string, limit: number): Promise<number> {

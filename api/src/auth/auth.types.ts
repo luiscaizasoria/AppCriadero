@@ -70,6 +70,28 @@ export interface ChangeEmailRequest {
   nuevoEmail: string;
 }
 
+// --- Recuperacion de contraseña ---
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  code: string;
+  password: string;
+}
+
+export interface ForgotPasswordResponse {
+  success: true;
+  data: {
+    expiresIn: number;
+    resendAfterSeconds: number;
+    /** Solo con el bypass 'test-code' y un correo @kikirikis.test. */
+    codigoPrueba?: string;
+  };
+}
+
 /** Modo de omision de pruebas, ya validado por la ruta contra VERIFICATION_BYPASS_SECRET. */
 export type VerificationBypass = 'verified' | 'test-code';
 

@@ -9,8 +9,12 @@ export interface CodigoVerificacionCorreo {
   expiraEnMinutos: number;
 }
 
+/** El correo de recuperacion lleva los mismos datos. */
+export type CodigoRecuperacionCorreo = CodigoVerificacionCorreo;
+
 export interface EnvioCorreo {
   enviarCodigoVerificacion(datos: CodigoVerificacionCorreo): Promise<void>;
+  enviarCodigoRecuperacion(datos: CodigoRecuperacionCorreo): Promise<void>;
 }
 
 /** El proveedor fallo o rechazo el envio. */
@@ -56,5 +60,29 @@ export function construirHtmlCodigo(datos: CodigoVerificacionCorreo): string {
     `<p style="font-size:28px;font-weight:bold;letter-spacing:6px">${escaparHtml(datos.codigo)}</p>` +
     `<p>Vence en ${datos.expiraEnMinutos} minutos. ` +
     `Si no creaste esta cuenta, ignora este mensaje.</p>`
+  );
+}
+
+export const ASUNTO_RECUPERACION =
+  'Tu código para cambiar la contraseña de MiCriadero';
+
+export function construirTextoRecuperacion(
+  datos: CodigoRecuperacionCorreo
+): string {
+  return (
+    `Hola ${datos.nombre}, tu código para cambiar la contraseña de MiCriadero es: ${datos.codigo}. ` +
+    `Vence en ${datos.expiraEnMinutos} minutos. ` +
+    `Si no lo pediste, ignora este mensaje: tu contraseña no cambia.`
+  );
+}
+
+export function construirHtmlRecuperacion(
+  datos: CodigoRecuperacionCorreo
+): string {
+  return (
+    `<p>Hola ${escaparHtml(datos.nombre)}, tu código para cambiar la contraseña de MiCriadero es: ` +
+    `<strong style="font-size:28px;letter-spacing:6px">${escaparHtml(datos.codigo)}</strong>. ` +
+    `Vence en ${datos.expiraEnMinutos} minutos. ` +
+    `Si no lo pediste, ignora este mensaje: tu contraseña no cambia.</p>`
   );
 }

@@ -6,7 +6,8 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { D1Database } from '@cloudflare/workers-types';
 import type { JWTVerifyGetKey } from 'jose';
-import { createAuthService } from './auth.factory';
+import { createAuthService, createPasswordResetService } from './auth.factory';
+import type { PasswordResetService, ProgramarTarea } from './password-reset.service';
 import type {
   RegisterRequest,
   LoginRequest,
@@ -14,6 +15,8 @@ import type {
   ResendRequest,
   ChangeEmailRequest,
   GoogleLoginRequest,
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
   RequestContext,
   ErrorResponse,
   VerificationBypass,
@@ -269,10 +272,105 @@ function googleHandler(googleJwks?: JWTVerifyGetKey) {
 
 authRouter.post('/google', googleHandler());
 
-/** Router con JWKS de Google inyectable (tests). */
-export function createAuthRouter(options: { googleJwks?: JWTVerifyGetKey } = {}) {
+type PasswordResetBuilder = (c: AuthContext) => PasswordResetService;
+
+const buildPasswordReset: PasswordResetBuilder = (c) =>
+  createPasswordResetService(c.env.DB, c.env.JWT_SECRET, mailOptions(c));
+
+/** La cabecera de omision 'verified' no tiene efecto en la recuperacion. */
+function passwordResetContext(c: AuthContext): RequestContext {
+  const testCode = secretsMatch(
+    c.env.VERIFICATION_BYPASS_SECRET,
+    c.req.header(TEST_CODE_HEADER)
+  );
+  return {
+    ip: c.req.header('CF-Connecting-IP') ?? undefined,
+    bypass: testCode ? 'test-code' : undefined,
+  };
+}
+
+/** En el Worker difiere con waitUntil; sin ExecutionContext la tarea se espera. */
+function taskScheduler(c: AuthContext): ProgramarTarea {
+  return (tarea) => {
+    let executionCtx: AuthContext['executionCtx'];
+    try {
+      // Hono lanza al leer executionCtx si la peticion no lo tiene.
+      executionCtx = c.executionCtx;
+    } catch {
+      return tarea;
+    }
+    executionCtx.waitUntil(tarea);
+  };
+}
+
+/**
+ * Cuerpo ausente o no JSON = objeto vacio (el servicio responde VALIDATION_ERROR).
+ * No se registra el error de lectura: podria incluir la contraseña.
+ */
+async function readBody<T>(c: AuthContext): Promise<T> {
+  try {
+    return (await c.req.json()) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
+// POST /api/v1/auth/password/forgot
+function forgotHandler(build: PasswordResetBuilder) {
+  return async (c: AuthContext) => {
+    if (!c.env.JWT_SECRET) {
+      return missingSecret(c);
+    }
+
+    try {
+      const body = await readBody<ForgotPasswordRequest>(c);
+      const result = await build(c).requestCode(
+        body,
+        passwordResetContext(c),
+        taskScheduler(c)
+      );
+
+      return result.success ? c.json(result, 200) : respondError(c, result);
+    } catch (error) {
+      return internalError(c, 'POST /auth/password/forgot', error);
+    }
+  };
+}
+
+// POST /api/v1/auth/password/reset
+function resetHandler(build: PasswordResetBuilder) {
+  return async (c: AuthContext) => {
+    if (!c.env.JWT_SECRET) {
+      return missingSecret(c);
+    }
+
+    try {
+      const body = await readBody<ResetPasswordRequest>(c);
+      const result = await build(c).resetPassword(body, passwordResetContext(c));
+
+      return result.success ? c.json(result, 200) : respondError(c, result);
+    } catch (error) {
+      return internalError(c, 'POST /auth/password/reset', error);
+    }
+  };
+}
+
+authRouter.post('/password/forgot', forgotHandler(buildPasswordReset));
+authRouter.post('/password/reset', resetHandler(buildPasswordReset));
+
+/** Router con JWKS de Google y servicio de recuperacion inyectables (tests). */
+export function createAuthRouter(
+  options: {
+    googleJwks?: JWTVerifyGetKey;
+    passwordReset?: PasswordResetBuilder;
+  } = {}
+) {
   const router = new Hono<{ Bindings: Env }>();
   router.post('/google', googleHandler(options.googleJwks));
+  if (options.passwordReset) {
+    router.post('/password/forgot', forgotHandler(options.passwordReset));
+    router.post('/password/reset', resetHandler(options.passwordReset));
+  }
   router.route('/', authRouter);
   return router;
 }

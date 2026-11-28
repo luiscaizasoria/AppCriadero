@@ -3,6 +3,9 @@ import { D1AuthRepository } from "./auth.repository";
 import { AuthService } from "./auth.service";
 import { D1VerificationRepository } from "./verification.repository";
 import { D1RateLimitRepository } from "./rate-limit.repository";
+import { D1PasswordResetRepository } from "./password-reset.repository";
+import { PasswordResetService } from "./password-reset.service";
+import { VerificationService } from "./verification.service";
 import type { EnvioCorreo } from "./correo/envio-correo";
 import {
   EnvioCorreoHttp,
@@ -66,6 +69,40 @@ export function createMailer(options: AuthFactoryOptions): EnvioCorreo {
         from: options.emailFrom
       })
     : new EnvioCorreoNoConfigurado();
+}
+
+/** Disponible con correo configurado, sin depender de EMAIL_VERIFICATION_REQUIRED. */
+export function createPasswordResetService(
+  db: D1Database,
+  jwtSecret: string,
+  options: AuthFactoryOptions = {}
+){
+
+  const mailer: EnvioCorreo = options.mailer ?? createMailer(options);
+  const limits = new D1RateLimitRepository(db);
+
+  return new PasswordResetService(
+    {
+      users: new D1AuthRepository(db),
+      codes: new D1PasswordResetRepository(db),
+      limits,
+      keys: new VerificationService(
+        {
+          enabled: false,
+          codes: new D1VerificationRepository(db),
+          limits,
+          mailer
+        },
+        jwtSecret
+      ),
+      mailer,
+      mailConfigured: !(mailer instanceof EnvioCorreoNoConfigurado),
+      now: options.now,
+      generateCode: options.generateCode
+    },
+    jwtSecret
+  );
+
 }
 
 export function createAuthService(

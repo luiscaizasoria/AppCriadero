@@ -1,7 +1,11 @@
 import {
   ASUNTO_CODIGO,
+  ASUNTO_RECUPERACION,
   construirHtmlCodigo,
+  construirHtmlRecuperacion,
   construirTextoCodigo,
+  construirTextoRecuperacion,
+  type CodigoRecuperacionCorreo,
   type CodigoVerificacionCorreo,
   type EnvioCorreo,
 } from './envio-correo';
@@ -35,14 +39,39 @@ export class EnvioCorreoSmtp implements EnvioCorreo {
   async enviarCodigoVerificacion(
     datos: CodigoVerificacionCorreo
   ): Promise<void> {
+    await this.enviar(
+      datos.to,
+      ASUNTO_CODIGO,
+      construirTextoCodigo(datos),
+      construirHtmlCodigo(datos)
+    );
+  }
+
+  async enviarCodigoRecuperacion(
+    datos: CodigoRecuperacionCorreo
+  ): Promise<void> {
+    await this.enviar(
+      datos.to,
+      ASUNTO_RECUPERACION,
+      construirTextoRecuperacion(datos),
+      construirHtmlRecuperacion(datos)
+    );
+  }
+
+  private async enviar(
+    to: string,
+    asunto: string,
+    texto: string,
+    html: string
+  ): Promise<void> {
     const { options } = this;
     const mensaje = construirMensajeMime({
       from: options.from,
       fromName: options.fromName?.trim() || NOMBRE_REMITENTE_POR_DEFECTO,
-      to: datos.to,
-      asunto: ASUNTO_CODIGO,
-      texto: construirTextoCodigo(datos),
-      html: construirHtmlCodigo(datos),
+      to,
+      asunto,
+      texto,
+      html,
       fecha: (options.now ?? (() => new Date()))(),
     });
 
@@ -58,6 +87,6 @@ export class EnvioCorreoSmtp implements EnvioCorreo {
       totalTimeoutMs: options.totalTimeoutMs,
     });
 
-    await cliente.enviar({ from: options.from, to: datos.to, mensaje });
+    await cliente.enviar({ from: options.from, to, mensaje });
   }
 }
