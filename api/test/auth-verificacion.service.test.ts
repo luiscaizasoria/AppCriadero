@@ -285,6 +285,20 @@ describe("AuthService verificacion de cuenta", () => {
   });
 
 
+  it("debe no emitir token si no se guarda la verificacion y la cuenta sigue sin verificar", async () => {
+
+    const { service, users, codes } = crear();
+
+    await service.register(registro);
+    codes.completeVerification = async () => false;
+
+    expect(await service.verifyEmail({ email: registro.email, code: "123456" }))
+      .toMatchObject({ success: false, error: "INVALID_VERIFICATION_CODE" });
+    expect(users.users[0].email_verified_at).toBeNull();
+
+  });
+
+
   it("debe aplicar el cooldown de 60 s y responder igual con correo inexistente", async () => {
 
     const { service, reloj, mailer } = crear();

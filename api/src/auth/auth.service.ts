@@ -610,7 +610,7 @@ export class AuthService {
       if (!(await verification.completeVerification(user.id, email))) {
         // Sin cambios: otra peticion ya la verifico, o la cuenta cambio de correo.
         const current = await this.repository.findUserByEmail(email);
-        if (current?.id !== user.id) {
+        if (current?.id !== user.id || current.email_verified_at === null) {
           return INVALID_CODE_ERROR;
         }
       }
