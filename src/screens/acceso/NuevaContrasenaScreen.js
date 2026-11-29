@@ -63,10 +63,18 @@ export default function NuevaContrasenaScreen({
     const [repetida, setRepetida] =
         useState('');
 
+    // 0 llega desde «Ya tengo un código»: el reenvío queda disponible y,
+    // si aún no toca, la API responde con los segundos que faltan.
     const [segundos, setSegundos] =
-        useState(
-            Number(route?.params?.resendAfterSeconds) || SEGUNDOS_REENVIO
-        );
+        useState(() => {
+
+            const n = Number(
+                route?.params?.resendAfterSeconds ?? SEGUNDOS_REENVIO
+            );
+
+            return Number.isFinite(n) ? n : SEGUNDOS_REENVIO;
+
+        });
 
     const [guardando, setGuardando] =
         useState(false);

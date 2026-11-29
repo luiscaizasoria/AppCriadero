@@ -95,19 +95,48 @@ export default function RecuperarContrasenaScreen({
     const v = useValidacion(scrollRef);
 
 
+    const faltaCorreo = () => {
+
+        if (email.trim()) {
+            return false;
+        }
+
+        setError(null);
+
+        v.fallar(
+            'email',
+            'Ingresa tu correo.'
+        );
+
+        return true;
+
+    };
+
+
+    // Para quien ya pidió un código y volvió atrás: no envía nada.
+    const yaTengoCodigo = () => {
+
+        if (faltaCorreo()) {
+            return;
+        }
+
+        setError(null);
+
+        navigation.navigate(
+            'NuevaContrasena',
+            {
+                email: email.trim(),
+                resendAfterSeconds: 0
+            }
+        );
+
+    };
+
+
     const enviar = async () => {
 
-        if (!email.trim()) {
-
-            setError(null);
-
-            v.fallar(
-                'email',
-                'Ingresa tu correo.'
-            );
-
+        if (faltaCorreo()) {
             return;
-
         }
 
         try {
@@ -187,6 +216,18 @@ export default function RecuperarContrasenaScreen({
                 testID="recuperar-enviar"
                 style={estilos.principal}
             />
+
+            <View style={estilos.enlace}>
+
+                <Boton
+                    titulo="Ya tengo un código"
+                    variante="terciario"
+                    onPress={yaTengoCodigo}
+                    disabled={procesando}
+                    testID="recuperar-ya-tengo-codigo"
+                />
+
+            </View>
 
             <View style={estilos.enlace}>
 
