@@ -2,6 +2,14 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-11-28 sesión 4
+- Hecho: push aprobado de `4a5667e` a `882c9ab`. Locales sin push: `5eceb60` (enlace «Ya tengo un código», 5 pruebas), `5678b67` (menor corregido, 1 prueba), `d96af45` (regla de migraciones, siguiente `0015`) y los de documentación.
+- Decisiones (usuario): CPU de `reset` es riesgo aceptado, criterio «igual que un login de la misma sesión» (login 15–32, registro 22–31, `reset` 22–28 ms); textos nuevos aprobados provisionalmente.
+- Propuesta sin implementar: `documents/specs/auth-cuenta-sin-verificar.md` (alternativa A recomendada).
+- Node 24: typecheck OK; unitarias y HTTP 519/519; integración 253/253 con límite de 30 s (a 5 s fallaron 5 por tiempo y arrastre). Sin `/probar datos`, despliegue ni teléfono.
+- Pendiente: menor de `updateUnverifiedCredentials` (depende de la propuesta); prueba conjunta (puntos 20-27).
+- Próximo paso exacto: responder las 6 decisiones de la propuesta.
+
 ## 2026-11-28 sesión 3
 - Hecho (commits locales sin push; remoto en `acd0687`): recuperación de contraseña en `4a5667e` (decisiones y archivo de bitácora), `13915fa` (`0014`), `2c10e69` (endpoints y códigos ligados al correo), `4fdcddd` (pruebas, caso 19) y `188edab` (app).
 - `0014` (solo aditiva) en integración y base remota de pruebas; Worker de pruebas desplegado (`--env test`); dev y producción sin tocar; siguiente `0015`.

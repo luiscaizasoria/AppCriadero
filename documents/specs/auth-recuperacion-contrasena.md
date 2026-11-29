@@ -2,12 +2,13 @@
 
 ## Estado
 
-implementada (2026-11-28). Decisiones D1–D8 aprobadas por el usuario (la opción recomendada en todas). **Sin probar en emulador ni teléfono**; criterio de CPU de `reset` no cumplido (ver «CPU»).
+implementada (2026-11-28). Decisiones D1–D8 aprobadas por el usuario (la opción recomendada en todas). **Sin probar en emulador ni teléfono**; CPU de `reset` aceptada como riesgo, igual que registro y login (ver «CPU»).
 
-- Commits locales sin push: `4a5667e` (decisiones y archivo de la bitácora), `13915fa` (migración `0014` y repositorio), `2c10e69` (endpoints y códigos ligados al correo), `4fdcddd` (pruebas y caso 19), `188edab` (pantallas). Remoto en `acd0687`.
+- Commits `4a5667e` (decisiones y archivo de la bitácora), `13915fa` (migración `0014` y repositorio), `2c10e69` (endpoints y códigos ligados al correo), `4fdcddd` (pruebas y caso 19) y `188edab` (pantallas), en el remoto hasta `882c9ab`. Después: `5eceb60` (enlace «Ya tengo un código») y `5678b67` (no emitir sesión si la verificación no se guardó).
 - Migración `0014` aplicada en integración y en la base remota de pruebas; Worker de pruebas desplegado con `--env test`. `criadero-kikirikis-dev` y producción sin tocar. Siguiente migración: `0015`.
 - Revisión: la primera fue RECHAZADA (un código enviado a un correo servía para verificar otro tras `change-email` en una cuenta sin verificar). Corregido: el hash se liga a sal, correo y código en recuperación **y** en verificación; `completeReset`, `completeVerification` y `linkGoogle` exigen el correo; `changeUnverifiedEmail` borra ambos códigos. La segunda revisión fue APROBADA.
 - Pruebas (Node 24): typecheck OK; unitarias y HTTP 513/513 (antes 433); integración 253/253 (antes 233); `/probar datos` 132/132, sin omitidos ni fugas, con el caso nuevo `19-recuperacion`; la sonda del caso 18 ya no intenta enviar correo.
+- Tras `5eceb60` y `5678b67`: typecheck OK; unitarias y HTTP 519/519; integración 253/253 con `--testTimeout=30000` (con el límite de 5 s fallaron 5 por tiempo y su arrastre). `/probar datos` no se repitió.
 
 ## Desviaciones y detalles de la implementación
 
@@ -20,11 +21,11 @@ implementada (2026-11-28). Decisiones D1–D8 aprobadas por el usuario (la opci�
 ## Pendientes
 
 - Prueba conjunta en el teléfono (puntos desde el 20 de `documents/ux/pendiente-en-telefono.md`), con CPU de `forgot` y `reset` con envíos reales y comparación del tiempo de respuesta de `forgot` entre correo existente e inexistente.
-- Menores, sin corregir: en `auth.service.ts` (~línea 610), si `completeVerification` devuelve `false`, exigir además `email_verified_at`; añadir `AND email = ?` a `updateUnverifiedCredentials` (`auth.repository.ts`).
-- **Preexistente, gravedad alta según el revisor, decisión de producto pendiente:** en una cuenta sin verificar, un nuevo registro hecho por un tercero cambia la contraseña; si el dueño verifica con el último código, queda esa contraseña.
-- UX: aprobar los títulos y mensajes que no están en la tabla de «Pantallas» (lista en `documents/ux/inventario-cambios.md`) y decidir si, al volver atrás y pedir otro código antes de 60 s, se añade un enlace «Ya tengo un código».
+- Menor corregido (`5678b67`): `auth.service.ts` línea 613 exige `email_verified_at` si `completeVerification` devuelve `false`.
+- Menor sin corregir: `updateUnverifiedCredentials` (`auth.repository.ts` líneas 187-200) no filtra por correo. No es trivial: el servicio (`auth.service.ts` línea 236) tendría que decidir qué responder si no cambia nada antes de emitir el código. Depende de la propuesta de `auth-cuenta-sin-verificar.md`.
+- **Preexistente, gravedad alta según el revisor:** en una cuenta sin verificar, un nuevo registro hecho por un tercero cambia la contraseña. Propuesta sin implementar en `documents/specs/auth-cuenta-sin-verificar.md`; faltan decisiones del usuario.
+- UX: textos fuera de la tabla de «Pantallas» **aprobados provisionalmente** (2026-11-28); se revisan en la prueba conjunta. Enlace «Ya tengo un código» añadido.
 - Límites por IP: dos `/probar datos` en la misma hora dan 429 (`register_ip`, 5/h).
-- `.claude/rules/api-migraciones-d1.md` aún dice `0001`–`0013` y siguiente `0014`.
 
 ## Base y alcance
 
@@ -144,7 +145,7 @@ Disponible siempre que el correo esté configurado, con independencia de `EMAIL_
 ## Pantallas (solo modo API)
 
 1. `LoginScreen`: enlace «¿Olvidaste tu contraseña?» (`testID="login-olvide"`).
-2. `RecuperarContrasenaScreen` (nueva): campo Correo; botón «Enviar código» / «Enviando...».
+2. `RecuperarContrasenaScreen` (nueva): campo Correo; botón «Enviar código» / «Enviando...»; enlace «Ya tengo un código» (`testID="recuperar-ya-tengo-codigo"`), que exige el correo, no envía nada y abre la pantalla del código con «Reenviar código» disponible.
 3. `NuevaContrasenaScreen` (nueva): Código, Contraseña nueva, Repetir contraseña; botón «Cambiar contraseña» / «Guardando...»; «Reenviar código» con cuenta atrás.
 4. `AccesoNavigator`: registrar las dos pantallas en el bloque sin sesión. `accesoApi.js`: `solicitarRecuperacion({ email })` y `restablecerContrasena({ email, code, password })` (esta guarda la sesión).
 5. `VerificarCorreoScreen`: añadir el aviso de spam (decisión del 2026-11-28).
@@ -168,11 +169,11 @@ Disponible siempre que el correo esté configurado, con independencia de `EMAIL_
 |---|---|
 | `forgot` (cuenta existente con código de prueba, e inexistente) | 1–2 ms |
 | `reset`, código erróneo | 1–2 ms |
-| `reset`, código correcto (4 muestras) | 22, 23, 24 y 28 ms: **objetivo ≤ 19 ms NO cumplido** |
-| En la misma sesión: login | 20–32 ms |
+| `reset`, código correcto (4 muestras) | 22, 23, 24 y 28 ms |
+| En la misma sesión: login (incluye el teléfono) | 15–32 ms |
 | En la misma sesión: registro | 22–31 ms |
 
-El login medido antes en el teléfono fue de 15 ms. Sin 1102 ni 5xx. `forgot` con envío real y su CPU quedan para la prueba conjunta (objetivo ≤ 8 ms).
+**Criterio vigente (usuario, 2026-11-28):** la CPU de `reset` debe ser **igual que la de un login de la misma sesión**, sin cifra fija; el exceso sobre el plan Free es riesgo aceptado, igual que registro y login. Rangos observados: login 15–32 ms, registro 22–31 ms, `reset` 22–28 ms. Sin 1102 ni 5xx. `forgot` con envío real queda para la prueba conjunta (referencia ≤ 8 ms).
 
 ### Estimación previa
 
@@ -183,7 +184,7 @@ Referencias medidas el 2026-11-28 antes de implementar: login 15 ms, reenvío 6 
 | `forgot`, cuenta existente (SMTP, sin PBKDF2) | 6–8 ms (objetivo ≤ 8 ms) |
 | `forgot`, cuenta inexistente | 1–3 ms |
 | `reset`, código erróneo (sin PBKDF2) | 2–4 ms |
-| `reset`, código correcto (un PBKDF2) | 15–19 ms (objetivo ≤ 19 ms) |
+| `reset`, código correcto (un PBKDF2) | 15–19 ms (estimación superada) |
 
 `waitUntil` mejora el tiempo de respuesta, pero su CPU cuenta en la misma petición.
 
@@ -193,7 +194,7 @@ Reglas para no superar lo que ya cuesta el registro:
 - Ningún envío de correo dentro de `reset` (D7).
 - Sin limpiezas oportunistas en estos dos endpoints.
 - Mismas 100.000 iteraciones.
-- Criterio de aceptación: medir con `wrangler tail`; `forgot` ≤ 8 ms, `reset` ≤ 19 ms y ningún 1102. El exceso de `reset` queda dentro del riesgo aceptado para registro y login.
+- Criterio de aceptación: medir con `wrangler tail`; `reset` igual que un login de la misma sesión, `forgot` ≤ 8 ms y ningún 1102.
 
 ## Pruebas
 

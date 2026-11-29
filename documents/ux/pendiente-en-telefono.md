@@ -83,9 +83,9 @@ Puntos añadidos el 2026-11-28 (recuperación de contraseña; prueba conjunta, s
     Esperado: «Código incorrecto o vencido. Revisa el código o solicita uno nuevo.»; no cambia la contraseña.
 
 22. Reenvío antes y después de 60 s.
-    Esperado: antes, el botón está desactivado con cuenta atrás; después, envía un código nuevo y el anterior deja de valer. Al volver atrás y pedir otro antes de 60 s, anotar qué se ve (decide el enlace «Ya tengo un código»).
+    Esperado: antes, el botón está desactivado con cuenta atrás; después, envía un código nuevo y el anterior deja de valer. Volver atrás y usar «Ya tengo un código»: abre la pantalla del código sin enviar nada y permite cambiar la contraseña con el código recibido; si se reenvía antes de 60 s, muestra la espera.
 
-23. Cuenta solo Google.
+23. Creación de contraseña en una cuenta de Google.
     Hacer: crear una contraseña con la recuperación y entrar de las dos formas.
     Esperado: entra con la contraseña y Google sigue entrando a la misma cuenta, con sus datos.
 
@@ -98,4 +98,10 @@ Puntos añadidos el 2026-11-28 (recuperación de contraseña; prueba conjunta, s
 
 26. CPU y tiempo de respuesta (con `wrangler tail --env test`, solo con aprobación).
     Hacer: `forgot` y `reset` con envíos reales; comparar `forgot` con un correo existente y otro inexistente.
-    Esperado: `forgot` hasta 8 ms y `reset` hasta 19 ms de CPU (sin envíos, `reset` correcto dio 22-28 ms), sin 1102; tiempo de respuesta similar en ambos correos.
+    Esperado: `forgot` hasta 8 ms; `reset` igual que un login de la misma sesión (medir también uno; observado: login 15-32 ms, registro 22-31 ms, `reset` 22-28 ms), sin 1102; tiempo de respuesta similar en ambos correos.
+
+27. Revisión de los textos nuevos (aprobados provisionalmente).
+    Hacer: leer títulos, avisos y errores de «Recuperar contraseña», «Nueva contraseña», el aviso de spam y «Ya tengo un código» (lista en `inventario-cambios.md`).
+    Esperado: aprobarlos o dictar el cambio.
+
+Antes de registrar una cuenta desde esta red: esperar 1 hora desde el último `/probar datos` (límite por IP de 5 registros por hora; si no, 429).

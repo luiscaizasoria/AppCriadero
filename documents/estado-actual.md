@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; remoto en `acd0687`; commits locales sin push: `4a5667e`, `13915fa`, `2c10e69`, `4fdcddd`, `188edab` (2026-11-28). Push solo con aprobación; sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; remoto en `882c9ab` (2026-11-28); commits posteriores locales sin push. Push solo con aprobación; sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. Expo por túnel (puerto 8090; URL solo en variables de sesión). Emulador, `/probar smoke` y `/probar completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
 ## Cambios recientes (2026-11-16 a 2026-11-26, en remoto)
@@ -41,8 +41,10 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 - Implementada (spec `documents/specs/auth-recuperacion-contrasena.md`, D1–D8). `0014` en integración y base remota de pruebas; Worker de pruebas desplegado (`--env test`); dev y producción sin tocar.
 - Revisión: 1.ª RECHAZADA (un código de un correo verificaba otro tras `change-email`); corregida ligando el hash a sal, correo y código (también en verificación); 2.ª APROBADA.
-- Node 24: typecheck OK; unitarias y HTTP 513/513; integración 253/253; `/probar datos` 132/132 sin omitidos ni fugas. App sin probar en emulador ni teléfono.
-- CPU sin envíos: `forgot` y `reset` erróneo 1–2 ms; `reset` correcto 22–28 ms (**objetivo ≤19 no cumplido**); misma sesión: login 20–32 ms, registro 22–31 ms; sin 1102 ni 5xx.
+- Node 24: typecheck OK; unitarias y HTTP 519/519; integración 253/253 (con `--testTimeout=30000`; a 5 s fallan algunas por tiempo); `/probar datos` 132/132 (antes de `5eceb60` y `5678b67`). App sin probar en emulador ni teléfono.
+- CPU: riesgo aceptado; criterio de `reset`: igual que un login de la misma sesión. Observado: login 15–32 ms, registro 22–31 ms, `reset` 22–28 ms; `forgot` y `reset` erróneo sin envíos 1–2 ms; sin 1102 ni 5xx.
+- Después: enlace «Ya tengo un código» (`5eceb60`); no se emite sesión si la verificación no se guardó (`5678b67`); textos nuevos aprobados provisionalmente.
+- **Propuesta sin implementar:** `documents/specs/auth-cuenta-sin-verificar.md` (un tercero puede dejar su contraseña en una cuenta sin verificar); faltan 6 decisiones.
 
 ## Decisiones del usuario (2026-11-28)
 
@@ -75,12 +77,10 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** prueba conjunta de recuperación en el teléfono (puntos 20-26 de `documents/ux/pendiente-en-telefono.md`, con CPU de `forgot` y `reset` con envíos reales) y estas decisiones:
+**Siguiente paso exacto:** decidir las 6 preguntas de `documents/specs/auth-cuenta-sin-verificar.md` (gravedad alta) y hacer la prueba conjunta en el teléfono (puntos 20-27 de `documents/ux/pendiente-en-telefono.md`: recuperación, contraseña en cuenta de Google, CPU de `forgot` y `reset` con envíos reales, textos nuevos; esperar 1 hora antes de registrar desde esta red).
 
-- **Gravedad alta según el revisor (preexistente):** en una cuenta sin verificar, un re-registro ajeno cambia la contraseña y, si el dueño verifica con el último código, queda esa.
-- UX: aprobar títulos y mensajes fuera de la tabla de la spec; ¿enlace «Ya tengo un código» al volver atrás antes de 60 s?
-- Menores sin corregir: exigir `email_verified_at` tras `completeVerification` falso (`auth.service.ts` ~610) y `AND email = ?` en `updateUnverifiedCredentials`.
-- `.claude/rules/api-migraciones-d1.md` aún dice `0001`–`0013` y siguiente `0014`. Dos `/probar datos` en la misma hora dan 429 (`register_ip` 5/h).
+- Menor sin corregir: `updateUnverifiedCredentials` sin filtro por correo (`auth.repository.ts` 187-200; depende de la propuesta).
+- Dos `/probar datos` en la misma hora dan 429 (`register_ip` 5/h).
 
 1. Teléfono además: código mal escrito y bloqueo tras 5 intentos, puntos 1-19 y fase 6.
 2. Orden vigente: el de «Decisiones del usuario (2026-11-28)». En ambientes: centinela de `api/wrangler.jsonc`; secretos por stdin solo con orden expresa.

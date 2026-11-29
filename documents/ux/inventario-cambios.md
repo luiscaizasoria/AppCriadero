@@ -471,7 +471,9 @@ Contrato: `documents/specs/auth-recuperacion-contrasena.md`. Sin probar en emula
 | `VerificarCorreoScreen` | Aviso «Revisa también la carpeta de spam.» (`verificar-aviso-spam`) |
 | `AccesoNavigator` | Registra las dos pantallas sin sesión; aviso no bloqueante «Contraseña actualizada» sobre la selección de criadero (`acceso-aviso`) |
 
-Revertir: deshacer el commit `188edab`. Pendiente de aprobar: los títulos y mensajes que no están en la tabla de la spec, y un posible enlace «Ya tengo un código».
+Revertir: deshacer el commit `188edab`. Textos fuera de la tabla de la spec: aprobados provisionalmente (2026-11-28); revisión en la prueba conjunta.
+
+Commit `5eceb60`: `RecuperarContrasenaScreen` añade el enlace «Ya tengo un código» (`recuperar-ya-tengo-codigo`), entre «Enviar código» y «Volver a iniciar sesión»; sin correo muestra «Ingresa tu correo.»; abre `NuevaContrasenaScreen` con «Reenviar código» disponible. Revertir: deshacer ese commit.
 
 ## Inicio navegable (2026-11-16)
 
