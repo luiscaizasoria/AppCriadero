@@ -145,7 +145,7 @@ Orden de autoridad ante contradicciones: **código real > este `CLAUDE.md` > `do
 | `documents/referencia-v1/baseline-v1.md` | Funciones y restricciones de V1 |
 | `documents/referencia-v1/analisis-v1-mapeo-api.md` | Análisis de V1 y mapeo repositorio → endpoint (muy largo: leer solo la sección necesaria; su Anexo B es literal) |
 | `documents/specs/plantilla-spec.md` | Plantilla ligera de especificación por módulo |
-| `documents/specs/*.md` | Specs: `aves`, `catalogos`, `jaulas`, `cuidados-jaula`, `salud`, `huevos`, `genealogia`, `ciclo-vida`, `bajas`, `finanzas`, `auth-verificacion-google`, `auth-recuperacion-contrasena` |
+| `documents/specs/*.md` | Specs: `aves`, `catalogos`, `jaulas`, `cuidados-jaula`, `salud`, `huevos`, `genealogia`, `ciclo-vida`, `bajas`, `finanzas`, `auth-verificacion-google`, `auth-recuperacion-contrasena`, `auth-cuenta-sin-verificar` (propuesta) |
 | `documents/historico/` | Documentos antiguos y la copia de las reglas antiguas de la app móvil; solo si se pide o falta un detalle |
 | `documents/traspaso/` | Traspaso (handoff, cierre, respuestas): **solo local**, ignorado por Git y respaldado fuera del repositorio |
 
