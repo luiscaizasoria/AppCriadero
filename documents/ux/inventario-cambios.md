@@ -489,23 +489,23 @@ Retirado: «Cambiar correo» y `CambiarCorreoScreen`; el subtítulo «Tu cuenta 
 
 Revertir: deshacer el commit `a8ce0e4`.
 
-## Introducción para usuarios nuevos (2026-12-05, commits `86f3855` y `003d941`)
+## Introducción para usuarios nuevos (2026-12-05, commits `86f3855`, `003d941` y `988a688`)
 
-Contrato: `documents/specs/introduccion-usuario-nuevo.md`. Solo modo API; sin probar en emulador ni teléfono. Séptima excepción a pantallas V1 (`InicioScreen.js`, `MasMenuScreen.js`, `MasStackNavigator.js`).
+Contrato: `documents/specs/introduccion-usuario-nuevo.md`. Solo modo API; probada en emulador (smoke y flujos `94`, `100`, `86`, `103`-`105` en VERDE); teléfono sin probar. `988a688` (solo local) corrige los textos de la fila de Más y del recorrido 3. Séptima excepción a pantallas V1 (`InicioScreen.js`, `MasMenuScreen.js`, `MasStackNavigator.js`).
 
 | Pantalla | Textos visibles nuevos |
 |---|---|
 | Recorrido 1 de 3 | «Te damos la bienvenida» / «MiCriadero te ayuda a llevar el control de tus aves, tus jaulas y tus ventas en un solo lugar.» / «1 de 3» / «Siguiente» / «Saltar» |
 | Recorrido 2 de 3 | «Así se organiza» / «Primero creas tu criadero. Luego armas tus jaulas y registras cada ave con su código. Lo harás paso a paso.» / «2 de 3» / «Siguiente» / «Saltar» |
-| Recorrido 3 de 3 | «Todo queda en tu cuenta» / «Tus datos se guardan en línea: podrás entrar desde otro teléfono con tu correo. Ten a mano el nombre, la ciudad y el teléfono de tu criadero.» / «3 de 3» / «Crear mi criadero» (reabierto: «Terminar») / «Atrás» |
+| Recorrido 3 de 3 | «Todo queda en tu cuenta» / «Tus datos se guardan en línea: podrás entrar desde otro teléfono con tu misma cuenta. Ten a mano el nombre, la provincia, la ciudad, el teléfono y el correo de contacto de tu criadero.» / «3 de 3» / «Crear mi criadero» (reabierto: «Terminar») / «Atrás» |
 | Accesibilidad del recorrido | «Siguiente, pantalla 2 de 3», «Saltar la introducción», «Atrás, volver a la pantalla 2 de 3», «Pantalla N de 3» |
 | Tarjeta de Inicio y pantalla «Primeros pasos» de Más | «Primeros pasos», «N de 3 listos», «Crear tu criadero», «Crear tu primera jaula», «Registrar tu primera ave», «Listo», «Pendiente»; botones «Crear jaula», «Registrar ave», «Ocultar» (etiqueta «Ocultar primeros pasos. Puedes verlos de nuevo en Más.»); «¡Listo! Ya tienes criadero, jaula y ave.» con «Cerrar» |
 | Pantalla reabierta | «Ya completaste todos los pasos.» (solo con los tres hechos) y «Ver el recorrido» |
-| Fila de `MasMenuScreen` | «Primeros pasos» / «Revisa qué te falta para empezar» (fija; ver decisión pendiente en la spec) |
+| Fila de `MasMenuScreen` | «Primeros pasos» / «Tu guía para empezar con tu criadero» (fija; no lee el estado; decidido 2026-12-05) |
 
-Otros cambios: `SeleccionCriaderoScreen` y `AccesoNavigator` muestran el recorrido antes del formulario cuando la lista de criaderos llega vacía. Los flujos Maestro nuevos `103`, `104` y `105` y el paso opcional de `lib/iniciar-sesion.yaml` (oculta la tarjeta) están sin ejecutar.
+Otros cambios: `SeleccionCriaderoScreen` y `AccesoNavigator` muestran el recorrido antes del formulario cuando la lista de criaderos llega vacía. Los flujos Maestro nuevos `103`, `104` y `105` y el paso opcional de `lib/iniciar-sesion.yaml` (oculta la tarjeta) se ejecutaron en el emulador: VERDE.
 
-Revertir: deshacer los commits `86f3855` y `003d941` (y los de lógica, pruebas y flujos: `3840028`, `a2981f1`).
+Revertir: deshacer los commits `86f3855`, `003d941` y `988a688` (y los de lógica, pruebas y flujos: `3840028`, `a2981f1`).
 
 ## Inicio navegable (2026-11-16)
 

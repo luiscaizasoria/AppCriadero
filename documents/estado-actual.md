@@ -4,9 +4,9 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; remoto en `23da485`. Commits locales sin push: `84280ad`, `3840028`, `86f3855`, `003d941`, `a2981f1`. No se empuja sin aprobación. Sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; remoto en `dd11ada` (push aprobado y hecho 2026-12-05). Commit local sin push: `988a688` (textos de la introducción). No se empuja sin aprobación. Sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas ya lleva `b889c54` (desplegado 2026-12-05); dev y producción sin tocar.
-- En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y `wrangler tail --env test` (sigue activo; el usuario debe pararlo o autorizarlo). **El emulador no responde** («System UI isn't responding»). Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
+- En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y `wrangler tail --env test`. El emulador se reinició en frío (2026-12-05) y funciona. Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
 ## Cambios recientes (en remoto, 2026-11-16 a 2026-11-27)
 
@@ -28,8 +28,13 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 ## Introducción para usuarios nuevos (2026-12-05)
 
 - Implementada solo en la app (spec `documents/specs/introduccion-usuario-nuevo.md`; sin API ni migración): recorrido de 3 pantallas, tarjeta «Primeros pasos» en Inicio y fila en Más; séptima excepción V1 (solo modo API). Estado en SecureStore por cuenta y criadero.
-- Probado: typecheck OK; unitarias y HTTP 626/626; integración 261/261; bundle de Android 200; revisores APROBADO. **NO ejecutado:** emulador (`/probar smoke` dio FALLO DE ENTORNO), flujos `103`-`105`, `94`, `100`, `86` y teléfono (puntos 35-50).
-- Decisiones pendientes: endpoints de onboarding y `onboarding_completado` sin uso (retirar, usar o dejar) y si la fila de Más refleja la tarjeta oculta.
+- Probado: typecheck OK; unitarias y HTTP 626/626; integración 261/261; bundle de Android 200; revisores APROBADO. Emulador (reinicio en frío autorizado, Metro en 8091): `/probar smoke` VERDE y flujos `94`, `100`, `86`, `103`, `104`, `105` PASO, 0 regresiones. **Sin ejecutar:** `/probar completo` entero y el teléfono (puntos 35-50).
+- Textos ajustados por el usuario (`988a688`): fila de Más «Tu guía para empezar con tu criadero» (fija; sin leer el estado) y recorrido 3 «con tu misma cuenta» con los seis datos del criadero.
+- Onboarding sin uso (3 endpoints y `criaderos.onboarding_completado`): se deja como está; **pendiente de limpieza antes de publicar**.
+
+## Fotos en R2 (2026-12-05, borrador)
+
+- Spec `documents/specs/fotos-r2.md`, sin implementar: solo ave y evolución tienen foto en V1; hoy `foto_r2_key` guarda la ruta local. Recomendado: reducir en el teléfono (1024 px, JPEG, 150-300 KB), subir por el Worker y leer con URL prefirmada; migración `0015` aditiva (tabla `fotos`). Sin comprobar si R2 exige método de pago (el usuario debe mirarlo en el panel de Cloudflare). El encargo llegó cortado: la spec anota lo supuesto («todo en el plan gratis, sin gasto»).
 
 ## Decisiones del usuario (vigentes)
 
@@ -51,9 +56,9 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** aprobar el push de los 5 commits; decidir las dos decisiones pendientes de la introducción (onboarding sin uso; descripción de la fila de Más); autorizar el reinicio en frío del emulador (`adb emu kill`) para ejecutar los flujos; y la prueba conjunta en el teléfono (puntos 20-50 de `documents/ux/pendiente-en-telefono.md`; esperar 1 hora tras `/probar datos`; CPU con envíos reales).
+**Siguiente paso exacto:** (1) el usuario responde las decisiones de `documents/specs/fotos-r2.md` (no se implementa nada hasta entonces); (2) aprobar el push de `988a688` y de los commits nuevos de documentación; (3) la prueba conjunta en el teléfono (puntos 20-50 de `documents/ux/pendiente-en-telefono.md`; esperar 1 hora tras `/probar datos`; CPU con envíos reales).
 
-1. Pendiente antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts` al crear el entorno de producción).
+1. Pendiente antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts` al crear el entorno de producción); limpiar el onboarding sin uso (endpoints y `onboarding_completado`).
 2. Flujo Maestro nuevo para la verificación (`102` está en `esperado-fallar/`); código erróneo y bloqueo; puntos 1-19 y fase 6.
 3. Después: `/probar datos` y `/probar completo` (sin ejecutar); auditoría de aislamiento; `RECORD_AUDIO`; EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
 

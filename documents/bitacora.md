@@ -2,6 +2,14 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-05 sesión 3
+- Hecho: push aprobado y hecho (remoto en `dd11ada`, commits `84280ad`…`dd11ada`). Commit local sin push: `988a688` (textos de la fila de Más y del recorrido 3).
+- Emulador (reinicio en frío de `emulator-5554` autorizado; Metro en 8091): `/probar smoke` VERDE (110 s); flujos `94`, `100`, `86`, `103`, `104`, `105` PASO, 0 regresiones. El riesgo de la tarjeta lenta no se confirmó.
+- Decisiones (usuario): fila de Más fija «Tu guía para empezar con tu criadero» (motivo: no leer estado en `MasMenuScreen`); recorrido 3 «con tu misma cuenta» y los seis datos reales del formulario (motivo: el texto no coincidía con el formulario); onboarding sin uso se deja y queda para limpiar antes de publicar; `wrangler tail` sigue activo.
+- Nueva spec borrador `documents/specs/fotos-r2.md` (fotos en R2, sin implementar; `0015` propuesta). Sin comprobar si R2 exige método de pago.
+- Pendiente: `/probar completo` entero y teléfono (puntos 35-50); limpieza del onboarding antes de publicar.
+- Próximo paso exacto: el usuario responde las decisiones de `fotos-r2.md`; aprobar el push de `988a688` y los commits nuevos; prueba conjunta en el teléfono.
+
 ## 2026-12-05 sesión 2
 - Hecho (solo app; commits locales sin push; remoto en `23da485`): `84280ad` (borrador de la spec), `3840028` (lógica y almacén de la introducción), `86f3855` (recorrido de 3 pantallas y lista de primeros pasos), `003d941` (séptima excepción V1: Inicio, Más y su ruta) y `a2981f1` (pruebas y flujos Maestro `103`-`105`, sin ejecutar).
 - Pruebas (Node 24): typecheck OK; unitarias y HTTP 626/626; integración 261/261; bundle de Android 200. Revisores: APROBADO y sin bloqueantes (un importante corregido en `TarjetaPrimerosPasos`). Emulador NO ejecutado: `/probar smoke` dio FALLO DE ENTORNO («System UI isn't responding»).
