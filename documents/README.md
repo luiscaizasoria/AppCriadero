@@ -35,7 +35,7 @@ Ante una contradicción prevalece, de mayor a menor:
 | `documents/specs/auth-recuperacion-contrasena.md` | Recuperar o crear contraseña con código por correo (implementada el 2026-11-28, decisiones D1–D8; pendiente la prueba en el teléfono) |
 | `documents/specs/auth-cuenta-sin-verificar.md` | Propuesta sin implementar: impedir que un tercero deje su contraseña en una cuenta sin verificar (decisiones abiertas) |
 | `documents/specs/introduccion-usuario-nuevo.md` | Implementada (solo app); probada en emulador, pendiente el teléfono: recorrido de 3 pantallas y tarjeta «Primeros pasos» para usuarios nuevos |
-| `documents/specs/fotos-r2.md` | Borrador: fotos en R2 dentro del plan gratis; decisiones abiertas |
+| `documents/specs/fotos-r2.md` | Fotos en R2: diseño con las 12 decisiones cerradas; sin implementar |
 | `documents/historico/bitacora-2026-11.md` | Entradas antiguas de la bitácora (hasta el 2026-11-17) |
 | `documents/ux/inicio-navegable.md` | Fase UX: Inicio navegable, cada tarjeta o métrica abre su destino dentro de la pila de Inicio (2026-11-16) |
 | `documents/ux/colores-estado.md` | Fase UX: colores por estado en tarjetas de jaulas y aves, contraste AA (2026-11-16) |

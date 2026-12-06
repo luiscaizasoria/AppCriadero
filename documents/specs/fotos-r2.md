@@ -4,230 +4,296 @@
 
 ## Estado
 
-borrador
+borrador, con el diseño final de las 12 decisiones cerradas por el usuario (2026-12-06). **Sin implementar.** Antes de implementar faltan las respuestas a los [3 puntos pendientes](#puntos-pendientes-de-decisión-del-usuario), que aparecieron al precisar el diseño contra el código.
 
-> Nota sobre el encargo: el mensaje original del usuario llegó cortado tras «sin» (probablemente «sin pagar», «sin salirse del plan gratis» o similar). Supuesto adoptado: **todo debe caber en el plan gratis de Cloudflare, sin gasto**. Si faltaba otra restricción, hay que indicarla antes de aprobar.
+Según el usuario (no comprobado desde el repositorio): R2 está activado con tarjeta registrada, topes y una alerta de gasto de 1 USD, y el bucket privado `micriadero-fotos-test` (clase Standard, sin acceso público) ya existe en la cuenta. El repositorio aún no tiene binding ni código de R2.
 
-## Diseño recomendado
+## Resumen del diseño
 
-1. La foto se **reduce en el teléfono** (lado largo de 1024 px, JPEG, objetivo de 150-300 KB) antes de subirla.
-2. La **subida pasa por el Worker** (un `POST` con la imagen; el Worker la guarda en R2 mediante el enlace `binding`, sin claves de acceso) y D1 guarda la clave `r2_object_key` y los metadatos.
-3. La **lectura usa URL prefirmada de R2 de corta vida** (el Worker las pone en `fotoUri` al responder), con caducidad redondeada para que la URL se repita y la caché de la imagen funcione. Así las pantallas V1 siguen usando `foto_uri` como una URL y las lecturas no cuentan como peticiones al Worker.
-4. Solo **aves y evoluciones** llevan foto (es lo único que V1 tiene); no hay miniatura aparte en la primera versión.
-5. Las pantallas V1 **no cambian**: el cambio va en `ImageService.js` (solo modo API), en un cliente nuevo `src/api/fotosApi.js` y en los repositorios `.api.js` (solo traducen URL ↔ clave).
-6. No se borran objetos de R2 (V1 tampoco borra archivos); reemplazar una foto crea otro objeto y el anterior sigue ligado al historial de evolución.
-7. Dependencia nueva a aprobar: `expo-image-manipulator`. Secretos nuevos (solo para URL prefirmadas): credenciales de R2, solo con orden expresa.
-8. Plan B si firmar consume demasiada CPU: lectura por el Worker con URL firmada por el propio Worker (sin credenciales de R2).
+1. Solo **ave y evolución** tienen foto.
+2. El teléfono **reduce** la foto (lado largo 1024 px, JPEG calidad 0,7, 150-300 KB) y la guarda en un archivo local.
+3. **Primero se guarda el ave o la evolución** y después la app **sube la foto por el Worker** (binding de R2, sin claves S3 para subir). La subida vincula la clave a la fila.
+4. Si la subida falla, la foto queda en el teléfono, en una **cola persistente**, y se reintenta.
+5. Para leer, `ImageService.js` busca primero el **archivo local**; solo si falta pide **enlaces firmados por tandas** y descarga (unas 4 a la vez).
+6. Las pantallas reciben siempre una ruta `file://` o `null`. **No cambia ninguna pantalla V1.**
+7. Cada foto tiene una **clave única e inmutable**; una foto cambiada tiene clave nueva y así otro dispositivo la detecta.
+8. Topes configurables en el servidor; servidor rechaza más de 1 MB.
+
+## Decisiones cerradas (usuario, 2026-12-06)
+
+| N.º | Decisión |
+|---|---|
+| 1 | R2 activado; bucket privado `micriadero-fotos-test` (Standard) creado, sin acceso público; alerta de gasto de 1 USD |
+| 2 | Subida por el Worker con el binding del bucket (sin claves S3 para subir) |
+| 3 | Lectura con enlace firmado de R2 más caché local: archivo local primero; si falta, enlace firmado y descarga a archivo. La foto nueva o cambiada se sube y se guarda en local. Pantallas con ruta `file://`. Clave única e inmutable. Caché separada por cuenta. Si la subida falla, se conserva y se reintenta. Cola de descarga con concurrencia limitada (unas 4) y marcador mientras llegan |
+| 4 | Reducir a 1024 px, JPEG 0,7 (150-300 KB); el servidor rechaza más de 1 MB |
+| 5 | Sin miniaturas, condicionado a la medición de memoria y descarga; si sale mal, se proponen |
+| 6 | Foto solo en ave y evolución |
+| 7 | Aprobado tocar `src/services/ImageService.js` (área crítica) y añadir `src/api/fotosApi.js`. Sin excepciones nuevas a pantallas V1 |
+| 8 | Aprobado `expo-image-manipulator`; un solo build nativo junto con quitar `RECORD_AUDIO`, más adelante |
+| 9 | Las rutas locales antiguas en `foto_r2_key` se dejan; la API las trata como sin foto. No se escribe en la base remota |
+| 10 | Topes: 100 MB por criadero, 60 subidas por hora y usuario, freno global al 80 % de 10 GB y contador mensual de subidas para no pasar del millón gratis. Valores en configuración |
+| 11 | Al reemplazar una foto se borra la anterior en el mismo momento; si el borrado falla queda huérfana. No se tocan las fotos de aves dadas de baja (ver [P-1](#puntos-pendientes-de-decisión-del-usuario)) |
+| 12 | Plan escalonado: firmar solo lo visible y lo que falta, por tandas. Si no basta, detenerse, mostrar cifras y preguntar antes de servir las fotos por la API |
+
+Descartado: subida directa a R2 con URL prefirmada (más pasos, claves para subir y el servidor no ve el contenido), URL firmadas dentro de las respuestas de listas (gastan CPU y cambian la URL de caché), bucket público (enlace permanente) y servir las fotos por la API (solo con nueva consulta, decisión 12).
 
 ## Alcance y fuera de alcance
 
-- Dentro: fotos de ave (ficha) y de evolución, captura con cámara o galería (como V1), subida, lectura, reemplazo y límites del plan gratis.
-- Fuera: edición avanzada de imágenes (solo el recorte 1:1 que ya hace el selector), vídeo, sincronización offline o cola de subidas pendientes, lotes, borrado físico en R2, importación de fotos de V1, respaldo de fotos de la app (`BackupRepository.js`, solo SQLite local).
+- Dentro: fotos de ave y de evolución (cámara o galería, como V1), reducción, subida, reintento, descarga, caché local, borrado al reemplazar y topes.
+- Fuera: miniaturas, fotos en otras entidades, quitar foto (V1 no tiene botón), vídeo, sincronización offline del resto de datos, importación de fotos de V1, limpieza de huérfanos, limpieza de la caché local antigua y respaldo de fotos (`BackupRepository.js`, solo SQLite local, no se toca).
+- La cola de reintento cubre **solo la subida de la foto** de un guardado que ya llegó a la API. Sin red, el guardado del ave falla como el resto de la app (online-first); no hay cola de datos.
 
 ## Fuente V1
 
-- Captura: `src/services/ImageService.js` — `seleccionarFotoGaleria` (:8-53) y `tomarFotoCamara` (:56-101), con `allowsEditing: true`, `aspect [1,1]`, `quality: 0.85`; errores `PERMISO_GALERIA_DENEGADO` y `PERMISO_CAMARA_DENEGADO`. `guardarFotoAve(uriTemporal, codigoAve)` (:104-177) copia el archivo a `documentDirectory/kikirikis/aves/<codigo>/foto_<Date.now()>_<azar>.<ext>` y devuelve la ruta local; las extensiones permitidas son jpg, jpeg, png y webp (`obtenerExtension` :196-239). No hay borrado de archivos en `src/` fuera del respaldo (búsqueda de `deleteAsync` sin resultados): V1 nunca elimina fotos antiguas.
-- Pantallas que capturan: `NuevaAveScreen.js` (galería :805, cámara :828, guardado :1193-1215, `fotoUri` a `crearAve`/`actualizarAve` :1264 y :1345, errores `manejarErrorFoto` :2622-2676, botones `testID` `foto-camara` y `foto-galeria` :1721 y :1736) y `EvolucionAveScreen.js` (galería :263, cámara :286, guardado :463-489, `registrarEvolucionAve({ fotoUri })`).
-- Pantallas que muestran (`<Image source={{ uri }}>`): `components/AveCard.js:95` (lista de aves), `DetalleAveScreen.js:411`, `DetalleJaulaScreen.js:1070`, `DetalleJaulaInactivaScreen.js:242`, `DetalleClienteScreen.js:387` (`ave_foto_uri`), `CicloVidaAveScreen.js:301` y `:604` (foto de cada evento), `GenealogiaAveScreen.js:985`, `SeleccionarAveJaulaScreen.js:435`, `NuevaAveScreen.js:1663` y `EvolucionAveScreen.js:674` (vista previa).
-- Esquema V1: `aves.foto_uri` y `ave_evolucion.foto_uri` (`src/database/migrations.js:63` y `:95`). Jaulas, clientes y las demás entidades **no tienen foto**; solo muestran la del ave.
-- Regla de evolución V1: `EvolucionAveRepository.sqlite.js:200-254` copia la foto al ave **y** a la fila de evolución en cada registro; si la foto no cambia, la pantalla reenvía la misma ruta (`EvolucionAveScreen.js:463-465`).
-- Respaldo: `BackupRepository.js:594-937` (`obtenerReferenciasImagenes`, `generarManifestImagenes`) copia las imágenes que existan; omite las que no (`:801`, `:828`). Es de la app local y no se toca.
-- Reglas: `.claude/rules/app-movil-v1.md` (no asumir que una `foto_uri` implica que el archivo existe; servicios de imágenes son área crítica).
+- Captura: `src/services/ImageService.js` — `seleccionarFotoGaleria` (:8-53) y `tomarFotoCamara` (:56-101), con `allowsEditing: true`, `aspect [1,1]`, `quality: 0.85`; errores `PERMISO_GALERIA_DENEGADO` y `PERMISO_CAMARA_DENEGADO`. `guardarFotoAve(uriTemporal, codigoAve)` (:104-177) copia a `documentDirectory/kikirikis/aves/<codigo>/` y devuelve la ruta local.
+- Pantallas que capturan: `NuevaAveScreen.js` (guardado de foto :1193-1215, `actualizarAve` :1220, `crearAve` :1304) y `EvolucionAveScreen.js` (:463-512).
+- Pantallas que muestran (`foto_uri` condicional): `AveCard.js:95` (lista, en `AvesScreen.js`), `DetalleAveScreen.js:411`, `DetalleJaulaScreen.js:1070`, `DetalleJaulaInactivaScreen.js:242`, `DetalleClienteScreen.js:387`, `CicloVidaAveScreen.js:301` y `:604`, `GenealogiaAveScreen.js:985`, `SeleccionarAveJaulaScreen.js:435`, y las vistas previas de las dos pantallas de captura.
+- Evolución en V1: cada registro copia la foto al ave y a la fila de evolución (`EvolucionAveRepository.sqlite.js:200-254`); el alta crea además una fila «Registro inicial» con la foto (en D1, `aves.repository.ts:475-485`). Editar el ave (`PUT`) no crea fila de evolución (`aves.repository.ts:513-557`).
+- V1 nunca borra archivos de fotos.
 
-## Estado de las fotos hoy (V1, D1 y modo API)
+## Estado de las fotos hoy (modo API)
 
-| Entidad | Tabla / columna V1 | Tabla / columna D1 hoy | Dónde se captura | Dónde se muestra |
-|---|---|---|---|---|
-| Ave (ficha) | `aves.foto_uri` | `aves.foto_r2_key` (`0006_aves.sql:28`) | `NuevaAveScreen` | Lista de aves, detalle, jaulas, clientes, ciclo de vida, genealogía, selector de ave |
-| Evolución | `ave_evolucion.foto_uri` | `ave_evolucion.foto_r2_key` (`0006_aves.sql:71`) | `EvolucionAveScreen` | `CicloVidaAveScreen` y `EvolucionAveScreen` |
+| Entidad | Columna D1 | Capturada en |
+|---|---|---|
+| Ave | `aves.foto_r2_key` (`0006_aves.sql:28`) | `NuevaAveScreen`, `EvolucionAveScreen` |
+| Evolución | `ave_evolucion.foto_r2_key` (`0006_aves.sql:71`) | `EvolucionAveScreen` y alta del ave |
 
-Qué hace hoy el modo API: la API guarda en `foto_r2_key` el texto que envía el cliente, sin interpretarlo (`api/src/aves/aves.types.ts:3-4`, `aves.service.ts:107` y `:550`, `aves.repository.ts:465-483`), y lo devuelve como `fotoUri` (`aves.repository.ts:89,123,303,323,643`, `clientes.repository.ts:52`, `jaulas.repository.ts:258`). `ImageService.guardarFotoAve` sigue copiando a la carpeta del teléfono, así que **`foto_r2_key` contiene la ruta local del teléfono** (`AveRepository.api.js:9`, `EvolucionAveRepository.api.js:5`).
+La API guarda en `foto_r2_key` el texto que envía la app y lo devuelve como `fotoUri` (`aves.service.ts:107` y `:550`; `aves.repository.ts:89,123,303,323,643`; `clientes.repository.ts:52`; `jaulas.repository.ts:258`). Ese texto es la **ruta local del teléfono** (`AveRepository.api.js:9`), así que la foto solo se ve en el teléfono que la tomó.
 
-Consecuencias que hoy fallan o mienten:
-- La foto solo se ve **en el teléfono que la tomó**; en otro teléfono o tras reinstalar, la imagen sale vacía aunque la fila diga que hay foto.
-- La nube guarda una ruta que no sirve para nada fuera de ese teléfono: el nombre «R2» es engañoso, no hay ningún objeto en R2.
-- Si el usuario cierra sesión y entra en otro dispositivo, las aves aparecen «con foto» pero sin imagen.
-- `api/wrangler.jsonc` no tiene ningún bucket enlazado; no hay código de R2 en `api/src/`.
+## Contrato del repositorio (sin cambios para las pantallas)
 
-## Diseño recomendado y alternativas
+| Función | Firma y retorno | Cambio interno |
+|---|---|---|
+| `seleccionarFotoGaleria`, `tomarFotoCamara` | iguales, mismos errores | ninguno |
+| `guardarFotoAve(uriTemporal, codigoAve)` | devuelve una ruta | modo API: reduce, guarda en la caché y anota un borrador en la cola; **no usa la red** |
+| `crearAve`, `actualizarAve`, `registrarEvolucionAve` | iguales | no envían `fotoUri`; envían `fotoNueva` y después suben |
+| Lecturas con foto | mismos objetos (`foto_uri`, `fotoUri`, `ave_foto_uri`) | traducen clave → ruta `file://` |
 
-### Subir
-
-| Opción | CPU del Worker (10 ms) | Límite de cuerpo | Complejidad | Veredicto |
-|---|---|---|---|---|
-| (a) Subir por el Worker con el enlace R2 (`bucket.put` con el cuerpo en flujo) | Solo cuenta el cálculo (JWT, comprobar criadero, escribir en D1); la espera por la red no cuenta. Estimado 3-6 ms, **sin medir** (verificación de correo midió 3 ms) | En Workers Free el cuerpo de una petición admite 100 MB (dato de Cloudflare, **no verificado en esta sesión**); con fotos de ≤1 MB sobra | Baja: sin secretos nuevos, el Worker conoce la clave y el tamaño reales | **Recomendada** |
-| (b) URL prefirmada de subida directa del teléfono a R2 | Firmar SigV4 con HMAC-SHA256 nativo: estimado <1 ms por URL, **sin medir**; el cuerpo no pasa por el Worker | Hasta 5 GiB (dato verificado de R2) | Alta: dos pasos (pedir URL, subir, confirmar), credenciales de R2 como secretos (solo con orden expresa), el Worker no ve el contenido ni puede comprobar tipo y tamaño reales; CORS no aplica a apps nativas | Alternativa si algún día se suben fotos grandes o vídeo |
-
-Como las fotos se reducen a ≤300 KB en el teléfono, (a) es suficiente y evita secretos para la subida. Límite de R2 relevante: una sola escritura por segundo sobre la misma clave; no aplica porque cada foto lleva una clave nueva con UUID v7.
-
-### Leer
-
-| Opción | Peticiones al Worker (100.000/día) | CPU | Privacidad | Cambios en pantallas V1 |
-|---|---|---|---|---|
-| (c1) Por el Worker, autenticada (`GET .../fotos/:fotoId` con `Authorization`) | Una por foto y dispositivo hasta que la caché la guarde; una lista de 30 aves sin caché = 30 peticiones | Poca (JWT + D1 + `bucket.get`), ~2-4 ms estimado | Alta: solo con sesión válida | **Sí**: `<Image>` necesitaría enviar cabecera de autorización en ~10 pantallas |
-| (c2) URL prefirmada de lectura de corta vida, emitida por el Worker en `fotoUri` | **Cero** por foto (la descarga va directo a R2) | Firmar cada URL en cada respuesta con fotos: estimado ~0,1-0,3 ms por foto, una lista de 50 aves puede costar hasta ~10 ms: **hay que medirlo** (la clave de firma derivada se reutiliza dentro de la petición) | Media-alta: la URL es secreta mientras no caduque; no se registra | **No**: `foto_uri` sigue siendo una URL |
-| (c3) Bucket público con claves no adivinables | Cero | Cero | Baja: quien tenga el enlace (o lo filtre) la ve para siempre; sin dominio propio solo existe el dominio de desarrollo público de R2, que Cloudflare no recomienda para producción y tiene limitaciones | No |
-| (c4) URL de lectura firmada por el propio Worker (HMAC con `JWT_SECRET`, sirve el Worker) | Igual que (c1) | Muy poca | Media-alta | No |
-
-**Recomendación: (c2).** Es la única que no gasta peticiones del Worker por foto, mantiene privacidad razonable (la URL caduca) y no obliga a tocar pantallas. Para que la caché del teléfono funcione, la caducidad se **redondea** (p. ej. a bloques de 24 h con validez de 7 días): durante el bloque la URL es idéntica y `Image` no la vuelve a descargar. Si la medida de CPU de la firma supera lo aceptable, o activar credenciales de R2 resulta un problema, el plan B es (c4): misma ventaja para las pantallas, pero cada primera visualización por dispositivo cuenta como una petición del Worker.
-
-Credenciales: (c2) exige un token de API de R2 (clave de acceso y secreto) y el identificador de cuenta como secretos/variables del Worker; solo con orden expresa y por `--env test` (ver Secuencia).
-
-## Imágenes en el teléfono
-
-- **Tamaño máximo y peso:** lado largo 1024 px (el recorte 1:1 de V1 queda en 1024×1024), JPEG calidad ~0,7; objetivo 150-300 KB. V1 hoy guarda el recorte a resolución original con `quality: 0.85`, que en un teléfono moderno puede pesar de 1 a 3 MB (no medido en el repositorio).
-- **Librería:** `expo-image-picker` (ya instalada, `package.json`) **no** limita el tamaño en píxeles, solo la calidad. `expo-image-manipulator` **no está instalada**; es una dependencia nueva (versión de la SDK 57, vía `npx expo install`) y requiere aprobación. Sin ella habría que bajar `quality` a ~0,4 y aceptar fotos de 0,5-1 MB: la cuenta de almacenamiento se multiplica por 3-4.
-- **Formatos:** el teléfono convierte todo a JPEG antes de subir (así se evita HEIC y PNG pesados); el servidor acepta JPEG, PNG y WebP como la lista de V1.
-- **Miniaturas:** primera versión sin segunda copia. Todas las pantallas dibujan la foto en un círculo o cuadro pequeño (`AveCard` 64 px) pero con 150-300 KB y caché por URL estable el coste es aceptable. Una miniatura de 256 px (~15-25 KB) aparte duplicaría escrituras y objetos por poco ahorro; queda como decisión abierta.
-- **Caché local:** la de `Image` de React Native, que usa la URL como clave; por eso se redondea la caducidad (arriba). No se guarda copia propia ni se sustituye `documentDirectory`.
-- **Sin conexión:** la app V1 en modo API es online-first: si falla la subida, `guardarFotoAve` lanza un error de red y el `catch` de guardado de la pantalla lo trata como el resto de errores (a verificar al implementar qué mensaje muestra el `catch` de `NuevaAveScreen` más allá de los errores conocidos); el usuario reintenta guardando de nuevo. Sin cola ni subida diferida. Orden de operaciones: primero se sube la foto, luego se crea o edita el ave; si esto último falla queda un objeto sin referencia (ver ciclo de vida).
-- **Si el archivo local ya no existe:** al subir, si el URI temporal del selector no se puede leer, se lanza error y se muestra «No fue posible obtener la fotografía» como hoy (`manejarErrorFoto`); no se asume que un `foto_uri` local exista. Las rutas locales antiguas guardadas en D1 no se intentan leer (ver Migración).
-- **Permisos denegados:** no cambia; mismos errores `PERMISO_CAMARA_DENEGADO` y `PERMISO_GALERIA_DENEGADO` y mismos avisos.
+Sin `EXPO_PUBLIC_DATA_SOURCE=api`, `ImageService.js` y los repositorios se comportan exactamente como V1.
 
 ## Datos y claves
 
-- **Clave R2:** `criaderos/<criaderoId>/fotos/<fotoId>.jpg`, con `fotoId` UUID v7 generado por el Worker. Sin código del ave, sin nombres, sin correo ni otros datos personales. La clave no lleva el id del ave porque en V1 la foto se sube **antes** de crear el ave (`NuevaAveScreen.js:1209` precede a `crearAve`).
-- **Tabla nueva (migración `0015`, aditiva):** `fotos` con `id TEXT` (UUID v7, igual a `fotoId`), `criadero_id` (FK a `criaderos`), `r2_object_key` (único), `content_type`, `size_bytes`, `created_at`. Motivo: llevar cuenta de lo que hay en R2 por criadero (cuota, auditoría, detección de huérfanos) y comprobar que la clave pertenece al criadero. No lleva `deleted_at` porque V1 no borra fotos; no lleva `user_id` (la propiedad es por `criaderos.user_id`).
-- **Columnas existentes que se reutilizan:** `aves.foto_r2_key` y `ave_evolucion.foto_r2_key` pasan a guardar la clave real de R2 (o NULL). No se renombran ni se añaden columnas a esas tablas.
-- **Propiedad:** solo el dueño del criadero sube y lee. Las URL se firman únicamente para claves que empiezan por `criaderos/<criaderoId>/`; si una fila trae cualquier otro valor (ruta local antigua, clave de otro criadero), el servidor devuelve `fotoUri: null`. Esta comprobación la exige el almacenamiento para no filtrar fotos de otro criadero.
-- **Reemplazar:** se sube un objeto nuevo y la fila de ave apunta a la nueva clave; el objeto anterior queda en R2 porque la evolución previa lo referencia (igual que V1 conserva los archivos antiguos). **Borrar:** V1 no tiene botón de quitar foto ni borra archivos; V2 tampoco (no hay endpoint `DELETE`). Baja de ave (venta o muerte) no toca la foto.
-- **Huérfanos:** objetos subidos y nunca ligados (el usuario cancela el guardado, o el guardado falla tras subir). Se detectan comparando `fotos` con las dos columnas `foto_r2_key`; la limpieza es un trabajo manual posterior, **no incluido** en esta entrega y que requeriría orden expresa. Impacto estimado pequeño (ver presupuesto).
-- **Evolución:** en V1 cada registro de evolución repite la foto actual del ave; en V2 repite la **misma clave** (no se duplica el objeto).
+- **Clave:** `criaderos/<criaderoId>/fotos/<fotoId>.jpg`. Sin código de ave ni datos personales.
+- **`fotoId`:** formato UUID v7, lo genera la app al reducir la foto y es el mismo en todos los reintentos (así la subida es idempotente). Se prevé una función propia, sin dependencia nueva (por comprobar).
+- **Migración `0015` (aditiva):**
+  - `fotos`: `id TEXT` (= `fotoId`), `criadero_id` (FK), `r2_object_key` (único), `content_type`, `size_bytes`, `created_at`. Sin `user_id`. La fila se elimina solo si el objeto se borró de R2; así la suma de `size_bytes` refleja lo que ocupa el bucket.
+  - `fotos_subidas_mensuales`: `mes TEXT` (`AAAA-MM`, UTC) y `subidas INTEGER`. No puede ir en `rate_limits`: esa tabla se purga a las 24 horas (`verification.service.ts:75`).
+- `aves.foto_r2_key` y `ave_evolucion.foto_r2_key` guardan la clave (o `NULL`). No se renombran.
+- **Rutas locales antiguas y valores ajenos:** al leer, si el valor no empieza por `criaderos/<criaderoId>/fotos/`, la API devuelve `fotoUri: null`. No se actualiza la base. No se firman ni se borran.
 
-## Endpoints previstos
+## Endpoints
 
-Todos bajo `/api/v1/criaderos/:criaderoId`, con el JWT propio y propiedad por `criaderos.user_id`. Respuesta `{ success, data }`; errores con códigos existentes.
+Bajo `/api/v1/criaderos/:criaderoId`, con JWT propio y propiedad por `criaderos.user_id`.
 
-| Método y ruta | Qué hace | Respuesta | Errores |
+| Método y ruta | Entrada | Respuesta | Errores |
 |---|---|---|---|
-| `POST /fotos` (cuerpo = bytes de la imagen; cabecera `Content-Type` `image/jpeg`, `image/png` o `image/webp`) | Guarda el objeto en R2 y una fila en `fotos` | `201` `{ fotoId, fotoKey, contentType, tamanoBytes, creadoEn }` | `401 UNAUTHORIZED`, `401 INVALID_TOKEN`, `403 FORBIDDEN`, `400 VALIDATION_ERROR` (tipo no admitido o cuerpo vacío o por encima del tope) |
-| Endpoints existentes de aves, jaulas, clientes y evolución | Siguen igual; al **leer** devuelven `fotoUri` = URL prefirmada (o `null`) y se añade `fotoKey` (clave, solo lectura); al **escribir** reciben `fotoUri` = la clave | Sin cambio de forma salvo `fotoKey` adicional | Sin errores nuevos |
-| (solo plan B, c4) `GET /fotos/:fotoId?exp=…&sig=…` | Sirve el objeto desde R2 | Bytes de la imagen con `Cache-Control` largo | `404 FOTO_NOT_FOUND` (código nuevo) |
+| `PUT /fotos/:fotoId?aveId=…&evolucionId=…&fotoAnterior=…` | Bytes JPEG (`Content-Type: image/jpeg`). `evolucionId` puede repetirse o faltar; `fotoAnterior` vacío si no había foto | `{ fotoKey, vinculada }` | `401`, `403 FORBIDDEN`, `404 AVE_NO_ENCONTRADA`, `400 VALIDATION_ERROR` (tipo, cuerpo vacío, más de 1 MB), `429 RATE_LIMITED`; código nuevo para cuota o freno (propuesto `FOTO_CUOTA_AGOTADA`) |
+| `POST /fotos/enlaces` | `{ claves: [...] }`, tanda con máximo configurable | `{ enlaces: [{ clave, url, caducaEn }] }`; las claves ajenas o inexistentes se omiten | `401`, `403`, `400 VALIDATION_ERROR` |
 
-La única validación nueva es la que exige el almacenamiento: tipo de imagen admitido (lista de V1) y un tope de tamaño para proteger el plan gratis (decisión abierta 3). No hay `DELETE` ni `PUT` de fotos.
+Cambios en endpoints existentes:
 
-### Qué cambia en la app
+- **Lecturas** (aves, evolución, jaulas, clientes): `fotoUri` es la clave o `null`. No firman nada.
+- **Escrituras** (`POST /aves`, `PUT /aves/:aveId`, `POST /aves/:aveId/evolucion`): **ignoran `fotoUri`**. El alta queda sin foto; la edición y la evolución conservan la clave actual del ave. Así una ruta local nunca llega a la base y guardar sin cambiar la foto (o antes de que se haya descargado) no la borra.
+- Aceptan `fotoNueva: true` para que el historial siga diciendo «fotografía» y «Fotografía actualizada» como hoy (`aves.service.ts:178` y `:579-581`).
+- Devuelven además `fotoActual` (clave que tenía la fila) y, en alta y evolución, `evolucionId`.
+- Solo `PUT /fotos/:fotoId` escribe `foto_r2_key`.
 
-- `src/services/ImageService.js` (área crítica; requiere aprobación): con `EXPO_PUBLIC_DATA_SOURCE=api`, `guardarFotoAve(uriTemporal, codigoAve)` mantiene su firma pero reduce la imagen, la sube con `fotosApi.js` y **devuelve la clave** en lugar de la ruta local. Sin esa variable sigue exacta como V1.
-- `src/api/fotosApi.js` (nuevo): subida binaria (`apiFetch` solo envía JSON, `apiClient.js:62-66`), con sesión, tiempo de espera y mismos errores de red.
-- `AveRepository.api.js`, `EvolucionAveRepository.api.js` y fachadas de ciclo de vida: mantienen una tabla en memoria URL → clave para enviar la clave cuando la pantalla devuelve la URL de la foto sin cambios (`NuevaAveScreen.js:1204` conserva `foto_uri` si `fotoTemporal === fotoOriginal`; `EvolucionAveScreen.js:463-465` reenvía `ave.foto_uri`).
-- **Pantallas V1 que tendrían que cambiar: ninguna** con este diseño (todas leen `foto_uri` como URL y pasan el valor de `guardarFotoAve` a `fotoUri`). Si se eligiera (c1), serían ~10 pantallas (`AveCard`, `DetalleAve`, `DetalleJaula`, `DetalleJaulaInactiva`, `DetalleCliente`, `CicloVidaAve`, `GenealogiaAve`, `SeleccionarAveJaula`, `NuevaAve`, `EvolucionAve`) para enviar la cabecera de autorización. Excepción mínima a pedir solo si hiciera falta: ninguna; el aviso de error de red de subida ya lo cubre el `catch` y `manejarErrorFoto`.
+Orden en `PUT /fotos/:fotoId`:
 
-## Presupuesto del plan gratis
+1. JWT, propiedad, tipo y tamaño (cabecera y bytes leídos).
+2. Si `fotoId` ya existe en `fotos` para ese criadero, responder éxito (reintento de una respuesta perdida).
+3. Comprobar que el ave es del criadero y los [topes](#topes).
+4. Si ni el ave ni las evoluciones indicadas tienen todavía `fotoAnterior` (otra foto más nueva ganó), responder `vinculada: false` sin guardar nada.
+5. `bucket.put`; después, en un `batch`, insertar en `fotos` y actualizar el ave y las evoluciones indicadas solo donde la clave siga siendo `fotoAnterior`.
+6. Borrar la foto anterior según la regla de [reemplazo](#reemplazo-y-borrado).
 
-Supuestos explícitos (a revisar con el usuario): foto de 250 KB (rango 150-300); cada ave tiene 1 foto de ficha y, en promedio, 1 foto nueva más por evolución (2 objetos/ave); 50 aves por criadero (100 objetos, ~25 MB por criadero); 1 criadero por usuario; un usuario activo abre ~10 listas con ~30 fotos al día y sube ~1 foto al día.
+## Topes
 
-| Recurso (límite gratis) | Cálculo | Se rompería con aprox. | Qué se haría entonces |
-|---|---|---|---|
-| Almacenamiento R2 (10 GB-mes) | 25 MB por criadero → 10 GB / 25 MB | **~400 criaderos** (200 si fotos de 300 KB y 4 fotos por ave; ~130 si no se comprime y pesan ~1 MB) | Bajar a 800 px o calidad 0,6; cuota por criadero; pasar a plan de pago con coste pequeño |
-| Escrituras Clase A (1 M/mes) | 1 subida diaria por usuario = ~30/mes; 400 usuarios = 12.000/mes | Más de **30.000 usuarios** activos | No es el cuello de botella |
-| Lecturas Clase B (10 M/mes) | Peor caso sin caché: 10 listas × 30 fotos × 30 días = 9.000/mes/usuario | **~1.100 usuarios**; con caché de URL estable (mitad o menos de fallos) ~2.000+ | Miniaturas; caducidad más larga; carga perezosa en listas |
-| Peticiones del Worker (100.000/día) | Con (c2) las fotos casi no suman (solo 1 subida/día/usuario); el tráfico depende del resto de la app: con ~100 llamadas por usuario y día, tope ~1.000 usuarios | **~1.000 usuarios activos al día** (límite ya existente, no de fotos); con (c1) o (c4) cada lista de 30 fotos sin caché añadiría hasta 30 peticiones: tope bajaría a ~300 usuarios | Mantener (c2); si falla, caché larga; pasar a Workers de pago |
-| CPU por petición (10 ms) | Subida (a): estimado 3-6 ms; firma por foto estimada ~0,1-0,3 ms, de modo que una lista de 50 aves añadiría ~5-15 ms: **riesgo real** en `GET /aves` y similares | Listas de más de ~30-50 fotos firmadas en una respuesta | Firmar menos (solo las visibles), bajar iteraciones de otras tareas, plan B (c4), o paginar |
-| Egress | Gratis en R2 | Nunca | — |
+Se leen de variables del Worker (`env.test` en `api/wrangler.jsonc`): cambiarlos no toca código, pero requiere un despliegue autorizado. Nombres propuestos.
 
-Todas las cifras de CPU son **estimaciones sin medir**; debe medirse con el Worker de pruebas antes de aprobar el diseño definitivo (ver Plan de tests). Huérfanos: ~1 de cada 20 subidas estimado (cancelaciones) ≈ 5 % de almacenamiento.
-
-## Migración de fotos existentes
-
-- No hay importación de datos de V1 (regla vigente). Las filas de ave y evolución hoy en D1 (solo cuentas de prueba) guardan en `foto_r2_key` una **ruta local del teléfono** (`file://…/kikirikis/aves/…`).
-- Recomendación: no tocar esas filas. El servidor devuelve `fotoUri: null` para cualquier valor que no empiece por `criaderos/<criaderoId>/` (el avatar sin foto aparece, como en un ave sin foto) y la app no intenta leerlas. Al editar el ave y elegir una foto, la fila pasa a la clave nueva.
-- No hay datos de producción afectados (V2 empieza sin datos de usuario). Una limpieza opcional a NULL de las rutas locales de las cuentas de prueba requeriría orden expresa.
-
-## Seguridad y privacidad
-
-- **Acceso:** subida y lectura solo con JWT válido y dueño del criadero; las URL se firman por clave comprobada. Ningún endpoint lista fotos de otro criadero.
-- **Caducidad (c2):** URL válida ~7 días (redondeada a bloques de 24 h); no se pueden revocar antes. Lo que se logra es que un enlace filtrado deja de servir pasado ese tiempo.
-- **Logs:** no registrar claves de objeto completas, URL firmadas, cabecera `Authorization`, credenciales de R2 ni el contenido; si hace falta traza, solo `criaderoId` y tamaño.
-- **Tipo y tamaño:** tipos `image/jpeg`, `image/png`, `image/webp`; tope de servidor propuesto 1 MB por foto (muy por encima del objetivo de 300 KB; decisión abierta 3). Se valida el `Content-Type` y la longitud real leída, no solo la cabecera.
-- **Abuso y cuota:** V1 no tenía límites, pero el plan gratis sí. Propuesta mínima (decisión abierta): tope de fotos por criadero (p. ej. 2.000 o 500 MB) con `VALIDATION_ERROR` y límite de subidas por hora reutilizando `rate_limits`, sin cambiar el resto de comportamiento.
-- **Datos personales:** las fotos de aves no son datos personales; si una foto incluye personas el usuario es responsable. La política de privacidad de Play debe mencionar fotos subidas a la nube.
-- **Credenciales de R2:** son secretos del Worker (solo con orden expresa); nunca en el repositorio ni en la documentación.
-
-## Plan de tests y prueba conjunta
-
-- **Unitarias (`api/test/`):** servicio de fotos con repositorio y bucket falsos: tipo no admitido, cuerpo vacío, exceso de tamaño, clave generada (`criaderos/<id>/fotos/<uuid>.jpg`), fila en `fotos`; función de firma con vectores conocidos y caducidad redondeada; traducción de `fotoUri` (clave válida → URL; ruta local u otra clave → `null`).
-- **HTTP ligeras (`app.request()`):** sin token `401`, token inválido, criadero ajeno `403`, subida correcta `201`.
-- **Integración (D1 en memoria):** migración `0015`; subida y vinculación a ave y evolución; aislamiento entre criaderos (la clave de otro criadero no se firma ni se lee); R2 simulado con un doble en memoria que implementa `put` y `get` (el entorno local de integración no tiene R2).
-- **`/probar datos`:** casos nuevos contra el Worker de pruebas con bucket de pruebas (un caso por: subida, lectura por URL firmada del objeto, ave con foto en dos cuentas distintas sin fuga, ruta local antigua devuelve `null`, tope de tamaño, límite por hora). Mediciones de CPU de subida y de `GET /aves` con 50 fotos. Sin el bucket real los casos de R2 se omiten explícitamente, no se dan por pasados.
-- **Pantallas:** nuevo test con el patrón esbuild de `api/test/app-verificar-correo.test.ts` para `ImageService`/`fotosApi` (subida correcta, error de red, permiso denegado, archivo inexistente) y para la traducción URL ↔ clave en `AveRepository.api.js`.
-- **Teléfono (Hacer / Esperado):**
-
-| Hacer | Esperado |
-|---|---|
-| Nueva ave, tomar foto con cámara, guardar | La ficha muestra la foto; se ve igual tras cerrar y abrir la app |
-| Nueva ave, elegir foto de galería | Igual |
-| Denegar permiso de cámara o de galería | Aviso «Debes permitir el acceso…» como hoy; no se guarda foto |
-| Cancelar el selector | Sin cambios |
-| Foto muy grande (12 MP) | Se sube sin error visible, en pocos segundos; la foto se ve nítida en el detalle |
-| Guardar sin red | Error de red entendible; el ave no se guarda a medias con una foto inexistente |
-| Reemplazar la foto del ave desde Editar | La ficha muestra la nueva; el ciclo de vida conserva la anterior en su evento |
-| Registrar evolución sin cambiar la foto | Mismo objeto, ninguna subida nueva |
-| Abrir la lista de aves con ~30 fotos, volver a abrirla | La segunda vez carga sin esperar |
-| Entrar con la misma cuenta en otro teléfono | Las fotos aparecen |
-| Ave de una cuenta de prueba antigua con ruta local | Se ve el avatar sin foto, sin error |
-
-## Secuencia de trabajo y aprobaciones
-
-Nada de esto se ejecuta ahora; cada paso con `--remote`, secretos o recursos de Cloudflare exige orden expresa y siempre `--env test`.
-
-| Paso | Qué | Quién autoriza |
+| Variable | Valor inicial | Qué hace al superarse |
 |---|---|---|
-| 1 | Comprobar en el panel si activar R2 exige método de pago (supuesto abierto) | Usuario |
-| 2 | Aprobar esta spec y la dependencia `expo-image-manipulator` | Usuario |
-| 3 | Código local: servicio, repositorio, rutas, tests con doble de R2, migración `0015`, `fotosApi.js`, `ImageService.js` (modo API) | Orquestador y agentes, tras plan aprobado |
-| 4 | Aplicar `0015` en local: `npx wrangler d1 migrations apply criadero-kikirikis-dev --local` | Sin riesgo remoto |
-| 5 | Crear el bucket de pruebas (`wrangler r2 bucket create …`) | Usuario (crea recurso en Cloudflare) |
-| 6 | Añadir el enlace del bucket en `api/wrangler.jsonc` solo en `env.test` | Usuario (cambia configuración de Cloudflare) |
-| 7 | Crear token de API de R2 y cargar secretos con `wrangler secret put … --env test` por entrada estándar (solo si se elige c2) | Usuario, cada comando individual |
-| 8 | Aplicar `0015` en la base remota de pruebas con `--remote` y desplegar con `--env test` | Usuario, cada comando individual |
-| 9 | `/probar datos` y prueba conjunta en el teléfono | Usuario (teléfono) |
-| 10 | Más adelante: bucket y secretos de producción dentro del paso «ambientes y despliegue» | Usuario |
+| `FOTOS_MAX_BYTES` | 1 MB | `400 VALIDATION_ERROR` |
+| `FOTOS_CUOTA_CRIADERO_BYTES` | 100 MB | Rechaza la subida (suma de `fotos.size_bytes` del criadero) |
+| `FOTOS_SUBIDAS_POR_HORA` | 60 por usuario | `429 RATE_LIMITED` (`rate_limits`) |
+| `FOTOS_ALMACEN_GLOBAL_BYTES` y `FOTOS_FRENO_PORCENTAJE` | 10 GB y 80 | Rechaza cualquier subida al llegar a 8 GB |
+| `FOTOS_SUBIDAS_POR_MES` | 900 000 (margen propuesto bajo el millón) | Rechaza subidas hasta el mes siguiente |
+| `FOTOS_ENLACES_POR_TANDA` | 20 (propuesto, ajustar al medir) | `400 VALIDATION_ERROR` |
+
+La suma global y el contador solo ven la base del entorno; si más adelante pruebas y producción comparten cuenta, comparten la cuota gratis (a tener en cuenta en «ambientes»).
+
+## Teléfono: caché local, traducción y cola
+
+### Reparto
+
+| Pieza | Responsabilidad |
+|---|---|
+| `src/services/ImageService.js` | Reducir, rutas de la caché, `resolver claves → rutas`, cola de descarga y cola de subidas |
+| `src/api/fotosApi.js` (nuevo) | HTTP: pedir enlaces y subir el archivo (`apiFetch` solo envía JSON; la subida binaria usa `expo-file-system`, con el mismo trato de sesión, tiempo de espera y errores de red) |
+| Repositorios `.api.js` | Traducir al devolver filas y asociar la foto pendiente tras guardar |
+
+### Traducción clave → archivo
+
+La ruta es determinista: `documentDirectory/micriadero/fotos/<criaderoId>/<fotoId>.jpg`. Traducen: `AveRepository.api.js` (listas y detalle), `JaulaRepository.api.js` (`:162`), `ClientesRepository.api.js` (compras), `CicloVidaRepository.api.js` y `GenealogiaRepository.api.js`.
+
+- `CicloVidaRepository.api.js` compara la foto entre evoluciones (`:411-425`): debe comparar **claves** y traducir después; si no, dos fotos sin descargar parecerían iguales.
+- `GenealogiaRepository.api.js` descarga las aves de los tres estados: solo traduce los nodos que devuelve en el árbol (`:808`).
+- Si hay una subida pendiente para esa ave o evolución, se devuelve la ruta de la foto pendiente.
+
+### Caché y cola de descarga
+
+1. Si el archivo existe y no está vacío, se usa. No hay petición.
+2. Si falta, la clave entra en la cola. Se piden enlaces **solo de las claves que faltan** en la respuesta que la pantalla acaba de pedir, en tandas.
+3. Descargas con **máximo 4 a la vez**, sin duplicar una clave ya en curso, a un archivo `.part` que se renombra al terminar con éxito.
+4. Enlace de vida corta (propuesto 10 minutos, configurable); si caduca o falla, la clave se vuelve a pedir en la siguiente carga.
+5. Un error de descarga o de firma nunca rompe la lectura: la fila sale con `foto_uri: null`.
+
+«Visible» significa lo que devuelve la consulta de la pantalla abierta: el repositorio no sabe qué filas de una lista se están viendo.
+
+### Marcador y refresco de la pantalla
+
+- Con `foto_uri: null` las pantallas muestran el avatar o el hueco que ya usan para «sin foto» (por ejemplo `AveCard.js:95-111`). Sirve como marcador visual; no distingue «descargando» de «sin foto».
+- **Sin tocar pantallas no se puede refrescar una pantalla abierta cuando termina la descarga.** Los datos solo se releen al volver a ella (`useFocusEffect` en lista, detalle, jaulas, clientes, ciclo de vida, genealogía y selector) y `NuevaAveScreen` carga una sola vez (`useEffect`, :324). Devolver la ruta antes de tener el archivo tampoco sirve: no hay garantía de que la imagen se reintente. El comportamiento exacto depende de [P-2](#puntos-pendientes-de-decisión-del-usuario).
+
+### Aislamiento por cuenta
+
+- La carpeta, la cola y el índice se separan por `criaderoId`. Cada criadero tiene un solo dueño (`user_id`), así que separar por criadero separa por cuenta, sin guardar datos nuevos en la sesión.
+- Las rutas solo salen de filas que la API entrega para el criadero propio.
+- Al cerrar sesión o cambiar de cuenta o criadero se cancela la cola en memoria; **no se borran archivos**, porque el token dura 60 minutos y se perderían las fotos pendientes. Las pendientes solo se suben con la sesión y el criadero a los que pertenecen.
+- Los archivos quedan en el almacenamiento privado de la app; desinstalar los elimina, incluidas las pendientes.
+
+## Flujo de subida con reintento
+
+1. Elegir la foto (igual que V1).
+2. Al guardar, `guardarFotoAve` genera `fotoId`, reduce a 1024 px y JPEG 0,7, guarda el archivo en la caché, anota un **borrador** y devuelve la ruta.
+3. El repositorio reconoce que la ruta recibida es un borrador y guarda con `fotoNueva: true`, sin `fotoUri`. Cualquier otro valor (ruta ya descargada, foto pendiente anterior o `null`) significa «sin cambio de foto».
+4. Con la respuesta (`aveId`, `evolucionId`, `fotoActual`) el borrador pasa a **pendiente** y se sube enseguida. La función no devuelve hasta que la subida termina o falla.
+5. Si la subida falla, el repositorio **no lanza error**: el ave ya está guardada y la pantalla muestra su aviso de éxito. La foto se ve en ese teléfono.
+6. Se reintenta, sin bloquear, en la siguiente lectura de aves con fotos y tras iniciar sesión, con espera creciente entre intentos. No se añaden dependencias de detección de red ni temporizadores en pantallas.
+
+Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra el error de siempre y el borrador se descarta en el siguiente arranque; no se sube nada.
+
+**Persistencia de la cola:** un archivo JSON por criadero (`…/fotos/<criaderoId>/pendientes.json`), reescrito vía archivo temporal. Cada entrada: `fotoId`, `estado` (borrador, pendiente, rechazada), `aveId`, `evolucionIds`, `fotoAnterior`, intentos y fecha.
+
+- Las entradas de una misma ave se suben en orden; la `fotoAnterior` de la segunda es la clave de la primera.
+- Una evolución registrada **sin cambiar** la foto mientras hay una pendiente añade su `evolucionId` a esa entrada, para que herede la foto.
+- Si la app se cierra entre la respuesta del guardado y la anotación, la foto queda solo en el teléfono como borrador y se pierde la asociación (riesgo menor aceptable; por comprobar al implementar).
+- Rechazo definitivo (tamaño, cuota, freno): ver [P-3](#puntos-pendientes-de-decisión-del-usuario). `429` y errores de red se reintentan.
+
+## Reemplazo y borrado
+
+- Una foto cambiada siempre crea un objeto y una clave nuevos.
+- Tras vincular la nueva, la anterior se borra de R2 en la misma petición y, si el borrado tiene éxito, también su fila en `fotos`. Si falla, queda huérfana (aceptado) y sigue contando para la cuota.
+- La baja de un ave (venta o muerte) no toca sus fotos.
+- Solo se borran claves con el prefijo del propio criadero.
+- **Condición exacta de borrado: pendiente ([P-1](#puntos-pendientes-de-decisión-del-usuario)).** Las filas de evolución referencian las fotos anteriores; no implementar el borrado hasta tener respuesta.
+- Los archivos antiguos de la caché del teléfono no se limpian en esta entrega.
+
+## Enlaces firmados, seguridad y privacidad
+
+- Firmar requiere credenciales S3 de R2 (clave de acceso, secreto e identificador de cuenta) como secretos del Worker. La decisión 2 las evita para **subir**; para **leer** son necesarias. Se propone un token de **solo lectura** limitado al bucket. Firma con Web Crypto, sin dependencia nueva en `api/`.
+- Solo se firman claves con el prefijo del criadero y presentes en `fotos`.
+- No registrar claves completas, URL firmadas, `Authorization`, credenciales ni contenido.
+- Un enlace filtrado deja de servir al caducar; no se puede revocar antes.
+- La política de privacidad de Play debe mencionar que las fotos se suben a la nube.
+
+## Dependencias y build
+
+- `expo-image-manipulator` (versión de la SDK 57, con `npx expo install`): no está en `package.json` ni en `package-lock.json`.
+- `expo-file-system` y `expo-image-picker` ya están instaladas.
+- Un solo build nativo, más adelante, junto con quitar `RECORD_AUDIO`. Hasta entonces el development build actual no incluye el módulo nuevo; si Expo Go (SDK 57) sirve para las pruebas está **por comprobar**.
+
+## Presupuesto del plan gratis (estimado, sin medir)
+
+Supuestos: 250 KB por foto; 50 aves y unas 100 fotos por criadero (unos 25 MB).
+
+| Recurso | Cálculo | Observación |
+|---|---|---|
+| Almacenamiento R2 (10 GB-mes) | Freno en 8 GB: unos 320 criaderos de 25 MB, u 80 si todos llenan sus 100 MB | El borrado al reemplazar reduce el consumo (depende de P-1) |
+| Escrituras Clase A (1 M/mes) | Una por subida; 400 usuarios con 30 al mes = 12 000 | Contador mensual como red de seguridad |
+| Lecturas Clase B (10 M/mes) | Una por foto y dispositivo, solo la primera vez | La caché local evita repetirlas |
+| Peticiones del Worker (100 000/día) | 1 por subida y 1 por tanda de enlaces (100 fotos en un teléfono nuevo = 5 tandas de 20); caché llena = 0 extra | Las descargas van directas a R2 |
+| CPU (10 ms) | Subida: 3-6 ms estimados. Firma: 0,1-0,3 ms por clave, unos 2-6 ms por tanda de 20 | **Medir en el Worker de pruebas** |
+| Memoria y descarga en el teléfono | Con rutas locales, React Native 0.86 en Android reduce la imagen al tamaño de la vista (`resizeMethod` auto; leído en código, no medido) | Medir en emulador con 30 y 100 fotos; condiciona las miniaturas (decisión 5) |
+
+**Plan escalonado (decisión 12):** medir la CPU de `POST /fotos/enlaces`. Si pasa de lo aceptable, ajustar la tanda y pedir menos. Si aun así no basta (o aparece error 1102), **detenerse, mostrar las cifras y preguntar** antes de servir las fotos por la API.
 
 ## Excepciones técnicas por pasar a online
 
-- Imágenes en R2 en lugar de archivo local (`foto_uri` → `foto_r2_key` con clave de R2): exigido por el paso a online.
-- Reducción de la imagen antes de subir y tipo/tamaño máximo en el servidor: exigidos por el almacenamiento y el plan gratis (V1 guardaba el original en el teléfono sin límite).
-- `fotoUri` devuelta como URL prefirmada y `fotoKey` adicional: necesario para mostrar fotos desde la nube sin tocar pantallas.
-- Estados de error de red al subir: ya cubiertos por los `catch` actuales (a verificar al implementar).
-- Cambio de `ImageService.js` (área crítica) solo en modo API.
+- Imágenes en R2 con caché local en vez de un archivo solo local.
+- Reducción en el teléfono, solo JPEG y tope de 1 MB.
+- Topes de cuota y de abuso, exigidos por el plan gratis.
+- Una foto puede tardar en verse y mostrar entre tanto el hueco de «sin foto».
+- Una foto puede quedar temporalmente solo en el teléfono hasta que se suba.
+- Cambio de `ImageService.js` solo en modo API. Ninguna pantalla cambia.
 
 ## Casos de paridad
 
 | id | dado | cuando | entonces | evidencia V1 |
 |---|---|---|---|---|
-| F-01 | Nueva ave sin foto | Guardar | `foto_r2_key` NULL; se ve el avatar | `NuevaAveScreen.js:1193-1195`, `AveCard.js:95-110` |
-| F-02 | Nueva ave con foto de cámara o galería | Guardar | El objeto existe en R2, la fila guarda la clave y todas las pantallas la muestran | `NuevaAveScreen.js:1209`, `ImageService.js:104-177` |
-| F-03 | Editar ave sin cambiar la foto | Guardar | No se sube nada; la clave no cambia | `NuevaAveScreen.js:1198-1206` |
-| F-04 | Editar ave eligiendo otra foto | Guardar | Nueva clave en el ave; la anterior sigue en la evolución | `NuevaAveScreen.js:1204`, V1 sin borrado |
-| F-05 | Registrar evolución sin cambiar la foto | Guardar | La evolución repite la clave del ave; sin objeto nuevo | `EvolucionAveScreen.js:463-465`, `EvolucionAveRepository.sqlite.js:200-254` |
-| F-06 | Registrar evolución con otra foto | Guardar | Ave y evolución apuntan a la nueva clave; detalle `Fotografía actualizada` | `aves.service.ts:579-581`, `EvolucionAveRepository.sqlite.js:330-339` |
-| F-07 | Permiso de cámara o galería denegado | Pulsar el botón | Mensajes `Permiso requerido` actuales | `NuevaAveScreen.js:2622-2662` |
-| F-08 | Ave con ruta local antigua en `foto_r2_key` | Leer | `fotoUri: null`; no hay error | `.claude/rules/app-movil-v1.md` (no asumir que el archivo existe) |
-| F-09 | Clave de otro criadero en una fila | Leer | `fotoUri: null`; no se firma | Regla de propiedad por criadero |
-| F-10 | Sin red al subir | Guardar | Error de red; no se crea el ave con una foto inexistente | Excepción por red |
+| F-01 | Ave nueva sin foto | Guardar | Clave `NULL`; avatar | `NuevaAveScreen.js:1193-1195` |
+| F-02 | Ave nueva con foto | Guardar | Objeto en R2; clave en el ave y en «Registro inicial» | `NuevaAveScreen.js:1209` |
+| F-03 | Editar sin cambiar la foto (descargada o no) | Guardar | No se sube nada y la clave no cambia | `NuevaAveScreen.js:1198-1206` |
+| F-04 | Editar eligiendo otra | Guardar | Clave nueva; historial menciona la fotografía; anterior según P-1 | `aves.service.ts:178` |
+| F-05 | Evolución sin cambiar la foto | Guardar | La evolución repite la clave del ave; sin subida | `EvolucionAveScreen.js:463-465` |
+| F-06 | Evolución con otra foto | Guardar | Ave y evolución con la clave nueva; «Fotografía actualizada» | `aves.service.ts:579-581` |
+| F-07 | Permiso denegado | Pulsar el botón | Mensajes actuales | `ImageService.js:17-19` y `:65-67` |
+| F-08 | Ruta local antigua en la base | Leer o editar | Sin foto, sin error; no se modifica la base salvo que se elija otra foto | decisión 9 |
+| F-09 | Clave de otro criadero | Leer o pedir enlace | No se entrega | propiedad por criadero |
+| F-10 | Sin red al guardar | Guardar | Error de red actual; no se guarda ni se sube nada | excepción por red |
+| F-11 | Guardado correcto y subida fallida | Guardar | Éxito; foto visible en el teléfono; se sube después | excepción por red |
+
+## Plan de pruebas
+
+- **Unitarias (API, repositorio y bucket falsos):** tipo, cuerpo vacío, más de 1 MB, cada tope, contador mensual, idempotencia, `fotoAnterior` desfasada, borrado al reemplazar y borrado fallido, firma con vectores conocidos, filtrado de valores ajenos, escrituras que ignoran `fotoUri` y `fotoNueva` en el historial.
+- **HTTP (`app.request()`):** sin token, token inválido, criadero ajeno, subida y enlaces correctos.
+- **Integración (D1 en memoria):** `0015`, vinculación a ave y evoluciones, aislamiento entre criaderos; R2 con doble en memoria.
+- **App (patrón esbuild de `api/test/app-verificar-correo.test.ts`):** traducción sin petición si el archivo existe, tandas, concurrencia máxima 4, `.part` fallido, cola persistida y reintento, orden de subidas, aislamiento por criadero y que nunca se envíe una ruta local.
+- **Pruebas existentes a revisar** porque envían o esperan `fotoUri`: `api/test/aves.service.test.ts`, `aves-evolucion.test.ts`, `integration/aves-evolucion.d1.test.ts` y `pruebas/datos/casos/10`, `11` y `14`.
+- **`/probar datos`:** subida, descarga por enlace, dos cuentas sin fuga, ruta antigua `null`, cuerpo de más de 1 MB rechazado, límite por hora y mediciones de CPU de subida y de enlaces. Sin el bucket y los secretos, los casos de R2 se marcan omitidos, no pasados.
+
+### Prueba conjunta en el teléfono
+
+1. Ave nueva con foto de cámara: se ve en detalle y lista, y sigue tras cerrar y abrir la app.
+2. Ave nueva con foto de galería: igual.
+3. Denegar permiso de cámara y de galería: aviso actual, sin foto. Cancelar el selector: sin cambios.
+4. Editar un ave sin tocar la foto: la foto se conserva.
+5. Cambiar la foto desde Editar y comprobarlo en **otro dispositivo** con la misma cuenta: aparece la nueva (volviendo a entrar en la pantalla).
+6. Registrar evolución con y sin foto nueva; revisar el ciclo de vida, incluidas las fotos anteriores (resultado según P-1).
+7. Entrar en un dispositivo sin caché: aparece el hueco de «sin foto» y las fotos llegan (momento según P-2).
+8. **Dos cuentas en el mismo teléfono:** cada una ve solo sus fotos, también al alternar y con una subida pendiente.
+9. **Modo avión antes de guardar:** error de red, nada se guarda; al volver la red, guardar funciona.
+10. **Cortar la red justo después de pulsar Guardar** (difícil de provocar; la prueba automatizada es la garantía): el ave queda guardada con foto local; al recuperar la red y recargar la lista, la foto llega al otro dispositivo.
+11. **Muchas fotos a la vez** (30 o más): la app no se bloquea ni se cierra; la segunda apertura no descarga.
+12. **Foto original de más de 1 MB** (12 MP): se sube reducida sin error y se ve nítida en el detalle.
+13. **Ave antigua con ruta local:** se ve sin foto y sin error; elegir una foto nueva la corrige.
+14. Con la sesión caducada y una foto pendiente: tras iniciar sesión se sube.
+
+## Secuencia y aprobaciones
+
+Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre `--env test`.
+
+| Paso | Qué | Quién |
+|---|---|---|
+| 1 | Responder P-1 a P-3 y aprobar el plan | Usuario |
+| 2 | Código local, `0015`, pruebas y dependencia nueva | Agentes, tras el plan |
+| 3 | Binding del bucket y variables de topes en `env.test` | Usuario autoriza (configuración) |
+| 4 | Token de R2 de solo lectura y secretos del Worker | Usuario |
+| 5 | `0015` en la base remota de pruebas y despliegue | Usuario |
+| 6 | `/probar datos`, mediciones (CPU; memoria y descarga en emulador, a petición) | Usuario autoriza el emulador |
+| 7 | Prueba conjunta en el teléfono | Usuario |
+| 8 | Build nativo único (manipulador y sin `RECORD_AUDIO`) | Usuario, más adelante |
+| 9 | Bucket, token y topes de producción | Usuario, en «ambientes y despliegue» |
+
+## Puntos pendientes de decisión del usuario
+
+- **P-1. Borrado al reemplazar frente al historial.** Cada alta y cada evolución guarda la clave de la foto en `ave_evolucion`, y el ciclo de vida la muestra. Borrar siempre la anterior (decisión 11 al pie de la letra) deja esos eventos sin foto en un dispositivo sin caché, cuando V1 las conserva. Alternativa: borrar solo si ningún ave ni evolución la referencia, lo que conserva el historial pero borra muy poco (fotos puestas desde Editar que no quedaron en ninguna evolución).
+- **P-2. Primera carga sin tocar pantallas.** Opciones: (a) devolver de inmediato `null` y que las fotos aparezcan al volver a entrar en la pantalla; (b) que el repositorio espere las descargas hasta un tiempo máximo (la pantalla sigue en «Cargando») y devuelva lo que haya llegado. Refrescar la pantalla abierta exigiría una excepción nueva, que la decisión 7 no incluye.
+- **P-3. Foto rechazada por un tope.** Como el ave ya está guardada y no se tocan pantallas, la propuesta es no avisar: la foto queda solo en ese teléfono (los topes que se liberan con el tiempo se reintentan). El usuario no sabría que no está en la nube.
 
 ## Dudas técnicas
 
-- El tope exacto de cuerpo por petición de Workers Free y los costes reales de CPU de subida y firma no están medidos ni verificados en el código; hay que medirlos en el Worker de pruebas.
-- Qué muestra el `catch` de `NuevaAveScreen` para un error de red distinto de los códigos conocidos (se leyó hasta `:1469`); y si `EvolucionAveScreen` tiene un `catch` equivalente.
-- Si `BackupScreen` sigue accesible en modo API (no se encontró referencia en los menús al buscar `Respaldo`/`BackupScreen` en archivos «Menu»); no afecta al diseño, pero su manifiesto de imágenes no tendrá sentido con claves de R2.
-- Si activar R2 exige método de pago: **sin confirmar**, a comprobar por el usuario en el panel de Cloudflare.
-- Falta confirmar que `expo-image-manipulator` no llega ya como dependencia indirecta (solo se comprobó `package.json`).
-
-## DECISIONES ABIERTAS
-
-| N.º | Pregunta | Recomendación | Alternativa | Consecuencias |
-|---|---|---|---|---|
-| 1 | ¿Cómo se sube la foto? | Por el Worker con enlace R2 | URL prefirmada de subida directa | Recomendada: CPU ~3-6 ms estimada, 1 petición por foto, sin secretos para subir, el servidor valida tipo y tamaño. Alternativa: sin CPU de cuerpo pero con dos pasos, secretos de R2, sin validación real del contenido, más código. Cuentas existentes y privacidad iguales. |
-| 2 | ¿Cómo se lee la foto? | URL prefirmada de R2 con caducidad redondeada (c2) | Por el Worker autenticado (c1), por el Worker con URL firmada (c4) o bucket público (c3) | Recomendada: 0 peticiones del Worker por foto, pantallas sin cambios, necesita 2 secretos y firmar (CPU por medir). (c1): ~10 pantallas cambian y cada foto sin caché cuenta contra las 100.000 diarias. (c4): pantallas sin cambios, peticiones al Worker por foto. (c3): sin CPU ni peticiones, privacidad baja (enlace permanente) y sin dominio propio solo el dominio de pruebas de R2. |
-| 3 | ¿Tamaño, compresión y tope de servidor? | Lado largo 1024 px, JPEG ~0,7, 150-300 KB; tope 1 MB en servidor | 800 px (menos peso) o 1600 px (más calidad); sin reducción | Recomendada: ~400 criaderos en 10 GB. 800 px: ~600; 1600 px: ~150; sin reducir (~1 MB): ~130. El tope en servidor es una validación nueva exigida por el almacenamiento; riesgo: foto rechazada si el teléfono no reduce. |
-| 4 | ¿Miniaturas? | No en la primera versión | Una copia de 256 px (~20 KB) por foto | Con miniatura: +1 escritura y +1 objeto por foto (+10 % almacenamiento), listas más rápidas y con menos lecturas; más código (la clave de la miniatura, dos URL por fila) y más CPU de firma. Sin ella: descarga de 150-300 KB por foto en listas, gratis en egress. |
-| 5 | ¿Qué entidades llevan foto? | Solo ave y evolución (lo que tiene V1) | Añadir jaulas, clientes u otras | Añadir otras sería una función nueva que V1 no tiene; no se recomienda. |
-| 6 | ¿Excepción a pantallas V1? | Ninguna pantalla cambia; se cambia `ImageService.js` y se añade `fotosApi.js` | Aceptar cambiar ~10 pantallas (si se elige c1) | Recomendada: menos riesgo para los flujos de `pruebas/movil`. `ImageService.js` es área crítica y exige aprobación. Alternativa: más superficie de cambio y de prueba. |
-| 7 | ¿Dependencias nuevas? | Aprobar `expo-image-manipulator` | No añadirla y bajar `quality` a ~0,4 | Recomendada: peso controlado, requiere nuevo build de desarrollo en EAS. Alternativa: sin build nuevo, fotos de 0,5-1 MB, almacenamiento 3-4 veces mayor (~130 criaderos). |
-| 8 | ¿Qué hacer con las rutas locales actuales en `foto_r2_key`? | Dejarlas; el servidor devuelve `null` para ellas | Ponerlas a NULL con una sentencia remota | Recomendada: sin tocar datos remotos, el avatar aparece. Alternativa: base más limpia, exige orden expresa y toca las cuentas de prueba. Producción: no hay datos. |
-| 9 | ¿Activar R2 exige método de pago? | El usuario debe comprobarlo en el panel antes de aprobar | — | Si lo exige, la restricción de «todo gratis» impide R2 y habría que replantear (p. ej. posponer fotos o alojar de otro modo). Supuesto **no verificado**. |
-| 10 | ¿Cuota y límite de abuso? | Tope de fotos por criadero (p. ej. 2.000 o 500 MB) y límite de subidas por hora con `rate_limits` | Sin límites (como V1) | Recomendada: protege el plan gratis frente a un usuario que llene el bucket; es una validación nueva que V1 no tenía. Alternativa: más simple pero riesgo de agotar los 10 GB con una cuenta. |
-| 11 | ¿Qué hacer con los objetos huérfanos y el borrado? | No borrar nada ahora; detectar huérfanos con la tabla `fotos` | Endpoint o tarea de limpieza | Recomendada: igual que V1 (nunca borra). Estimado ~5 % de almacenamiento perdido. Alternativa: más código y riesgo de borrar fotos aún usadas en el historial. |
-| 12 | Plan B si firmar consume demasiada CPU | Pasar a URL firmada por el propio Worker (c4) | Firmar solo las fotos visibles o paginar | Cambia el presupuesto: cada foto vista por primera vez cuenta como petición del Worker; sin credenciales de R2. |
+- CPU de subida y de firma, y memoria y tiempos de descarga: sin medir.
+- Límite de cuerpo por petición de Workers Free y qué operaciones de R2 (por ejemplo, borrar) cuentan en la cuota gratis: sin verificar en esta sesión.
+- Si una subida pendiente termina después de dar de baja el ave, el diseño la vincula igualmente (completa un guardado ya hecho y no borra fotos del ave de baja); confirmar al implementar que no choca con la decisión 11.
