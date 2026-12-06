@@ -107,6 +107,19 @@ import {
 } from '../repositories/DashboardRepository';
 
 
+import {
+    USAR_API
+} from '../config/dataSource';
+
+
+// Solo modo API (excepcion aprobada a la regla de no tocar V1); require diferido:
+// en modo SQLite el bloque no se carga.
+const TarjetaPrimerosPasos =
+    USAR_API
+        ? require('./acceso/TarjetaPrimerosPasos').default
+        : null;
+
+
 
 // Solo para localizar la ficha de la mejor ponedora por su código (el panel no trae el id).
 import {
@@ -551,6 +564,14 @@ export default function InicioScreen({
 
             >
 
+
+                {
+                    USAR_API &&
+                    <TarjetaPrimerosPasos
+                        data={data}
+                        navigation={navigation}
+                    />
+                }
 
 
                 {

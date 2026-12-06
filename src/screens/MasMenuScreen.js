@@ -244,6 +244,24 @@ export default function MasMenuScreen({
                     /* Solo en modo API (excepcion aprobada a la regla de no tocar V1). */
                     USAR_API &&
                     <MasFila
+                        icono="flag-outline"
+                        indice={5}
+                        titulo="Primeros pasos"
+                        descripcion="Revisa qué te falta para empezar"
+                        testID="mas-primeros-pasos"
+                        onPress={() =>
+                            navigation.navigate(
+                                'PrimerosPasos'
+                            )
+                        }
+                    />
+                }
+
+
+                {
+                    /* Solo en modo API (excepcion aprobada a la regla de no tocar V1). */
+                    USAR_API &&
+                    <MasFila
                         icono="log-out-outline"
                         color={colors.danger}
                         titulo={

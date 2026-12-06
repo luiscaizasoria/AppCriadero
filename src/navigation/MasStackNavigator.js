@@ -35,6 +35,8 @@ from '../screens/BackupScreen';
 import AlertasScreen
 from '../screens/AlertasScreen';
 
+import { USAR_API } from '../config/dataSource';
+
 import { opcionesPila, SIN_CABECERA } from './opcionesPila';
 import { pantallasAve, pantallasJaula } from './pantallasCompartidas';
 
@@ -122,6 +124,19 @@ export default function MasStackNavigator(){
                 name="Alertas"
                 component={AlertasScreen}
             />
+
+
+            {
+                /* Solo modo API (excepcion aprobada a la regla de no tocar V1). */
+                USAR_API &&
+                <Stack.Screen
+                    name="PrimerosPasos"
+                    component={
+                        require('../screens/acceso/PrimerosPasosScreen').default
+                    }
+                    options={{ title: 'Primeros pasos' }}
+                />
+            }
 
 
             {pantallasAve(Stack)}
