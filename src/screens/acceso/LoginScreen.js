@@ -46,6 +46,9 @@ export default function LoginScreen({
     const [error, setError] =
         useState(null);
 
+    const [credencialesMalas, setCredencialesMalas] =
+        useState(false);
+
 
     const guardia = useGuardaEnvio();
     const scrollRef = useRef(null);
@@ -77,6 +80,8 @@ export default function LoginScreen({
 
             setError(null);
 
+            setCredencialesMalas(false);
+
             await iniciarSesion({
                 email: email.trim(),
                 password
@@ -85,22 +90,9 @@ export default function LoginScreen({
         }
         catch (err) {
 
-            if (err?.code === 'EMAIL_NOT_VERIFIED') {
-
-                const info = err.data?.data || {};
-
-                navigation.navigate(
-                    'VerificarCorreo',
-                    {
-                        email: info.email || email.trim(),
-                        hasActiveCode: info.hasActiveCode !== false,
-                        resendAfterSeconds: info.resendAfterSeconds
-                    }
-                );
-
-                return;
-
-            }
+            setCredencialesMalas(
+                err?.code === 'INVALID_CREDENTIALS'
+            );
 
             setError(
                 err?.message ||
@@ -167,6 +159,26 @@ export default function LoginScreen({
             </View>
 
             <MensajeError mensaje={error} />
+
+            {
+                credencialesMalas && error ?
+                <View style={estilos.olvide}>
+
+                    <Boton
+                        titulo="Recuperar contraseña"
+                        variante="terciario"
+                        onPress={
+                            () => navigation.navigate(
+                                'RecuperarContrasena',
+                                { email: email.trim() }
+                            )
+                        }
+                        testID="login-error-recuperar"
+                    />
+
+                </View>
+                : null
+            }
 
             <Boton
                 titulo="Ingresar"

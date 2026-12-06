@@ -6,6 +6,7 @@ import React, {
 
 import {
     Alert,
+    Text,
     View,
     StyleSheet
 } from 'react-native';
@@ -16,7 +17,9 @@ import {
 } from '../../api/accesoApi';
 
 import {
-    spacing
+    colors,
+    spacing,
+    typography
 } from '../../theme';
 
 import Aviso from '../../components/Aviso';
@@ -28,6 +31,7 @@ import useValidacion from '../../components/useValidacion';
 
 import {
     PantallaAcceso,
+    CampoContrasena,
     MensajeError
 } from './componentesAcceso';
 
@@ -111,18 +115,25 @@ export default function VerificarCorreoScreen({
 
     const email = params.email || '';
 
-    const [hayCodigo, setHayCodigo] =
-        useState(params.hasActiveCode !== false);
+    // Contraseña y nombre llegan solo por la memoria de la navegación (Registro);
+    // si la app se cerró no están y se piden aquí. Nunca se guardan en disco.
+    const [passwordMemoria, setPasswordMemoria] =
+        useState(params.password || '');
+
+    const [nombreMemoria, setNombreMemoria] =
+        useState(params.nombre || '');
+
+    const [clave, setClave] =
+        useState('');
+
+    const [repetir, setRepetir] =
+        useState('');
 
     const [codigo, setCodigo] =
         useState('');
 
     const [segundos, setSegundos] =
-        useState(
-            params.hasActiveCode === false
-                ? 0
-                : Number(params.resendAfterSeconds) || 0
-        );
+        useState(Number(params.resendAfterSeconds) || 0);
 
     const [verificando, setVerificando] =
         useState(false);
@@ -143,25 +154,30 @@ export default function VerificarCorreoScreen({
     const exito = useAvisoExito();
 
 
-    // Si se vuelve desde "Cambiar correo" llegan parámetros nuevos: se reinicia el estado.
+    // Si se vuelve desde "Registro" llegan parámetros nuevos: se reinicia el estado.
+    // La contraseña de la memoria solo se reemplaza si llega una nueva (no se borra).
     useEffect(() => {
 
-        setHayCodigo(params.hasActiveCode !== false);
+        if (params.password) {
 
-        setSegundos(
-            params.hasActiveCode === false
-                ? 0
-                : Number(params.resendAfterSeconds) || 0
-        );
+            setPasswordMemoria(params.password);
+
+            setNombreMemoria(params.nombre || '');
+
+        }
+
+        setSegundos(Number(params.resendAfterSeconds) || 0);
 
         setCodigo('');
+        setClave('');
+        setRepetir('');
         setAgotado(false);
         setError(null);
 
     }, [
         params.email,
-        params.hasActiveCode,
         params.resendAfterSeconds,
+        params.password,
         params.ts
     ]);
 
@@ -183,6 +199,9 @@ export default function VerificarCorreoScreen({
     }, [segundos]);
 
 
+    const pideContrasena = !passwordMemoria;
+
+
     const verificar = async () => {
 
         if (codigo.length !== 6) {
@@ -198,6 +217,36 @@ export default function VerificarCorreoScreen({
 
         }
 
+        if (pideContrasena) {
+
+            if (clave.length < 8) {
+
+                setError(null);
+
+                v.fallar(
+                    'clave',
+                    'La contraseña debe tener al menos 8 caracteres'
+                );
+
+                return;
+
+            }
+
+            if (clave !== repetir) {
+
+                setError(null);
+
+                v.fallar(
+                    'repetir',
+                    'Las contraseñas no coinciden.'
+                );
+
+                return;
+
+            }
+
+        }
+
         try {
 
             setVerificando(true);
@@ -207,7 +256,9 @@ export default function VerificarCorreoScreen({
             // Al terminar, guardarSesion cambia el estado y App pasa a SeleccionCriadero.
             await verifyEmail({
                 email,
-                code: codigo
+                code: codigo,
+                password: pideContrasena ? clave : passwordMemoria,
+                nombre: nombreMemoria || undefined
             });
 
         }
@@ -262,8 +313,6 @@ export default function VerificarCorreoScreen({
 
             const data = await resendCode({ email });
 
-            setHayCodigo(true);
-
             setAgotado(false);
 
             setCodigo('');
@@ -304,22 +353,16 @@ export default function VerificarCorreoScreen({
 
 
     const textoReenvio =
-        !hayCodigo
-            ? 'Enviar código'
-            : segundos > 0
-                ? `Reenviar código (${segundos} s)`
-                : 'Reenviar código';
+        segundos > 0
+            ? `Reenviar código (${segundos} s)`
+            : 'Reenviar código';
 
 
     return (
 
         <PantallaAcceso
             titulo="Verifica tu correo"
-            subtitulo={
-                hayCodigo
-                    ? `Enviamos un código de 6 dígitos a ${ocultarCorreo(email)}.`
-                    : `Tu cuenta ${ocultarCorreo(email)} aún no está verificada. Solicita un código para continuar.`
-            }
+            subtitulo={`Enviamos un código de 6 dígitos a ${ocultarCorreo(email)}.`}
             compacta
             scrollRef={scrollRef}
             testID="pantalla-verificar-correo"
@@ -334,26 +377,52 @@ export default function VerificarCorreoScreen({
                 />
             </View>
 
+            <CampoTexto
+                etiqueta="Código de verificación"
+                icono="contrasena"
+                value={codigo}
+                onChangeText={
+                    texto => setCodigo(
+                        texto.replace(/[^0-9]/g, '').slice(0, 6)
+                    )
+                }
+                placeholder="000000"
+                keyboardType="number-pad"
+                maxLength={6}
+                autoCorrect={false}
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+                testID="codigo-verificacion"
+                {...v.props('codigo')}
+            />
+
             {
-                hayCodigo ?
-                <CampoTexto
-                    etiqueta="Código de verificación"
-                    icono="contrasena"
-                    value={codigo}
-                    onChangeText={
-                        texto => setCodigo(
-                            texto.replace(/[^0-9]/g, '').slice(0, 6)
-                        )
-                    }
-                    placeholder="000000"
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    autoCorrect={false}
-                    autoComplete="one-time-code"
-                    textContentType="oneTimeCode"
-                    testID="codigo-verificacion"
-                    {...v.props('codigo')}
-                />
+                pideContrasena ?
+                <>
+
+                    <Text style={estilos.ayuda}>
+                        Escribe la contraseña con la que quieres entrar.
+                    </Text>
+
+                    <CampoContrasena
+                        etiqueta="Contraseña"
+                        value={clave}
+                        onChangeText={setClave}
+                        placeholder="Contraseña"
+                        testID="verificar-contrasena"
+                        {...v.props('clave')}
+                    />
+
+                    <CampoContrasena
+                        etiqueta="Repetir contraseña"
+                        value={repetir}
+                        onChangeText={setRepetir}
+                        placeholder="Repetir contraseña"
+                        testID="verificar-repetir"
+                        {...v.props('repetir')}
+                    />
+
+                </>
                 : null
             }
 
@@ -373,33 +442,29 @@ export default function VerificarCorreoScreen({
                 : null
             }
 
-            {
-                hayCodigo ?
-                <Boton
-                    titulo="Verificar"
-                    onPress={guardia(verificar)}
-                    guardando={verificando}
-                    tituloGuardando="Verificando..."
-                    disabled={agotado}
-                    testID="btn-verificar"
-                    style={estilos.principal}
-                />
-                : null
-            }
+            <Boton
+                titulo="Verificar"
+                onPress={guardia(verificar)}
+                guardando={verificando}
+                tituloGuardando="Verificando..."
+                disabled={agotado}
+                testID="btn-verificar"
+                style={estilos.principal}
+            />
 
             <View style={estilos.enlace}>
 
                 <Boton
                     titulo={textoReenvio}
                     variante={
-                        hayCodigo && !agotado
+                        !agotado
                             ? 'terciario'
                             : 'primario'
                     }
                     onPress={guardia(reenviar)}
                     guardando={reenviando}
                     tituloGuardando="Enviando..."
-                    disabled={hayCodigo && segundos > 0}
+                    disabled={segundos > 0}
                     testID="btn-reenviar"
                 />
 
@@ -408,15 +473,10 @@ export default function VerificarCorreoScreen({
             <View style={estilos.enlace}>
 
                 <Boton
-                    titulo="Cambiar correo"
+                    titulo="Usar otro correo"
                     variante="terciario"
-                    onPress={
-                        () => navigation.navigate(
-                            'CambiarCorreo',
-                            { email }
-                        )
-                    }
-                    testID="link-cambiar-correo"
+                    onPress={() => navigation.navigate('Registro')}
+                    testID="verificar-otro-correo"
                 />
 
             </View>
@@ -455,6 +515,12 @@ const estilos = StyleSheet.create({
 
     spam: {
         marginBottom: spacing.md
+    },
+
+    ayuda: {
+        ...typography.cuerpo,
+        color: colors.textSecondary,
+        marginBottom: spacing.sm
     }
 
 });

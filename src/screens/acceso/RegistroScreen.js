@@ -93,8 +93,10 @@ export default function RegistroScreen({
                     'VerificarCorreo',
                     {
                         email: pendiente.email || email.trim(),
-                        hasActiveCode: true,
-                        resendAfterSeconds: pendiente.resendAfterSeconds
+                        resendAfterSeconds: pendiente.resendAfterSeconds,
+                        // Solo memoria de la navegación: la API aún no guarda la contraseña.
+                        password,
+                        nombre: nombre.trim()
                     }
                 );
 

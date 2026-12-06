@@ -27,9 +27,6 @@ from '../screens/acceso/RegistroScreen';
 import VerificarCorreoScreen
 from '../screens/acceso/VerificarCorreoScreen';
 
-import CambiarCorreoScreen
-from '../screens/acceso/CambiarCorreoScreen';
-
 import RecuperarContrasenaScreen
 from '../screens/acceso/RecuperarContrasenaScreen';
 
@@ -101,11 +98,6 @@ export default function AccesoNavigator({
                                 <Stack.Screen
                                     name="VerificarCorreo"
                                     component={VerificarCorreoScreen}
-                                />
-
-                                <Stack.Screen
-                                    name="CambiarCorreo"
-                                    component={CambiarCorreoScreen}
                                 />
 
                                 <Stack.Screen

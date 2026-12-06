@@ -77,17 +77,26 @@ export async function registrarUsuario({
 }
 
 
+// La contraseña se fija al verificar (el registro no la guarda).
 export async function verifyEmail({
     email,
-    code
+    code,
+    password,
+    nombre
 }) {
+
+    const body = { email, code, password };
+
+    if (nombre) {
+        body.nombre = nombre;
+    }
 
     const data = await apiFetch(
         '/api/v1/auth/verification/verify',
         {
             method: 'POST',
             auth: false,
-            body: { email, code }
+            body
         }
     );
 
@@ -106,26 +115,6 @@ export async function resendCode({
             method: 'POST',
             auth: false,
             body: { email }
-        }
-    );
-
-    return data;
-
-}
-
-
-export async function changeEmail({
-    email,
-    password,
-    nuevoEmail
-}) {
-
-    const data = await apiFetch(
-        '/api/v1/auth/verification/change-email',
-        {
-            method: 'POST',
-            auth: false,
-            body: { email, password, nuevoEmail }
         }
     );
 
