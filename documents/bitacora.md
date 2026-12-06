@@ -2,6 +2,16 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-11-28 sesión 5
+- Hecho: cierre de la sesión 4. Commits locales sin push: `5eceb60`, `5678b67`, `d96af45`, `fe55a46` y `a5f142d`; remoto en `882c9ab`. Compilación de la app: bundle de Android HTTP 200 tras `5678b67`.
+- Hecho: `5678b67` no está desplegado en el Worker de pruebas; `/probar datos` y teléfono sin ejecutar tras esos commits.
+- Hecho: propuesta `documents/specs/auth-cuenta-sin-verificar.md` (commit `fe55a46`), sin implementar: segundo camino de ataque con «Cambiar correo»; alternativa A recomendada.
+- Decisión: no se implementa la propuesta ni se despliega hasta que el usuario decida las 6 preguntas; motivo: el diseño afecta a la identidad y lo fijó el usuario.
+- Decisión: push de los 5 commits pedido y sin respuesta; motivo: no se empuja sin aprobación expresa.
+- Pendiente: 6 decisiones de la propuesta; aprobar el push; desplegar a pruebas con `--env test` solo con aprobación; menor `updateUnverifiedCredentials` (`auth.repository.ts` 187-200, `auth.service.ts` 236); prueba conjunta en el teléfono (puntos 20-27 de `documents/ux/pendiente-en-telefono.md`, esperar 1 hora tras `/probar datos`).
+- Próximo paso exacto: responder las 6 decisiones de `documents/specs/auth-cuenta-sin-verificar.md` y decidir el push de los 5 commits.
+- Servicios en marcha (caducan con la sesión): Expo dev client en el puerto 8090 y `wrangler tail --env test`.
+
 ## 2026-11-28 sesión 4
 - Hecho: push aprobado de `4a5667e` a `882c9ab`. Locales sin push: `5eceb60` (enlace «Ya tengo un código», 5 pruebas), `5678b67` (menor corregido, 1 prueba), `d96af45` (regla de migraciones, siguiente `0015`) y los de documentación.
 - Decisiones (usuario): CPU de `reset` es riesgo aceptado, criterio «igual que un login de la misma sesión» (login 15–32, registro 22–31, `reset` 22–28 ms); textos nuevos aprobados provisionalmente.

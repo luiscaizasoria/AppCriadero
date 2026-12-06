@@ -2,7 +2,7 @@
 
 ## Estado
 
-propuesta (2026-11-28), **sin implementar**. No se ha cambiado código de producto. Decide el usuario (ver «Decisiones abiertas»).
+**Decidida el 2026-12-05** (propuesta original del 2026-11-28): diseño A aprobado, **implementación en curso, sin desplegar**. Ver «Decisiones del usuario (2026-12-05)» y «Contrato implementado». El análisis de alternativas se conserva como contexto.
 
 ## Problema (comportamiento actual)
 
@@ -83,11 +83,28 @@ Mientras haya un código vigente, un nuevo registro no cambia la contraseña.
 
 **Recomendación: A.** Elimina la causa (no existe contraseña antes de la prueba), cuesta un solo PBKDF2 y deja `register` cerca del límite de 10 ms. El precio es retirar «Cambiar correo» y el aviso `EMAIL_NOT_VERIFIED` del login. Las cifras de CPU son estimadas y se medirían tras implementar.
 
-## Decisiones abiertas
+## Decisiones del usuario (2026-12-05)
 
-1. **Alternativa:** A (recomendada) o C.
-2. **Contraseña en la app (A):** se sigue pidiendo en el registro y viaja en memoria a la verificación (recomendada) o se pide solo en la pantalla del código.
-3. **«Cambiar correo» (A):** retirarlo (recomendada) o conservarlo con un permiso temporal emitido en el registro.
-4. **Login de cuenta sin verificar (A):** mismo error de siempre más un enlace «¿No verificaste tu correo?» hacia la recuperación (recomendada) o ningún cambio visible.
-5. **Nombre (A):** enviarlo al verificar (recomendada) o conservar el del último registro.
-6. **Momento:** antes de la introducción para usuarios nuevos (recomendada) o antes de publicar.
+Todas las opciones recomendadas:
+
+1. **Diseño A:** una cuenta sin verificar no guarda contraseña; la fija quien envía el código correcto al verificar.
+2. **Contraseña en la app:** se escribe en el registro y viaja en memoria hasta la pantalla del código. Condición: si la app se cierra o pierde esa memoria entre el registro y el código, la pantalla del código vuelve a pedirla (con test).
+3. **«Cambiar correo»:** se retira (`POST /auth/verification/change-email`, `CambiarCorreoScreen`, `accesoApi.changeEmail` y su enlace). En su lugar, la pantalla del código ofrece «Usar otro correo», que lleva al registro.
+4. **Login sin haber verificado:** error normal («Correo o contraseña incorrectos») más un enlace a la recuperación de contraseña.
+5. **Nombre:** queda el que se envía al verificar.
+6. **Momento:** ahora, antes de la introducción para usuarios nuevos.
+
+## Contrato implementado
+
+Fuente de verdad para quien implementa.
+
+- **`POST /auth/register` (bandera encendida):** valida igual que hoy (campos requeridos, formato de correo, contraseña de al menos 8) pero **no calcula ni guarda hash**. Crea la cuenta con `password_hash` NULL y sin verificar o, si el correo ya pertenece a una cuenta activa sin verificar, solo actualiza el nombre y pone `password_hash` NULL (limpia hashes antiguos). Envía el código. Respuesta idéntica a la actual (409 `EMAIL_ALREADY_REGISTERED` si el correo ya está verificado; no se revela nada más). Con la bandera apagada, sin cambios (hash al registrar, cuenta verificada, token). La vía de prueba `X-Verification-Test-Code` sigue igual; la de `verified` (solo pruebas) sí calcula el hash porque crea la cuenta verificada.
+- **`POST /auth/verification/verify`**, cuerpo `{ email, code, password, nombre? }`: exige correo, código de 6 dígitos y `password` de al menos 8. Errores `400 VALIDATION_ERROR`: «Correo, código y contraseña son requeridos», «El código debe tener 6 dígitos», «La contraseña debe tener al menos 8 caracteres», validados **antes** de contar intentos o límites. El hash PBKDF2 se calcula solo si el código es correcto (un solo cálculo). Con el código correcto, en una operación atómica y solo si la cuenta conserva el correo y sigue sin verificar: escribe `password_hash`, `nombre` (si se envió uno no vacío; si no, conserva el guardado), `email_verified_at` y marcador `CODE`, y borra los códigos. Devuelve sesión como hoy. Nunca se registra ni se devuelve contraseña, código ni hash.
+- **`POST /auth/login`:** una cuenta sin verificar (bandera encendida) responde `401 INVALID_CREDENTIALS` sin calcular hash; `EMAIL_NOT_VERIFIED` deja de usarse.
+- **`POST /auth/verification/change-email`:** retirado.
+- **Migración:** ninguna (`password_hash` ya admite NULL; no se necesita `0015`). Recuperación de contraseña y Google: sin cambios; una cuenta sin verificar sigue pudiendo recuperarse (queda verificada con la contraseña del dueño del buzón).
+- **App:** `RegistroScreen` pasa `password` y `nombre` en memoria a `VerificarCorreoScreen`; esta pide la contraseña si no la recibe, la valida (8 caracteres) y envía contraseña y nombre con el código, y ofrece «Usar otro correo» (lleva al registro). `LoginScreen` quita la rama `EMAIL_NOT_VERIFIED` y, tras `INVALID_CREDENTIALS`, muestra un enlace «Recuperar contraseña». Se mantiene el aviso de spam.
+- **Hallazgo menor de `updateUnverifiedCredentials`** (sin filtro por correo): queda resuelto porque el correo de una cuenta ya no puede cambiar.
+- **Pendiente de publicación:** `EMAIL_VERIFICATION_REQUIRED` debe estar en `true` en producción, asegurado por una prueba (`api/test/config.verificacion-produccion.test.ts`, que comprueba `api/wrangler.jsonc`: si existe un entorno `production`, su variable debe ser `"true"`); debe ampliarse al crear el entorno de producción.
+- **Pruebas previstas:** registro con el correo de otro y verificación por el dueño (queda la contraseña del dueño y la del tercero no entra); correo ya verificado (409); cuenta de Google; pérdida de la contraseña en memoria (app); entrar sin verificar (error normal); recuperación de una cuenta sin verificar; verificación sin contraseña o con contraseña corta (400 sin gastar intento); código erróneo sin cálculo de hash; casos `18` y `19` de `/probar datos`; la bandera.
+- **CPU prevista (sin correos reales):** registro 5–11 ms y verificación 22–28 ms (estimaciones; la medición real se anotará después).
