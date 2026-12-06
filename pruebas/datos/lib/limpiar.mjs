@@ -32,6 +32,9 @@ const SQL = [
     `DELETE FROM jaulas WHERE criadero_id IN (${CR});`,
     `DELETE FROM catalogo_items WHERE criadero_id IN (${CR});`,
     `DELETE FROM criadero_configuracion WHERE criadero_id IN (${CR});`,
+    `UPDATE fotos_uso SET bytes = bytes - (SELECT COALESCE(SUM(size_bytes),0) FROM fotos WHERE criadero_id IN (${CR})) WHERE ambito='global';`,
+    `DELETE FROM fotos_uso WHERE ambito IN (${CR});`,
+    `DELETE FROM fotos WHERE criadero_id IN (${CR});`,
     `DELETE FROM criaderos WHERE user_id IN (${U});`,
     `DELETE FROM users WHERE email LIKE '%@${DOMINIO}';`
 ].join('\n');

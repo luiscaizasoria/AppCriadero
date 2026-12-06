@@ -92,7 +92,7 @@ function comprasEsperadas(norm) {
         venta_id: v.bajaId, fecha: v.fecha, celular: v.norm, comprador: vacio(v.comprador) ? null : v.comprador,
         ciudad_destino: vacio(v.ciudad) ? null : v.ciudad, cooperativa_envio: vacio(v.coop) ? null : v.coop,
         valor_venta: v.vv ?? null, valor_envio: v.ve ?? null, detalle: vacio(v.detalle) ? null : v.detalle,
-        ave_id: v.aveId, ave_codigo: v.ave.codigo, ave_raza: v.ave.raza, ave_sexo: v.ave.sexo, ave_foto_uri: v.ave.fotoUri
+        ave_id: v.aveId, ave_codigo: v.ave.codigo, ave_raza: v.ave.raza, ave_sexo: v.ave.sexo, ave_foto_uri: null
     }));
 }
 
@@ -175,7 +175,7 @@ prueba(G, 'debe devolver las compras con 14 claves, orden fecha DESC, nulos real
     assert.deepEqual([a3.comprador, a3.ciudad_destino, a3.cooperativa_envio, a3.detalle, a3.valor_venta, a3.valor_envio], [null, null, null, null, 0.1, null], "'' se guarda como null");
     assert.deepEqual([a2.cooperativa_envio, a2.detalle, a2.valor_envio], [null, null, null]);
     assert.deepEqual([a1.cooperativa_envio, a1.detalle, a1.valor_venta, a1.valor_envio], ['Servientrega', 'primera', 12.5, 3.25]);
-    assert.equal(a1.ave_foto_uri, ventas[0].ave.fotoUri);
+    assert.equal(a1.ave_foto_uri, null);
 
     // valor_venta 0 se conserva (no se convierte en null)
     const c2 = await c().obtenerComprasCliente(C2);
