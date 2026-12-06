@@ -204,7 +204,35 @@ Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra e
 - `expo-file-system` y `expo-image-picker` ya están instaladas.
 - Un solo build nativo, más adelante, junto con quitar `RECORD_AUDIO`. Hasta entonces el development build actual no incluye el módulo nuevo; si Expo Go (SDK 57) sirve para las pruebas está **por comprobar**.
 
-## Presupuesto del plan gratis (estimado, sin medir)
+## Mediciones del prototipo (2026-12-06)
+
+Prototipo de usar y tirar (sin commit, ya retirado). **Medido** en el Worker de pruebas (`wrangler tail`) y en un emulador Android.
+
+| Petición (milisegundos, mínimo / mediana / máximo) | CPU | Tiempo total | Muestras |
+|---|---|---|---|
+| Subir 250 KB a R2 | 0 / 0 / 1 | 378 / 446 / 580 | 5 |
+| Subir 1 MB a R2 | 1 / 1 / 1 | 360 / 427 / 489 | 5 |
+| Leer 250 KB | 0 / 0 / 0 | 407 / 432 / 512 | 5 |
+| Leer 1 MB | 0 / 0 / 1 | 370 / 398 / 530 | 5 |
+| Firmar 1 enlace | 0 / 0 / 0 | 0 (ver nota) | 5 |
+| Firmar 10 enlaces | 0 / 0 / 0 | 0 | 9 |
+| Firmar 20 enlaces | 0 / 0 / 0 | 0 | 9 |
+| Firmar 50 enlaces | 0 / 1 / 2 | 1 a 2 | 7 |
+
+- Objetivo (subida y 20 enlaces por debajo de 8 ms de CPU): **cumplido**.
+- Límites: el prototipo no incluía JWT, propiedad del criadero en D1 ni contadores de topes (se suman al implementar). Firma SigV4 escrita a mano con WebCrypto y credenciales falsas; con una librería la CPU podría cambiar. El tiempo total 0 se debe a que el reloj del Worker no avanza sin E/S.
+
+| Memoria: FlatList de 50 fotos a 64 dp (MiB, mediana de 3) | PSS total | Native heap | Decodificada a |
+|---|---|---|---|
+| Sin fotos | 202 | 89 | — |
+| Archivo local de 1024 px | 214 | 98 | 128 × 128 |
+| Archivo local de 256 px | 211 | 95 | 160 × 160 |
+| Control: 1024 px por `http` | 264 | 144 | 1024 × 1024 |
+
+- Con archivos locales, la foto de 1024 px cuesta unos 3 MiB más que la de 256 px en 50 aves: **no se justifican miniaturas por memoria** (decisión 5). A 64 dp se decodifica a 128 px para un hueco de 168 px: la nitidez se comprueba en el teléfono.
+- Sin medir: teléfono físico, pantallas sin virtualización (genealogía, seleccionar ave), más de 50 fotos y la descarga con fotos reales.
+
+## Presupuesto del plan gratis (estimado)
 
 Supuestos: 250 KB por foto; 50 aves y unas 100 fotos por criadero (unos 25 MB).
 
@@ -214,8 +242,8 @@ Supuestos: 250 KB por foto; 50 aves y unas 100 fotos por criadero (unos 25 MB).
 | Escrituras Clase A (1 M/mes) | Una por subida; 400 usuarios con 30 al mes = 12 000 | Contador mensual como red de seguridad |
 | Lecturas Clase B (10 M/mes) | Una por foto y dispositivo, solo la primera vez | La caché local evita repetirlas |
 | Peticiones del Worker (100 000/día) | 1 por subida y 1 por tanda de enlaces (100 fotos en un teléfono nuevo = 5 tandas de 20); caché llena = 0 extra | Las descargas van directas a R2 |
-| CPU (10 ms) | Subida: 3-6 ms estimados. Firma: 0,1-0,3 ms por clave, unos 2-6 ms por tanda de 20 | **Medir en el Worker de pruebas** |
-| Memoria y descarga en el teléfono | Con rutas locales, React Native 0.86 en Android reduce la imagen al tamaño de la vista (`resizeMethod` auto; leído en código, no medido) | Medir en emulador con 30 y 100 fotos; condiciona las miniaturas (decisión 5) |
+| CPU (10 ms) | Subida y firma de 20 enlaces: 1 ms o menos, **medido** en el prototipo | Volver a medir con el endpoint real (JWT, D1 y topes) |
+| Memoria y descarga en el teléfono | Memoria medida en emulador (ver Mediciones). Descarga: 50 fotos de 150-300 KB = 7,5-15 MB la primera vez por dispositivo (calculado) | Descarga real sin medir |
 
 **Plan escalonado (decisión 12):** medir la CPU de `POST /fotos/enlaces`. Si pasa de lo aceptable, ajustar la tanda y pedir menos. Si aun así no basta (o aparece error 1102), **detenerse, mostrar las cifras y preguntar** antes de servir las fotos por la API.
 
@@ -294,6 +322,6 @@ Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre
 
 ## Dudas técnicas
 
-- CPU de subida y de firma, y memoria y tiempos de descarga: sin medir.
+- CPU del endpoint real, memoria en teléfono físico y tiempos de descarga: sin medir (ver Mediciones).
 - Límite de cuerpo por petición de Workers Free y qué operaciones de R2 (por ejemplo, borrar) cuentan en la cuota gratis: sin verificar en esta sesión.
 - Si una subida pendiente termina después de dar de baja el ave, el diseño la vincula igualmente (completa un guardado ya hecho y no borra fotos del ave de baja); confirmar al implementar que no choca con la decisión 11.
