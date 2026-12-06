@@ -26,6 +26,11 @@ if (process.argv.includes('--sin-verificar')) {
     process.exit(0);
 }
 const cuenta = await registrar('Prueba movil', email, password);
+// --sin-criadero: cuenta verificada SIN criadero (para el recorrido de bienvenida). Imprime {email,password}.
+if (process.argv.includes('--sin-criadero')) {
+    console.log(JSON.stringify({ email, password }));
+    process.exit(0);
+}
 const nombreCriadero = 'Criadero movil';
 const criaderoId = await crearCriaderoHttp(cuenta.token, nombreCriadero);
 const base = `/api/v1/criaderos/${criaderoId}`;

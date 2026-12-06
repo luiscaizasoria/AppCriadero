@@ -1,0 +1,78 @@
+# SEMILLA: --jaulas=
+# PRIMEROS PASOS (introduccion): cuenta con criadero y sin jaulas ni aves. Inicio muestra la tarjeta "Primeros pasos"
+# con "1 de 3 listos"; "Ocultar" la quita. Mas > "Primeros pasos" muestra la lista y "Ver el recorrido"; se recorre
+# con "Siguiente" y "Terminar" y se vuelve a la lista. No guarda datos. Esperas solo por condicion.
+# El inicio de sesion se escribe a mano (sin el paso que oculta la tarjeta).
+appId: host.exp.exponent
+tags:
+  - completo
+  - migrado
+  - introduccion
+---
+- runFlow:
+    file: ../lib/abrir-app.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+- tapOn: "correo@ejemplo.com"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn:
+    text: "Contraseña"
+    index: 1
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Ingresar"
+- extendedWaitUntil:
+    visible: ${CRIADERO}
+    timeout: 30000
+- tapOn: ${CRIADERO}
+- extendedWaitUntil:
+    visible: "Primeros pasos"
+    timeout: 40000
+- assertVisible: ".*1 de 3 listos.*"
+- takeScreenshot: primeros-pasos-tarjeta
+- tapOn:
+    id: "primeros-pasos-ocultar"
+- extendedWaitUntil:
+    notVisible: "Primeros pasos"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Tus aves registradas"
+    timeout: 20000
+# Mas > Primeros pasos
+- tapOn:
+    id: "tab-mas"
+- extendedWaitUntil:
+    visible: "Compradores e historial de ventas por celular"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "mas-primeros-pasos"
+- tapOn:
+    id: "mas-primeros-pasos"
+- extendedWaitUntil:
+    visible: ".*1 de 3 listos.*"
+    timeout: 25000
+- assertVisible: "Ver el recorrido"
+- takeScreenshot: primeros-pasos-lista
+- tapOn: "Ver el recorrido"
+- extendedWaitUntil:
+    visible: "Te damos la bienvenida"
+    timeout: 15000
+- tapOn:
+    id: "recorrido-siguiente"
+- extendedWaitUntil:
+    visible: "Así se organiza"
+    timeout: 15000
+- tapOn:
+    id: "recorrido-siguiente"
+- extendedWaitUntil:
+    visible: "Todo queda en tu cuenta"
+    timeout: 15000
+- assertVisible: "Terminar"
+- takeScreenshot: primeros-pasos-recorrido-final
+- tapOn: "Terminar"
+- extendedWaitUntil:
+    visible: "Ver el recorrido"
+    timeout: 15000
+- assertVisible: ".*1 de 3 listos.*"

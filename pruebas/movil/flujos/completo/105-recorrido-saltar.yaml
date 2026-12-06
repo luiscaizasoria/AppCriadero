@@ -1,0 +1,33 @@
+# SEMILLA: --sin-criadero
+# RECORRIDO SALTAR (introduccion): cuenta sin criadero; "Saltar" en la pantalla 1 lleva directo al formulario
+# "Crea tu primer criadero". (Sin criadero no se puede cerrar sesion desde Mas: basta comprobar el formulario.)
+appId: host.exp.exponent
+tags:
+  - completo
+  - migrado
+  - introduccion
+---
+- runFlow:
+    file: ../lib/abrir-app.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+- tapOn: "correo@ejemplo.com"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn:
+    text: "Contraseña"
+    index: 1
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Ingresar"
+- extendedWaitUntil:
+    visible: "Te damos la bienvenida"
+    timeout: 40000
+- tapOn:
+    id: "recorrido-saltar"
+- extendedWaitUntil:
+    visible: "Crea tu primer criadero para empezar."
+    timeout: 20000
+- assertVisible: "Nombre del criadero"
+- assertNotVisible: "Te damos la bienvenida"
+- takeScreenshot: recorrido-saltado-formulario

@@ -18,3 +18,11 @@ appId: host.exp.exponent
 - extendedWaitUntil:
     visible: "Jaulas"
     timeout: 30000
+# Introduccion: en cuentas con criadero y pasos incompletos Inicio muestra la tarjeta "Primeros pasos" arriba.
+# Se espera a que Inicio cargue y se oculta si aparece (opcional; no falla si no esta).
+- extendedWaitUntil:
+    visible: "Tus aves registradas"
+    timeout: 30000
+- tapOn:
+    text: "Ocultar"
+    optional: true

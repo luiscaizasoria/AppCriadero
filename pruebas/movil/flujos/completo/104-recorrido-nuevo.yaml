@@ -1,0 +1,46 @@
+# SEMILLA: --sin-criadero
+# RECORRIDO NUEVO (introduccion): cuenta verificada SIN criadero. Tras iniciar sesion aparece el recorrido de 3 pantallas;
+# "Siguiente" x2 y "Crear mi criadero" llevan al formulario "Crea tu primer criadero". No guarda datos.
+appId: host.exp.exponent
+tags:
+  - completo
+  - migrado
+  - introduccion
+---
+- runFlow:
+    file: ../lib/abrir-app.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+- tapOn: "correo@ejemplo.com"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn:
+    text: "Contraseña"
+    index: 1
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Ingresar"
+- extendedWaitUntil:
+    visible: "Te damos la bienvenida"
+    timeout: 40000
+- takeScreenshot: recorrido-1
+- tapOn:
+    id: "recorrido-siguiente"
+- extendedWaitUntil:
+    visible: "Así se organiza"
+    timeout: 15000
+- takeScreenshot: recorrido-2
+- tapOn:
+    id: "recorrido-siguiente"
+- extendedWaitUntil:
+    visible: "Todo queda en tu cuenta"
+    timeout: 15000
+- assertVisible: "Crear mi criadero"
+- takeScreenshot: recorrido-3
+- tapOn: "Crear mi criadero"
+- extendedWaitUntil:
+    visible: "Crea tu primer criadero para empezar."
+    timeout: 20000
+- assertVisible: "Nombre del criadero"
+- assertNotVisible: "Te damos la bienvenida"
+- takeScreenshot: recorrido-formulario
