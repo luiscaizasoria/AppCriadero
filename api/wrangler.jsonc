@@ -13,10 +13,20 @@
   "env": {
     "test": {
       "name": "criadero-kikirikis-api-test",
+      "r2_buckets": [{ "binding": "FOTOS", "bucket_name": "micriadero-fotos-test" }],
       "vars": {
         "EMAIL_PROVIDER": "gmail-smtp",
         "EMAIL_FROM_NAME": "MiCriadero",
         "EMAIL_VERIFICATION_REQUIRED": "true",
+        "FOTOS_MAX_BYTES": "1048576",
+        "FOTOS_CUOTA_CRIADERO_BYTES": "104857600",
+        "FOTOS_SUBIDAS_POR_HORA": "60",
+        "FOTOS_ALMACEN_GLOBAL_BYTES": "10000000000",
+        "FOTOS_FRENO_PORCENTAJE": "80",
+        "FOTOS_SUBIDAS_POR_MES": "900000",
+        "FOTOS_ENLACES_POR_TANDA": "20",
+        "FOTOS_ENLACE_SEGUNDOS": "600",
+        "R2_BUCKET_NAME": "micriadero-fotos-test",
         "GOOGLE_CLIENT_IDS": "6235042630-c0m7jo50pu2bafikkb0ieop23jar1rik.apps.googleusercontent.com"
       },
       "d1_databases": [
