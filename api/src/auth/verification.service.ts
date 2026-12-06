@@ -182,10 +182,6 @@ export class VerificationService {
     return { error: null };
   }
 
-  async hasActiveCode(userId: string): Promise<boolean> {
-    return this.deps.codes.hasActiveCode(userId, this.now());
-  }
-
   /** Suma el intento de forma atomica y compara en tiempo constante. */
   async checkCode(
     userId: string,
@@ -205,7 +201,12 @@ export class VerificationService {
     return stored.attempts >= 5 ? 'exceeded' : 'invalid';
   }
 
-  async completeVerification(userId: string, email: string): Promise<boolean> {
-    return this.deps.codes.completeVerification(userId, email);
+  async completeVerification(data: {
+    userId: string;
+    email: string;
+    passwordHash: string;
+    nombre: string | null;
+  }): Promise<boolean> {
+    return this.deps.codes.completeVerification(data);
   }
 }

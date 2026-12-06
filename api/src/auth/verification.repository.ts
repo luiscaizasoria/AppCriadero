@@ -3,7 +3,7 @@
  * Fechas expires_at / sent_at en epoch ms.
  */
 
-import type { D1Database } from '@cloudflare/workers-types';
+import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types';
 
 export const MAX_VERIFICATION_ATTEMPTS = 5;
 
@@ -25,9 +25,6 @@ export interface VerificationRepository {
     sentAt: number;
   }): Promise<void>;
 
-  /** true si hay un codigo vigente (no vencido). */
-  hasActiveCode(userId: string, now: number): Promise<boolean>;
-
   /**
    * Suma un intento de forma atomica ANTES de comparar. Devuelve null si no hay
    * codigo, esta vencido o ya agoto los intentos.
@@ -35,10 +32,18 @@ export interface VerificationRepository {
   registerAttempt(userId: string, now: number): Promise<StoredCode | null>;
 
   /**
-   * Atomico y solo si la cuenta conserva `email`: la marca verificada y borra el
-   * codigo. Devuelve false si no cambio ninguna cuenta.
+   * Atomico y solo si la cuenta conserva `email` y sigue sin verificar: guarda la
+   * contraseña (y el nombre si se envio uno), la marca verificada por codigo y
+   * borra sus codigos de verificacion y de recuperacion. Devuelve false si no
+   * cambio ninguna cuenta.
    */
-  completeVerification(userId: string, email: string): Promise<boolean>;
+  completeVerification(data: {
+    userId: string;
+    email: string;
+    passwordHash: string;
+    /** null conserva el nombre guardado. */
+    nombre: string | null;
+  }): Promise<boolean>;
 }
 
 export class D1VerificationRepository implements VerificationRepository {
@@ -76,17 +81,6 @@ export class D1VerificationRepository implements VerificationRepository {
       .run();
   }
 
-  async hasActiveCode(userId: string, now: number): Promise<boolean> {
-    const row = await this.db
-      .prepare(
-        'SELECT id FROM email_verification_codes WHERE user_id = ? AND expires_at > ?'
-      )
-      .bind(userId, now)
-      .first<{ id: string }>();
-
-    return !!row;
-  }
-
   async registerAttempt(
     userId: string,
     now: number
@@ -108,22 +102,40 @@ export class D1VerificationRepository implements VerificationRepository {
     return { codeHash: row.code_hash, salt: row.salt, attempts: row.attempts };
   }
 
-  async completeVerification(userId: string, email: string): Promise<boolean> {
+  async completeVerification(data: {
+    userId: string;
+    email: string;
+    passwordHash: string;
+    nombre: string | null;
+  }): Promise<boolean> {
+    // Los borrados solo ocurren si la cuenta conserva el correo y ya quedo
+    // verificada por codigo (es decir, si el UPDATE aplico o ya estaba aplicado).
+    const deleteCodes = (
+      table: 'email_verification_codes' | 'password_reset_codes'
+    ): D1PreparedStatement =>
+      this.db
+        .prepare(`
+          DELETE FROM ${table}
+           WHERE user_id = ?
+             AND EXISTS (SELECT 1 FROM users
+                          WHERE id = ? AND email = ? AND email_verified_via = 'CODE')
+        `)
+        .bind(data.userId, data.userId, data.email);
+
     const results = await this.db.batch([
       this.db
         .prepare(`
           UPDATE users
-             SET email_verified_at = CURRENT_TIMESTAMP, email_verified_via = 'CODE', updated_at = CURRENT_TIMESTAMP
+             SET password_hash = ?,
+                 nombre = COALESCE(?, nombre),
+                 email_verified_at = CURRENT_TIMESTAMP,
+                 email_verified_via = 'CODE',
+                 updated_at = CURRENT_TIMESTAMP
            WHERE id = ? AND email = ? AND email_verified_at IS NULL
         `)
-        .bind(userId, email),
-      this.db
-        .prepare(`
-          DELETE FROM email_verification_codes
-           WHERE user_id = ?
-             AND EXISTS (SELECT 1 FROM users WHERE id = ? AND email = ?)
-        `)
-        .bind(userId, userId, email),
+        .bind(data.passwordHash, data.nombre, data.userId, data.email),
+      deleteCodes('email_verification_codes'),
+      deleteCodes('password_reset_codes'),
     ]);
 
     return (results[0]?.meta?.changes ?? 0) > 0;

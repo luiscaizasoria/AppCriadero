@@ -14,7 +14,6 @@ import type {
   ErrorResponse,
   VerifyRequest,
   ResendRequest,
-  ChangeEmailRequest,
   RequestContext,
   VerificationRequiredResponse,
   ResendResponse,
@@ -226,18 +225,18 @@ export class AuthService {
         }
       }
 
-      // Hashear password
-      const passwordHash = await hashPassword(password);
+      // Con la verificacion encendida la contraseña NO se guarda al registrar:
+      // la envia quien demuestre leer el buzon al verificar el codigo. Solo la
+      // cuenta que nace verificada (bandera apagada o bypass de pruebas) lleva hash.
+      const passwordHash =
+        verification === null || bypassVerified ? await hashPassword(password) : null;
 
       let userId: string;
       if (existingUnverifiedId && !bypassVerified) {
-        // Reintento de una cuenta sin verificar: nunca se probo la propiedad del correo.
+        // Reintento de una cuenta sin verificar: nunca se probo la propiedad del
+        // correo. Solo cambia el nombre y se limpia cualquier hash antiguo.
         userId = existingUnverifiedId;
-        await this.repository.updateUnverifiedCredentials(
-          userId,
-          nombre,
-          passwordHash
-        );
+        await this.repository.updateUnverifiedName(userId, normalizedEmail, nombre);
       } else {
         if (existingUnverifiedId) {
           await this.repository.deleteUnverifiedUser(existingUnverifiedId);
@@ -351,6 +350,13 @@ export class AuthService {
         };
       }
 
+      // Con la verificacion encendida, una cuenta sin verificar no tiene
+      // contraseña usable: misma respuesta que una contraseña errónea y sin
+      // calcular el hash.
+      if (this.verificationOn && user.email_verified_at === null) {
+        return INVALID_CREDENTIALS_ERROR;
+      }
+
       // Verificar password
       if (!user.password_hash) {
         return {
@@ -366,21 +372,6 @@ export class AuthService {
           success: false,
           error: 'INVALID_CREDENTIALS',
           message: 'Correo o contraseña incorrectos',
-        };
-      }
-
-      // Cuenta sin verificar (solo con la bandera encendida); se comprueba
-      // despues de la contraseña para no filtrar nada a quien no la conoce.
-      if (this.verification && this.verificationOn && user.email_verified_at === null) {
-        return {
-          success: false,
-          error: 'EMAIL_NOT_VERIFIED',
-          message: 'Debes verificar tu correo para continuar.',
-          data: {
-            email: user.email,
-            hasActiveCode: await this.verification.hasActiveCode(user.id),
-            resendAfterSeconds: RESEND_AFTER_SECONDS,
-          },
         };
       }
 
@@ -562,12 +553,20 @@ export class AuthService {
   ): Promise<AuthResponse | ErrorResponse> {
     const email = typeof request?.email === 'string' ? request.email.trim().toLowerCase() : '';
     const code = typeof request?.code === 'string' ? request.code.trim() : '';
+    const password = typeof request?.password === 'string' ? request.password : '';
+    // Solo se usa si viene no vacio; si no, se conserva el nombre guardado.
+    const nombre = typeof request?.nombre === 'string' ? request.nombre.trim() : '';
 
-    if (!email || !code) {
-      return validationError('Correo y código son requeridos');
+    // Toda la validacion va antes de limites e intentos: un cuerpo mal formado
+    // no gasta ni uno ni otro.
+    if (!email || !code || !password) {
+      return validationError('Correo, código y contraseña son requeridos');
     }
     if (!/^\d{6}$/.test(code)) {
       return validationError('El código debe tener 6 dígitos');
+    }
+    if (password.length < 8) {
+      return validationError('La contraseña debe tener al menos 8 caracteres');
     }
 
     try {
@@ -607,14 +606,20 @@ export class AuthService {
         return INVALID_CODE_ERROR;
       }
 
-      if (!(await verification.completeVerification(user.id, email))) {
+      // Unico calculo del hash: solo con el codigo correcto.
+      const passwordHash = await hashPassword(password);
+      const guardado = await verification.completeVerification({
+        userId: user.id,
+        email,
+        passwordHash,
+        nombre: nombre.length > 0 ? nombre : null,
+      });
+      if (!guardado) {
         // Sin cambios: otra peticion ya la verifico, o la cuenta cambio de correo.
-        const current = await this.repository.findUserByEmail(email);
-        if (current?.id !== user.id || current.email_verified_at === null) {
-          return INVALID_CODE_ERROR;
-        }
+        // No se emite sesion: la contraseña de esta peticion no se guardo.
+        return INVALID_CODE_ERROR;
       }
-      return this.sessionFor(user.id, email, user.nombre);
+      return this.sessionFor(user.id, email, nombre.length > 0 ? nombre : user.nombre);
     } catch (error) {
       console.error('Error en verificacion de correo:', error);
       return {
@@ -691,110 +696,6 @@ export class AuthService {
         success: false,
         error: 'INTERNAL_ERROR',
         message: 'Error al reenviar el código',
-      };
-    }
-  }
-
-  /** POST /auth/verification/change-email: solo cuentas sin verificar, con contraseña. */
-  async changeEmail(
-    request: ChangeEmailRequest,
-    context: RequestContext = {}
-  ): Promise<VerificationRequiredResponse | ErrorResponse> {
-    const email = typeof request?.email === 'string' ? request.email.trim().toLowerCase() : '';
-    const nuevoEmail =
-      typeof request?.nuevoEmail === 'string' ? request.nuevoEmail.trim().toLowerCase() : '';
-    const password = typeof request?.password === 'string' ? request.password : '';
-
-    if (!email || !nuevoEmail || !password) {
-      return validationError('Todos los campos son requeridos');
-    }
-    if (!EMAIL_REGEX.test(email) || !EMAIL_REGEX.test(nuevoEmail)) {
-      return validationError('Formato de email inválido');
-    }
-    if (email === nuevoEmail) {
-      return validationError('El nuevo correo debe ser distinto del actual');
-    }
-
-    try {
-      const verification = this.verification;
-      if (!verification || !this.verificationOn) {
-        // Sin verificacion no hay cuentas sin verificar: nada que cambiar.
-        return INVALID_CREDENTIALS_ERROR;
-      }
-
-      const limitedIp = await verification.checkLimit(
-        'send_ip',
-        await verification.ipKey(context.ip)
-      );
-      if (limitedIp) {
-        return limitedIp;
-      }
-
-      const user = await this.repository.findUserByEmail(email);
-      if (
-        !user ||
-        user.deleted_at !== null ||
-        user.active !== 1 ||
-        !user.password_hash
-      ) {
-        return INVALID_CREDENTIALS_ERROR;
-      }
-      if (!(await verifyPassword(password, user.password_hash))) {
-        return INVALID_CREDENTIALS_ERROR;
-      }
-      if (user.email_verified_at !== null) {
-        return INVALID_CREDENTIALS_ERROR;
-      }
-
-      const limited = await verification.checkLimit(
-        'send_email',
-        await verification.emailKey(nuevoEmail)
-      );
-      if (limited) {
-        return limited;
-      }
-
-      const other = await this.repository.findUserByEmail(nuevoEmail);
-      if (other) {
-        if (
-          other.deleted_at !== null ||
-          other.email_verified_at !== null ||
-          other.active !== 1
-        ) {
-          return EMAIL_TAKEN_ERROR;
-        }
-        await this.repository.deleteUnverifiedUser(other.id);
-      }
-
-      await this.repository.changeUnverifiedEmail(user.id, nuevoEmail);
-
-      const sent = await verification.issueAndSend(
-        { id: user.id, email: nuevoEmail, nombre: user.nombre },
-        context.bypass === 'test-code'
-      );
-      if (sent.error) {
-        return sent.error;
-      }
-
-      return {
-        success: true,
-        data: {
-          verificationRequired: true,
-          email: nuevoEmail,
-          expiresIn: CODE_EXPIRES_IN_SECONDS,
-          resendAfterSeconds: RESEND_AFTER_SECONDS,
-          ...(sent.codigoPrueba ? { codigoPrueba: sent.codigoPrueba } : {}),
-        },
-      };
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('UNIQUE')) {
-        return EMAIL_TAKEN_ERROR;
-      }
-      console.error('Error al cambiar el correo:', error);
-      return {
-        success: false,
-        error: 'INTERNAL_ERROR',
-        message: 'Error al cambiar el correo',
       };
     }
   }

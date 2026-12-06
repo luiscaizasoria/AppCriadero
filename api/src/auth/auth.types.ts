@@ -34,8 +34,6 @@ export interface ErrorResponse {
   message: string;
   /** Solo RATE_LIMITED. */
   retryAfterSeconds?: number;
-  /** Solo EMAIL_NOT_VERIFIED. */
-  data?: Record<string, unknown>;
 }
 
 // --- Google Sign-In ---
@@ -58,16 +56,14 @@ export const RESEND_AFTER_SECONDS = 60;
 export interface VerifyRequest {
   email: string;
   code: string;
+  /** Contraseña de la cuenta: se guarda solo si el codigo es correcto. */
+  password: string;
+  /** Opcional: si viene no vacio, reemplaza el nombre guardado. */
+  nombre?: string;
 }
 
 export interface ResendRequest {
   email: string;
-}
-
-export interface ChangeEmailRequest {
-  email: string;
-  password: string;
-  nuevoEmail: string;
 }
 
 // --- Recuperacion de contraseña ---

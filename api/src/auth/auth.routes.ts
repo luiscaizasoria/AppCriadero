@@ -13,7 +13,6 @@ import type {
   LoginRequest,
   VerifyRequest,
   ResendRequest,
-  ChangeEmailRequest,
   GoogleLoginRequest,
   ForgotPasswordRequest,
   ResetPasswordRequest,
@@ -60,7 +59,6 @@ function statusFor(error: string): ErrorStatus {
     case 'GOOGLE_EMAIL_NOT_VERIFIED':
       return 401;
     case 'USER_INACTIVE':
-    case 'EMAIL_NOT_VERIFIED':
     case 'GOOGLE_REQUIRES_EMAIL_VERIFICATION':
       return 403;
     case 'EMAIL_ALREADY_REGISTERED':
@@ -217,24 +215,6 @@ authRouter.post('/verification/resend', async (c) => {
     return result.success ? c.json(result, 200) : respondError(c, result);
   } catch (error) {
     return internalError(c, 'POST /auth/verification/resend', error);
-  }
-});
-
-// POST /api/v1/auth/verification/change-email
-authRouter.post('/verification/change-email', async (c) => {
-  if (!c.env.JWT_SECRET) {
-    return missingSecret(c);
-  }
-
-  const service = buildService(c);
-
-  try {
-    const body = await c.req.json<ChangeEmailRequest>();
-    const result = await service.changeEmail(body, requestContext(c));
-
-    return result.success ? c.json(result, 200) : respondError(c, result);
-  } catch (error) {
-    return internalError(c, 'POST /auth/verification/change-email', error);
   }
 });
 

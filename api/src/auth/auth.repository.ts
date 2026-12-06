@@ -2,7 +2,7 @@
  * Repository para operaciones de autenticación en D1
  */
 
-import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types';
+import type { D1Database } from '@cloudflare/workers-types';
 import { constantTimeCompare } from '../shared/crypto';
 
 export interface UserInfo {
@@ -41,22 +41,21 @@ export interface AuthRepository {
     id: string;
     email: string;
     nombre: string;
-    passwordHash: string;
+    /** NULL en cuentas sin verificar: la contraseña se guarda al verificar el codigo. */
+    passwordHash: string | null;
     verified: boolean;
   }): Promise<void>;
-  /** Solo cuentas sin verificar: reemplaza nombre y hash de contraseña. */
-  updateUnverifiedCredentials(
+  /**
+   * Solo cuentas sin verificar que conservan `email`: reemplaza el nombre y deja
+   * la contraseña en NULL (limpia cualquier hash antiguo).
+   */
+  updateUnverifiedName(
     userId: string,
-    nombre: string,
-    passwordHash: string
+    email: string,
+    nombre: string
   ): Promise<void>;
   /** Borrado fisico, solo si la cuenta sigue sin verificar y sin criaderos. */
   deleteUnverifiedUser(userId: string): Promise<void>;
-  /**
-   * Solo cuentas sin verificar: cambia el correo y borra (atomico) sus codigos
-   * de recuperacion y de verificacion, emitidos para el correo anterior.
-   */
-  changeUnverifiedEmail(userId: string, email: string): Promise<void>;
   /** Limpieza oportunista: borra hasta `limit` cuentas sin verificar creadas antes de `cutoff` ('YYYY-MM-DD HH:MM:SS'). */
   purgeStaleUnverified(cutoff: string, limit: number): Promise<number>;
   getDb(): D1Database;
@@ -166,7 +165,7 @@ export class D1AuthRepository implements AuthRepository {
     id: string;
     email: string;
     nombre: string;
-    passwordHash: string;
+    passwordHash: string | null;
     verified: boolean;
   }): Promise<void> {
     await this.db
@@ -184,18 +183,18 @@ export class D1AuthRepository implements AuthRepository {
       .run();
   }
 
-  async updateUnverifiedCredentials(
+  async updateUnverifiedName(
     userId: string,
-    nombre: string,
-    passwordHash: string
+    email: string,
+    nombre: string
   ): Promise<void> {
     await this.db
       .prepare(`
         UPDATE users
-           SET nombre = ?, password_hash = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND email_verified_at IS NULL
+           SET nombre = ?, password_hash = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND email = ? AND email_verified_at IS NULL
       `)
-      .bind(nombre, passwordHash, userId)
+      .bind(nombre, userId, email)
       .run();
   }
 
@@ -209,31 +208,6 @@ export class D1AuthRepository implements AuthRepository {
       `)
       .bind(userId)
       .run();
-  }
-
-  async changeUnverifiedEmail(userId: string, email: string): Promise<void> {
-    const deleteCodes = (
-      table: 'password_reset_codes' | 'email_verification_codes'
-    ): D1PreparedStatement =>
-      this.db
-        .prepare(`
-          DELETE FROM ${table}
-           WHERE user_id = ?
-             AND EXISTS (SELECT 1 FROM users WHERE id = ? AND email_verified_at IS NULL)
-        `)
-        .bind(userId, userId);
-
-    await this.db.batch([
-      this.db
-        .prepare(`
-          UPDATE users
-             SET email = ?, updated_at = CURRENT_TIMESTAMP
-           WHERE id = ? AND email_verified_at IS NULL
-        `)
-        .bind(email, userId),
-      deleteCodes('password_reset_codes'),
-      deleteCodes('email_verification_codes'),
-    ]);
   }
 
   async purgeStaleUnverified(cutoff: string, limit: number): Promise<number> {
