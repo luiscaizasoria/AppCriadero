@@ -39,6 +39,7 @@ App móvil (React Native + Expo, V1 local con SQLite) en evolución a V2 **onlin
 
 - Todo gratis: Workers Free; CPU de registro (24 ms) y login (15 ms) como riesgo aceptado hasta una versión posterior. Sin dominio propio: Gmail SMTP (va a spam, 80 envíos/día; la app debe avisar de revisar spam). Prueba cerrada de Play al terminar el desarrollo (12 testers, 14 días).
 - Orden: 1) recuperación de contraseña, 2) introducción para usuarios nuevos, 3) fotos en R2 antes de producción, 4) ficha de Play Console en paralelo (privacidad en GitHub Pages), 5) Google fuera de Testing, 6) ambientes y despliegue. Por comprobar: si R2 exige método de pago.
+- **Introducción para usuarios nuevos** (2026-12-05, solo app, sin API ni migración): recorrido de 3 pantallas antes de crear el criadero (solo si `GET /criaderos` llega vacío y no se saltó) y tarjeta «Primeros pasos» en Inicio (criadero, jaula, ave) con fila en Más; estado «visto», «oculta» y «completada» en SecureStore por cuenta y criadero. **Séptima excepción aprobada a pantallas V1**, solo modo API: un bloque en `InicioScreen.js`, una fila en `MasMenuScreen.js` y su ruta en `MasStackNavigator.js` (`documents/specs/introduccion-usuario-nuevo.md`).
 
 ## Fuera de alcance (no implementar sin orden expresa)
 
@@ -145,7 +146,7 @@ Orden de autoridad ante contradicciones: **código real > este `CLAUDE.md` > `do
 | `documents/referencia-v1/baseline-v1.md` | Funciones y restricciones de V1 |
 | `documents/referencia-v1/analisis-v1-mapeo-api.md` | Análisis de V1 y mapeo repositorio → endpoint (muy largo: leer solo la sección necesaria; su Anexo B es literal) |
 | `documents/specs/plantilla-spec.md` | Plantilla ligera de especificación por módulo |
-| `documents/specs/*.md` | Specs: `aves`, `catalogos`, `jaulas`, `cuidados-jaula`, `salud`, `huevos`, `genealogia`, `ciclo-vida`, `bajas`, `finanzas`, `auth-verificacion-google`, `auth-recuperacion-contrasena`, `auth-cuenta-sin-verificar` (propuesta) |
+| `documents/specs/*.md` | Specs: `aves`, `catalogos`, `jaulas`, `cuidados-jaula`, `salud`, `huevos`, `genealogia`, `ciclo-vida`, `bajas`, `finanzas`, `auth-verificacion-google`, `auth-recuperacion-contrasena`, `auth-cuenta-sin-verificar`, `introduccion-usuario-nuevo` |
 | `documents/historico/` | Documentos antiguos y la copia de las reglas antiguas de la app móvil; solo si se pide o falta un detalle |
 | `documents/traspaso/` | Traspaso (handoff, cierre, respuestas): **solo local**, ignorado por Git y respaldado fuera del repositorio |
 

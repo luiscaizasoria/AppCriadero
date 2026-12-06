@@ -135,3 +135,68 @@ Puntos añadidos el 2026-12-05 (contraseña al verificar; commit `a8ce0e4`; sin 
     Esperado: `register` 5–11 ms; `verify` correcto 22–28 ms (medido sin correos: 3–6 y 21–22 ms); sin 1102.
 
 Antes de registrar una cuenta desde esta red: esperar 1 hora desde el último `/probar datos` (límite por IP de 5 registros por hora; si no, 429).
+
+Puntos añadidos el 2026-12-05 (introducción para usuarios nuevos; commits `86f3855` y `003d941`; spec `documents/specs/introduccion-usuario-nuevo.md`; sin probar en emulador ni teléfono; solo modo API).
+
+35. Recorrido en cuenta nueva de correo.
+    Hacer: registrarse con un correo sin criaderos y verificar el código.
+    Esperado: aparecen 3 pantallas con «1 de 3», «2 de 3» y «3 de 3»; «Siguiente» avanza; «Crear mi criadero» abre el formulario.
+
+36. Recorrido en cuenta nueva de Google.
+    Hacer: entrar con Google con una cuenta sin criaderos.
+    Esperado: el mismo recorrido y el mismo final que con correo.
+
+37. «Saltar» en las pantallas 1 y 2.
+    Hacer: tocar «Saltar» en la 1; con otra cuenta nueva, tocar «Saltar» en la 2.
+    Esperado: ambas llevan al formulario de criadero; al cerrar sesión y volver a entrar con la misma cuenta sin crear criadero, no se muestra el recorrido.
+
+38. Botón «atrás» de Android en la pantalla 1.
+    Hacer: en la pantalla 1 pulsar «atrás».
+    Esperado: equivale a «Saltar» y lleva al formulario; la app no se cierra. En la 2 y la 3 vuelve a la anterior.
+
+39. Tarjeta tras crear el criadero.
+    Hacer: completar el formulario de criadero.
+    Esperado: Inicio muestra «Primeros pasos», «1 de 3 listos», criadero «Listo», jaula y ave «Pendiente».
+
+40. Pasos que se marcan solos y aviso final.
+    Hacer: tocar «Crear jaula», guardarla y volver a Inicio; tocar «Registrar ave» y guardarla.
+    Esperado: tras la jaula «2 de 3 listos»; tras el ave «¡Listo! Ya tienes criadero, jaula y ave.» con «Cerrar»; al cerrarlo la tarjeta no reaparece.
+
+41. «Ocultar» persistente.
+    Hacer: con pasos pendientes tocar «Ocultar»; cerrar y reabrir la app.
+    Esperado: la tarjeta no reaparece.
+
+42. Reabrir desde Más y ver el recorrido.
+    Hacer: Más → «Primeros pasos»; tocar «Ver el recorrido» y avanzar hasta el final.
+    Esperado: se ve la lista con el estado actual; el último botón dice «Terminar» y vuelve a Primeros pasos sin abrir el formulario. Con los tres pasos hechos, aparece «Ya completaste todos los pasos.».
+
+43. Cuenta existente con criadero sin jaulas.
+    Hacer: entrar con una cuenta que ya tenía criadero sin jaulas ni aves.
+    Esperado: la tarjeta aparece; no se muestra el recorrido; «Ocultar» funciona y no se pierde ningún dato.
+
+44. Cierre de la app a mitad del formulario y del recorrido.
+    Hacer: cerrar la app a mitad del formulario de crear criadero y, con otra cuenta nueva, a mitad del recorrido.
+    Esperado: al volver, la primera ve el formulario o el recorrido según lo guardado; la segunda vuelve a ver el recorrido.
+
+45. Segundo criadero.
+    Hacer: con una cuenta que ya ocultó o completó la tarjeta, crear un segundo criadero y elegirlo.
+    Esperado: la tarjeta aparece de nuevo en el criadero nuevo (si faltan pasos).
+
+46. Fuente grande y TalkBack.
+    Hacer: fuente del teléfono al máximo y TalkBack encendido; recorrer recorrido y tarjeta.
+    Esperado: sin textos cortados; se leen «Siguiente, pantalla 2 de 3», «Saltar la introducción», «Atrás, volver a la pantalla 2 de 3», el estado de cada paso («Listo» / «Pendiente») y «Ocultar primeros pasos. Puedes verlos de nuevo en Más.».
+
+47. Pantalla pequeña.
+    Esperado: el contenido se desplaza y el botón primario siempre es alcanzable en recorrido y tarjeta.
+
+48. Sin red al cargar Inicio.
+    Hacer: modo avión al abrir Inicio.
+    Esperado: error de Inicio con «Reintentar» como siempre; la tarjeta no aparece y no bloquea.
+
+49. Cambio de cuenta en el mismo teléfono.
+    Hacer: ocultar la tarjeta, cerrar sesión y entrar con otra cuenta.
+    Esperado: la otra cuenta no hereda «oculta» ni «visto»; al volver a la primera, sigue oculta.
+
+50. Revisión de los textos nuevos (aprobados en principio).
+    Hacer: leer los textos del recorrido, la tarjeta y la fila de Más (lista en `inventario-cambios.md`).
+    Esperado: aprobarlos o dictar el cambio.

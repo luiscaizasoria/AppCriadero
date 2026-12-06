@@ -4,9 +4,9 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; remoto en `a5f142d`. Commits locales sin push: `635e178`, `b889c54`, `654d793`, `a8ce0e4`. No se empuja sin aprobación. Sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; remoto en `23da485`. Commits locales sin push: `84280ad`, `3840028`, `86f3855`, `003d941`, `a2981f1`. No se empuja sin aprobación. Sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas ya lleva `b889c54` (desplegado 2026-12-05); dev y producción sin tocar.
-- En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y `wrangler tail --env test` (el usuario pidió pararlo; sin detener: debe pararlo o autorizarlo). Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
+- En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y `wrangler tail --env test` (sigue activo; el usuario debe pararlo o autorizarlo). **El emulador no responde** («System UI isn't responding»). Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
 ## Cambios recientes (en remoto, 2026-11-16 a 2026-11-27)
 
@@ -24,6 +24,12 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Implementada y desplegada en pruebas (spec `documents/specs/auth-cuenta-sin-verificar.md`; diseño A, decisiones del usuario recomendadas): la contraseña se fija al verificar (`register` sin hash; `verify` con contraseña y nombre), login sin verificar da `INVALID_CREDENTIALS` con enlace a recuperación, `change-email` retirado (404), «Usar otro correo». Sin migración. Cierra el hallazgo alto y el menor de `updateUnverifiedCredentials`.
 - Node 24: typecheck OK; unitarias y HTTP 539/539; integración 261/261; `/probar datos` 134/134 sin fugas; revisores APROBADO. Emulador y teléfono sin ejecutar.
 - CPU sin correos: registro 3–6 ms, verificación correcta 21–22 ms, login verificado 18–24 ms, sin verificar 0–2 ms; sin 1102 ni 5xx. Riesgos aceptados: ver la spec.
+
+## Introducción para usuarios nuevos (2026-12-05)
+
+- Implementada solo en la app (spec `documents/specs/introduccion-usuario-nuevo.md`; sin API ni migración): recorrido de 3 pantallas, tarjeta «Primeros pasos» en Inicio y fila en Más; séptima excepción V1 (solo modo API). Estado en SecureStore por cuenta y criadero.
+- Probado: typecheck OK; unitarias y HTTP 626/626; integración 261/261; bundle de Android 200; revisores APROBADO. **NO ejecutado:** emulador (`/probar smoke` dio FALLO DE ENTORNO), flujos `103`-`105`, `94`, `100`, `86` y teléfono (puntos 35-50).
+- Decisiones pendientes: endpoints de onboarding y `onboarding_completado` sin uso (retirar, usar o dejar) y si la fila de Más refleja la tarjeta oculta.
 
 ## Decisiones del usuario (vigentes)
 
@@ -45,7 +51,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** aprobar el push de los 4 commits y hacer la prueba conjunta en el teléfono (puntos 20-34 de `documents/ux/pendiente-en-telefono.md`; esperar 1 hora tras `/probar datos`; CPU con envíos reales).
+**Siguiente paso exacto:** aprobar el push de los 5 commits; decidir las dos decisiones pendientes de la introducción (onboarding sin uso; descripción de la fila de Más); autorizar el reinicio en frío del emulador (`adb emu kill`) para ejecutar los flujos; y la prueba conjunta en el teléfono (puntos 20-50 de `documents/ux/pendiente-en-telefono.md`; esperar 1 hora tras `/probar datos`; CPU con envíos reales).
 
 1. Pendiente antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts` al crear el entorno de producción).
 2. Flujo Maestro nuevo para la verificación (`102` está en `esperado-fallar/`); código erróneo y bloqueo; puntos 1-19 y fase 6.
@@ -57,6 +63,6 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Dos `/probar datos` en una hora dan 429 (`register_ip` 5/h); Vitest con la unidad en minúscula falla (usar Node 22). Auth: `/auth/me` pendiente; token de 60 min sin refresh; `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo.
 - Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran «Reintentar» ante fallo de red. Bajas: V1 no libera la jaula (replicado). Huevos: concurrencia sin probar. Salud: «Guardar diagnóstico» sin `disabled`. Fotos: R2 sin hacer.
 
-## Excepciones aprobadas a pantallas V1 (seis)
+## Excepciones aprobadas a pantallas V1 (siete)
 
-1. `MasMenuScreen`: «Cerrar sesión» (solo modo API). 2. `AlimentacionJaulaScreen` y `BebidaJaulaScreen`: `try/catch` con `Alert`. 3. `SaludAveScreen`: `Alert` en `catch` y guarda `if (!ave)`. 4. `ProduccionHuevosScreen`: `Alert` en el `catch` de carga. 5. `GenealogiaAveScreen`: ids `String` (UUID v7), sin `Alert`. 6. Detalle en cada spec de `documents/specs/`.
+1. `MasMenuScreen`: «Cerrar sesión» (solo modo API). 2. `AlimentacionJaulaScreen` y `BebidaJaulaScreen`: `try/catch` con `Alert`. 3. `SaludAveScreen`: `Alert` en `catch` y guarda `if (!ave)`. 4. `ProduccionHuevosScreen`: `Alert` en el `catch` de carga. 5. `GenealogiaAveScreen`: ids `String` (UUID v7), sin `Alert`. 6. Detalle en cada spec de `documents/specs/`. 7. `InicioScreen`, `MasMenuScreen` y `MasStackNavigator`: primeros pasos (solo modo API).

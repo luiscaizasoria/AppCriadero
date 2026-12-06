@@ -2,6 +2,13 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-05 sesión 2
+- Hecho (solo app; commits locales sin push; remoto en `23da485`): `84280ad` (borrador de la spec), `3840028` (lógica y almacén de la introducción), `86f3855` (recorrido de 3 pantallas y lista de primeros pasos), `003d941` (séptima excepción V1: Inicio, Más y su ruta) y `a2981f1` (pruebas y flujos Maestro `103`-`105`, sin ejecutar).
+- Pruebas (Node 24): typecheck OK; unitarias y HTTP 626/626; integración 261/261; bundle de Android 200. Revisores: APROBADO y sin bloqueantes (un importante corregido en `TarjetaPrimerosPasos`). Emulador NO ejecutado: `/probar smoke` dio FALLO DE ENTORNO («System UI isn't responding»).
+- Decisiones (usuario): las 10 recomendadas; claves por cuenta y criadero (id desde `sub` del token sin verificar, respaldo «dispositivo»). Motivo: sin API ni migración y sin que una cuenta herede el estado de otra.
+- Pendiente: decidir qué hacer con los endpoints de onboarding sin uso (`onboarding_completado` queda en 0); si la fila de Más refleja la tarjeta oculta; prueba conjunta (puntos 35-50 de `documents/ux/pendiente-en-telefono.md`); `wrangler tail --env test` sigue activo.
+- Próximo paso exacto: aprobar el push, decidir las dos decisiones pendientes y autorizar el reinicio en frío del emulador (`adb emu kill`) para ejecutar los flujos.
+
 ## 2026-12-05 sesión 1
 - Hecho (commits locales sin push; remoto en `a5f142d`): `635e178` (spec y cierre), `b889c54` API (registro sin hash, `verify` con contraseña, login sin verificar `INVALID_CREDENTIALS`, `change-email` retirado, `updateUnverifiedName` con `AND email = ?`), `654d793` pruebas (casos 18 y 19, test de bandera en producción; flujo `102` a `esperado-fallar/`) y `a8ce0e4` app (contraseña en memoria, «Usar otro correo», «Recuperar contraseña»).
 - Pruebas (Node 24): typecheck OK; unitarias y HTTP 539/539; integración 261/261; `/probar datos` 134/134 sin fugas. Revisores: APROBADO y sin bloqueantes. Worker de pruebas desplegado (`--env test`; `change-email` da 404); sin migración. Emulador y teléfono sin ejecutar.
