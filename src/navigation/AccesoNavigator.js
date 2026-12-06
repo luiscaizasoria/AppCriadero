@@ -36,6 +36,12 @@ from '../screens/acceso/NuevaContrasenaScreen';
 import SeleccionCriaderoScreen
 from '../screens/acceso/SeleccionCriaderoScreen';
 
+import {
+    Recorrido1Screen,
+    Recorrido2Screen,
+    Recorrido3Screen
+} from '../screens/acceso/RecorridoScreens';
+
 
 const Stack =
     createNativeStackNavigator();
@@ -75,10 +81,30 @@ export default function AccesoNavigator({
                     autenticado
                         ? (
 
-                            <Stack.Screen
-                                name="SeleccionCriadero"
-                                component={SeleccionCriaderoScreen}
-                            />
+                            <>
+
+                                <Stack.Screen
+                                    name="SeleccionCriadero"
+                                    component={SeleccionCriaderoScreen}
+                                />
+
+                                {/* Recorrido para usuarios nuevos: se abre desde SeleccionCriadero. */}
+                                <Stack.Screen
+                                    name="Recorrido1"
+                                    component={Recorrido1Screen}
+                                />
+
+                                <Stack.Screen
+                                    name="Recorrido2"
+                                    component={Recorrido2Screen}
+                                />
+
+                                <Stack.Screen
+                                    name="Recorrido3"
+                                    component={Recorrido3Screen}
+                                />
+
+                            </>
 
                         )
                         : (

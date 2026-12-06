@@ -26,6 +26,14 @@ import {
     typography
 } from '../../theme';
 
+import {
+    debeMostrarRecorrido
+} from '../../services/introduccion/introduccionLogica';
+
+import {
+    leerRecorrido
+} from '../../services/introduccion/introduccionAlmacen';
+
 import Boton from '../../components/Boton';
 import CampoTexto from '../../components/CampoTexto';
 import Tarjeta from '../../components/Tarjeta';
@@ -62,7 +70,9 @@ const ICONOS_CAMPO = {
 };
 
 
-export default function SeleccionCriaderoScreen() {
+export default function SeleccionCriaderoScreen({
+    navigation
+}) {
 
     const [criaderos, setCriaderos] =
         useState(null);
@@ -118,6 +128,32 @@ export default function SeleccionCriaderoScreen() {
             setCriaderos(null);
 
             const lista = await listarCriaderos();
+
+            // Usuario nuevo (sin criaderos) que aún no vio la introducción: se abre el
+            // recorrido ANTES de mostrar el formulario (sin parpadeo). Nunca bloquea.
+            if (lista.length === 0) {
+
+                try {
+
+                    if (
+                        debeMostrarRecorrido(
+                            lista,
+                            await leerRecorrido()
+                        )
+                    ) {
+
+                        navigation?.navigate('Recorrido1');
+
+                    }
+
+                }
+                catch {
+
+                    // Se omite la introducción.
+
+                }
+
+            }
 
             setCriaderos(lista);
 
