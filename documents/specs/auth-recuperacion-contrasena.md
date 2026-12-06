@@ -22,8 +22,8 @@ implementada (2026-11-28). Decisiones D1–D8 aprobadas por el usuario (la opci�
 
 - Prueba conjunta en el teléfono (puntos desde el 20 de `documents/ux/pendiente-en-telefono.md`), con CPU de `forgot` y `reset` con envíos reales y comparación del tiempo de respuesta de `forgot` entre correo existente e inexistente.
 - Menor corregido (`5678b67`): `auth.service.ts` línea 613 exige `email_verified_at` si `completeVerification` devuelve `false`.
-- Menor sin corregir: `updateUnverifiedCredentials` (`auth.repository.ts` líneas 187-200) no filtra por correo. No es trivial: el servicio (`auth.service.ts` línea 236) tendría que decidir qué responder si no cambia nada antes de emitir el código. Depende de la propuesta de `auth-cuenta-sin-verificar.md`.
-- **Preexistente, gravedad alta según el revisor:** en una cuenta sin verificar, un nuevo registro hecho por un tercero cambia la contraseña. Propuesta sin implementar en `documents/specs/auth-cuenta-sin-verificar.md`; faltan decisiones del usuario.
+- Menor resuelto (2026-12-05, `b889c54`): `updateUnverifiedCredentials` pasó a `updateUnverifiedName` con `AND email = ?`.
+- **Resuelto (2026-12-05):** el hallazgo de gravedad alta (re-registro ajeno cambiaba la contraseña de una cuenta sin verificar) se cerró con `documents/specs/auth-cuenta-sin-verificar.md` (contraseña fijada al verificar; `change-email` retirado, responde 404). Las menciones a `change-email` de este documento describen el estado de ese momento.
 - UX: textos fuera de la tabla de «Pantallas» **aprobados provisionalmente** (2026-11-28); se revisan en la prueba conjunta. Enlace «Ya tengo un código» añadido.
 - Límites por IP: dos `/probar datos` en la misma hora dan 429 (`register_ip`, 5/h).
 

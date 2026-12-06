@@ -399,7 +399,7 @@ La migración futura de datos V1 es un proceso específico y no altera esta regl
 - `POST /api/v1/auth/register`: normaliza el email, exige email, nombre y contraseña (mínimo 8 caracteres), rechaza correos ya registrados (incluso borrados lógicamente) con `EMAIL_ALREADY_REGISTERED` y guarda un hash PBKDF2-SHA-256 (nunca la contraseña).
 - `POST /api/v1/auth/login`: `INVALID_CREDENTIALS` (401) sin revelar si el email existe, `USER_INACTIVE` (403) si la cuenta no está activa.
 - Emite un **JWT propio** de 1 hora. No hay refresh token (decisión abierta).
-- **Verificación de correo por código (implementada desde `0012`, bandera `EMAIL_VERIFICATION_REQUIRED` apagada en todos los entornos):** tablas `email_verification_codes` y `rate_limits`; endpoints `POST /auth/verification/{verify,resend,change-email}`. No existe `email_verification_tokens`. El registro sigue insertando `active = 1`.
+- **Verificación de correo por código (implementada desde `0012`, bandera `EMAIL_VERIFICATION_REQUIRED` apagada en todos los entornos):** tablas `email_verification_codes` y `rate_limits`; endpoints `POST /auth/verification/{verify,resend}` (`change-email` retirado el 2026-12-05; la cuenta sin verificar queda con `password_hash` NULL hasta verificar, sin migración). No existe `email_verification_tokens`. El registro sigue insertando `active = 1`.
 - **Recuperación de contraseña (implementada desde `0014`):** tabla `password_reset_codes`; endpoints `POST /auth/password/{forgot,reset}`. No existe `password_reset_tokens`.
 - **Pendiente / no implementado:** `GET /auth/me`.
 

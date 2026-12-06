@@ -2,6 +2,14 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-05 sesión 1
+- Hecho (commits locales sin push; remoto en `a5f142d`): `635e178` (spec y cierre), `b889c54` API (registro sin hash, `verify` con contraseña, login sin verificar `INVALID_CREDENTIALS`, `change-email` retirado, `updateUnverifiedName` con `AND email = ?`), `654d793` pruebas (casos 18 y 19, test de bandera en producción; flujo `102` a `esperado-fallar/`) y `a8ce0e4` app (contraseña en memoria, «Usar otro correo», «Recuperar contraseña»).
+- Pruebas (Node 24): typecheck OK; unitarias y HTTP 539/539; integración 261/261; `/probar datos` 134/134 sin fugas. Revisores: APROBADO y sin bloqueantes. Worker de pruebas desplegado (`--env test`; `change-email` da 404); sin migración. Emulador y teléfono sin ejecutar.
+- CPU sin correos reales: registro 3–6 ms, verificación correcta 21–22 ms, login sin verificar 0–2 ms, login verificado 18–24 ms; sin 1102 ni 5xx.
+- Decisiones (usuario, todas las recomendadas): diseño A; contraseña en memoria y, si se pierde, la pide la pantalla del código; «Cambiar correo» retirado; sin verificar: error normal más enlace a recuperación; nombre = el enviado al verificar; hacerlo antes de la introducción. Motivo: ninguna contraseña queda usable si no la envió quien leyó el buzón.
+- Pendiente: la bandera `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar el test al crear el entorno); riesgos aceptados de la spec; flujo Maestro nuevo para la verificación; `wrangler tail --env test` activo (el usuario debe detenerlo o autorizarlo).
+- Próximo paso exacto: aprobar el push de los commits y hacer la prueba conjunta en el teléfono (puntos 20-34 de `documents/ux/pendiente-en-telefono.md`).
+
 ## 2026-11-28 sesión 5
 - Hecho: cierre de la sesión 4. Commits locales sin push: `5eceb60`, `5678b67`, `d96af45`, `fe55a46` y `a5f142d`; remoto en `882c9ab`. Compilación de la app: bundle de Android HTTP 200 tras `5678b67`.
 - Hecho: `5678b67` no está desplegado en el Worker de pruebas; `/probar datos` y teléfono sin ejecutar tras esos commits.

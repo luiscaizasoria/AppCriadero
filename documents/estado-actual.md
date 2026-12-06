@@ -1,12 +1,12 @@
 # Estado actual (resumen de sesión)
 
-Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-11-28.
+Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-12-05.
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; remoto en `882c9ab`. Commits locales sin push: `5eceb60`, `5678b67`, `d96af45`, `fe55a46`, `a5f142d`. El push está pedido y sin respuesta: no se empuja sin aprobación. Sin PR ni fusión a `main`.
-- Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. `5678b67` **no** está en el Worker de pruebas.
-- En marcha, caducan con la sesión: Expo por túnel (puerto 8090; URL solo en sesión) y `wrangler tail --env test`. Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
+- Rama `trabajo/migracion-nube`; remoto en `a5f142d`. Commits locales sin push: `635e178`, `b889c54`, `654d793`, `a8ce0e4`. No se empuja sin aprobación. Sin PR ni fusión a `main`.
+- Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas ya lleva `b889c54` (desplegado 2026-12-05); dev y producción sin tocar.
+- En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y `wrangler tail --env test` (el usuario pidió pararlo; sin detener: debe pararlo o autorizarlo). Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
 ## Cambios recientes (en remoto, 2026-11-16 a 2026-11-27)
 
@@ -16,11 +16,14 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Recuperación de contraseña (2026-11-28)
 
-- Implementada (spec `documents/specs/auth-recuperacion-contrasena.md`); `0014` en integración y en la base remota de pruebas. Revisión: 1.ª RECHAZADA (código de un correo verificaba otro tras `change-email`), 2.ª APROBADA.
-- Posterior, sin desplegar: «Ya tengo un código» (`5eceb60`); sin sesión si la verificación no se guardó (`5678b67`); regla de migraciones a `0015` (`d96af45`).
-- Verificado: typecheck OK; unitarias y HTTP 519/519; integración 253/253 con límite de 30 s (a 5 s fallan algunas); bundle de Android HTTP 200; `/probar datos` 132/132 (antes de `5eceb60` y `5678b67`). Sin emulador ni teléfono.
+- Implementada (spec `documents/specs/auth-recuperacion-contrasena.md`); `0014` en integración y en la base remota de pruebas; incluye «Ya tengo un código» y la regla de migraciones a `0015`. Revisión: 1.ª RECHAZADA, 2.ª APROBADA. Sin emulador ni teléfono.
 - CPU (plan Free, límite 10 ms): registro 22–31 ms, login 15–32 ms, `reset` correcto 22–28 ms, `forgot` y `reset` erróneo 1–2 ms; sin 1102 ni 5xx. Riesgo aceptado con criterio «igual que un login de la misma sesión».
-- **Propuesta sin implementar:** `documents/specs/auth-cuenta-sin-verificar.md` (`fe55a46`): un tercero puede dejar su contraseña en una cuenta sin verificar, también por «Cambiar correo». Recomendada alternativa A; faltan 6 decisiones.
+
+## Cuenta sin verificar (2026-12-05)
+
+- Implementada y desplegada en pruebas (spec `documents/specs/auth-cuenta-sin-verificar.md`; diseño A, decisiones del usuario recomendadas): la contraseña se fija al verificar (`register` sin hash; `verify` con contraseña y nombre), login sin verificar da `INVALID_CREDENTIALS` con enlace a recuperación, `change-email` retirado (404), «Usar otro correo». Sin migración. Cierra el hallazgo alto y el menor de `updateUnverifiedCredentials`.
+- Node 24: typecheck OK; unitarias y HTTP 539/539; integración 261/261; `/probar datos` 134/134 sin fugas; revisores APROBADO. Emulador y teléfono sin ejecutar.
+- CPU sin correos: registro 3–6 ms, verificación correcta 21–22 ms, login verificado 18–24 ms, sin verificar 0–2 ms; sin 1102 ni 5xx. Riesgos aceptados: ver la spec.
 
 ## Decisiones del usuario (vigentes)
 
@@ -42,12 +45,11 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** responder las 6 decisiones de `documents/specs/auth-cuenta-sin-verificar.md` (alternativa A o C; dónde pedir la contraseña; qué hacer con «Cambiar correo»; login de cuenta sin verificar; nombre; momento) y decidir el push de los 5 commits.
+**Siguiente paso exacto:** aprobar el push de los 4 commits y hacer la prueba conjunta en el teléfono (puntos 20-34 de `documents/ux/pendiente-en-telefono.md`; esperar 1 hora tras `/probar datos`; CPU con envíos reales).
 
-1. Desplegar a pruebas (`--env test`) solo con aprobación; incluye `5678b67`.
-2. Prueba conjunta en el teléfono: puntos 20-27 de `documents/ux/pendiente-en-telefono.md` (esperar 1 hora tras `/probar datos`); código erróneo y bloqueo; puntos 1-19 y fase 6.
-3. Menor sin corregir: `updateUnverifiedCredentials` sin filtro por correo (`auth.repository.ts` 187-200, `auth.service.ts` 236); depende de la propuesta.
-4. Después: `/probar datos` y `/probar completo` (sin ejecutar); auditoría de aislamiento; `RECORD_AUDIO`; EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
+1. Pendiente antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts` al crear el entorno de producción).
+2. Flujo Maestro nuevo para la verificación (`102` está en `esperado-fallar/`); código erróneo y bloqueo; puntos 1-19 y fase 6.
+3. Después: `/probar datos` y `/probar completo` (sin ejecutar); auditoría de aislamiento; `RECORD_AUDIO`; EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
 
 ## Incidencias y limitaciones
 

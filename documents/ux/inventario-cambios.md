@@ -475,6 +475,20 @@ Revertir: deshacer el commit `188edab`. Textos fuera de la tabla de la spec: apr
 
 Commit `5eceb60`: `RecuperarContrasenaScreen` añade el enlace «Ya tengo un código» (`recuperar-ya-tengo-codigo`), entre «Enviar código» y «Volver a iniciar sesión»; sin correo muestra «Ingresa tu correo.»; abre `NuevaContrasenaScreen` con «Reenviar código» disponible. Revertir: deshacer ese commit.
 
+## Acceso: contraseña al verificar (2026-12-05, commit `a8ce0e4`)
+
+Contrato: `documents/specs/auth-cuenta-sin-verificar.md`. Solo modo API; sin probar en emulador ni teléfono.
+
+| Pantalla | Textos nuevos |
+|---|---|
+| `VerificarCorreoScreen` (si no recibe la contraseña en memoria) | «Escribe la contraseña con la que quieres entrar.»; campos `verificar-contrasena` y `verificar-repetir` (etiqueta «Repetir contraseña»); errores «La contraseña debe tener al menos 8 caracteres» y «Las contraseñas no coinciden.» |
+| `VerificarCorreoScreen` | Botón «Usar otro correo» (`verificar-otro-correo`), que lleva al registro |
+| `LoginScreen` | Enlace «Recuperar contraseña» (`login-error-recuperar`) tras el error de credenciales |
+
+Retirado: «Cambiar correo» y `CambiarCorreoScreen`; el subtítulo «Tu cuenta ... aún no está verificada. Solicita un código para continuar.»; el botón «Enviar código» del modo sin código; la navegación automática a la verificación desde el login. `RegistroScreen` pasa contraseña y nombre en memoria a la pantalla del código.
+
+Revertir: deshacer el commit `a8ce0e4`.
+
 ## Inicio navegable (2026-11-16)
 
 Detalle y tabla de destinos en `inicio-navegable.md`. Archivos: `InicioScreen`, `AvesScreen` (parámetros iniciales y filtro de raza «Sin raza»), `JaulasScreen` y `FinanzasScreen` (sin cabecera propia si van apiladas), `InicioStackNavigator` (cinco pantallas registradas), `usePantallaApilada` y `TarjetaEnlace` (nuevos), `MetricCard`, `ProductionMetricCard` y `ProductionInfoCard` (`onPress`). Sin textos visibles cambiados. Revertir: deshacer estos archivos.

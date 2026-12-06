@@ -2,7 +2,11 @@
 
 ## Estado
 
-**Decidida el 2026-12-05** (propuesta original del 2026-11-28): diseño A aprobado, **implementación en curso, sin desplegar**. Ver «Decisiones del usuario (2026-12-05)» y «Contrato implementado». El análisis de alternativas se conserva como contexto.
+**Implementada y desplegada en el Worker de pruebas (`--env test`, 2026-12-05)** (propuesta original del 2026-11-28): diseño A aprobado. Commits locales sin push: `635e178` (spec y cierre del día), `b889c54` (API), `654d793` (pruebas) y `a8ce0e4` (app). Dev y producción sin tocar; sin migración. App sin probar en emulador ni teléfono (el bundle de Android compila). El análisis de alternativas se conserva como contexto.
+
+**Pruebas (Node 24, 2026-12-05):** typecheck OK; unitarias y HTTP 539/539 (incluye 14 de pantallas de la app); integración 261/261 con `--testTimeout=30000`; `/probar datos` 134/134 sin fugas ni omitidos (4 registros por la vía de prueba, de un máximo de 5 por hora e IP). Revisión: `revisor-arquitectura-v2` APROBADO y `revisor-de-cambios` sin bloqueantes; se añadió el caso `ver-04h` (`completeVerification` sobre cuenta ya verificada o con otro correo no cambia nada).
+
+**CPU medida en el Worker de pruebas, sin correos reales (plan Free, límite 10 ms):** registro sin hash 3–6 ms; verificación correcta 21–22 ms; verificación con código o datos erróneos 2 ms; login de cuenta sin verificar 0–2 ms; login de cuenta verificada 18–24 ms; `reset` correcto 22 ms; `forgot` 3 ms. Sin 1102 ni 5xx. Los envíos reales se medirán en la prueba conjunta del teléfono.
 
 ## Problema (comportamiento actual)
 
@@ -104,7 +108,17 @@ Fuente de verdad para quien implementa.
 - **`POST /auth/verification/change-email`:** retirado.
 - **Migración:** ninguna (`password_hash` ya admite NULL; no se necesita `0015`). Recuperación de contraseña y Google: sin cambios; una cuenta sin verificar sigue pudiendo recuperarse (queda verificada con la contraseña del dueño del buzón).
 - **App:** `RegistroScreen` pasa `password` y `nombre` en memoria a `VerificarCorreoScreen`; esta pide la contraseña si no la recibe, la valida (8 caracteres) y envía contraseña y nombre con el código, y ofrece «Usar otro correo» (lleva al registro). `LoginScreen` quita la rama `EMAIL_NOT_VERIFIED` y, tras `INVALID_CREDENTIALS`, muestra un enlace «Recuperar contraseña». Se mantiene el aviso de spam.
-- **Hallazgo menor de `updateUnverifiedCredentials`** (sin filtro por correo): queda resuelto porque el correo de una cuenta ya no puede cambiar.
+- **Hallazgo menor de `updateUnverifiedCredentials`** (sin filtro por correo): resuelto; el método pasó a `updateUnverifiedName` y lleva `AND email = ?`. Además, el correo de una cuenta ya no puede cambiar.
+- **Retirado en la app:** `CambiarCorreoScreen` y su enlace, `accesoApi.changeEmail`, la navegación automática a la verificación desde el login. `POST /auth/verification/change-email` responde 404 (comprobado tras el despliegue).
+- **Flujo Maestro `102-verificar-correo`:** movido a `esperado-fallar/` por obsoleto; un flujo nuevo exige registrar por la interfaz con correo real o una vía de prueba en la app.
 - **Pendiente de publicación:** `EMAIL_VERIFICATION_REQUIRED` debe estar en `true` en producción, asegurado por una prueba (`api/test/config.verificacion-produccion.test.ts`, que comprueba `api/wrangler.jsonc`: si existe un entorno `production`, su variable debe ser `"true"`); debe ampliarse al crear el entorno de producción.
-- **Pruebas previstas:** registro con el correo de otro y verificación por el dueño (queda la contraseña del dueño y la del tercero no entra); correo ya verificado (409); cuenta de Google; pérdida de la contraseña en memoria (app); entrar sin verificar (error normal); recuperación de una cuenta sin verificar; verificación sin contraseña o con contraseña corta (400 sin gastar intento); código erróneo sin cálculo de hash; casos `18` y `19` de `/probar datos`; la bandera.
-- **CPU prevista (sin correos reales):** registro 5–11 ms y verificación 22–28 ms (estimaciones; la medición real se anotará después).
+- **Pruebas hechas:** registro con el correo de otro y verificación por el dueño (queda la contraseña del dueño y la del tercero no entra); correo ya verificado (409); cuenta de Google; pérdida de la contraseña en memoria (app, tests de pantalla); entrar sin verificar (error normal); recuperación de una cuenta sin verificar; verificación sin contraseña o con contraseña corta (400 sin gastar intento); código erróneo sin cálculo de hash; casos `18` y `19` de `/probar datos`; `ver-04h`; y la bandera en producción (`api/test/config.verificacion-produccion.test.ts`). Resultados arriba.
+- **CPU:** previstos registro 5–11 ms y verificación 22–28 ms; medidos 3–6 ms y 21–22 ms (ver «Estado»).
+
+## Riesgos aceptados y avisos de la revisión (2026-12-05)
+
+1. El login de una cuenta sin verificar tarda ~1 ms frente a ~18 ms de una verificada con contraseña errónea: distinguible por tiempo, pero la existencia ya se revela por el 409 del registro. Cerrarlo con un hash ficticio costaría CPU del plan Free.
+2. Una cuenta sin verificar creada antes del cambio conserva su hash inútil: no entra por login y `verify` lo sobrescribe. En pruebas había 0 cuentas sin verificar.
+3. Un tercero puede fijar el nombre de una cuenta sin verificar; si la app pierde la memoria y no envía nombre, queda el último guardado. No afecta a la contraseña.
+4. El test de la bandera en producción es una guardia futura: hoy no existe `env.production`, así que debe ampliarse al crear el entorno de producción.
+5. Los tests de pantallas dependen del orden de `useState` y de dobles hechos a mano.

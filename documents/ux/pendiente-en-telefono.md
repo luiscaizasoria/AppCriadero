@@ -104,4 +104,34 @@ Puntos añadidos el 2026-11-28 (recuperación de contraseña; prueba conjunta, s
     Hacer: leer títulos, avisos y errores de «Recuperar contraseña», «Nueva contraseña», el aviso de spam y «Ya tengo un código» (lista en `inventario-cambios.md`).
     Esperado: aprobarlos o dictar el cambio.
 
+Puntos añadidos el 2026-12-05 (contraseña al verificar; commit `a8ce0e4`; sin probar en emulador ni teléfono; solo modo API).
+
+28. Registro normal.
+    Hacer: registrarse con una contraseña escrita una sola vez; esperar el código (revisar spam); escribirlo.
+    Esperado: al verificar entra sin volver a pedir la contraseña.
+
+29. Registro repetido (simula a un tercero).
+    Hacer: registrar el mismo correo con otra contraseña y otro nombre y verificar con el último código.
+    Esperado: entra solo con la contraseña de quien verifica; la del registro anterior no sirve.
+
+30. Contraseña perdida de memoria.
+    Hacer: matar la app tras el registro, volver a abrirla y registrarse de nuevo (o llegar a la pantalla del código por otro camino).
+    Esperado: si la pantalla del código no tiene la contraseña, la pide dos veces («Repetir contraseña») y exige 8 caracteres; con el código correcto entra.
+
+31. «Usar otro correo».
+    Hacer: en la pantalla del código, pulsar «Usar otro correo».
+    Esperado: vuelve al registro.
+
+32. Entrar sin haber verificado.
+    Hacer: iniciar sesión con una cuenta registrada pero sin verificar.
+    Esperado: error normal «Correo o contraseña incorrectos» y enlace «Recuperar contraseña»; la recuperación permite crear la contraseña con el código y deja la cuenta verificada.
+
+33. Cuenta de Google.
+    Hacer: registrar con el correo de una cuenta ya creada con Google.
+    Esperado: «ya registrado» y no cambia nada.
+
+34. CPU con envíos reales (con `wrangler tail --env test`, solo con aprobación).
+    Hacer: `register` y `verify` correcto con correos reales.
+    Esperado: `register` 5–11 ms; `verify` correcto 22–28 ms (medido sin correos: 3–6 y 21–22 ms); sin 1102.
+
 Antes de registrar una cuenta desde esta red: esperar 1 hora desde el último `/probar datos` (límite por IP de 5 registros por hora; si no, 429).
