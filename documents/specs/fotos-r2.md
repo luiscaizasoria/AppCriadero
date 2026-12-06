@@ -4,7 +4,7 @@
 
 ## Estado
 
-borrador, con el diseño final de las 12 decisiones cerradas por el usuario (2026-12-06). **Sin implementar.** Antes de implementar faltan las respuestas a los [3 puntos pendientes](#puntos-pendientes-de-decisión-del-usuario), que aparecieron al precisar el diseño contra el código.
+revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **En implementación: primero el servidor**; la app (decisiones B y C, caché y colas) queda para la fase siguiente.
 
 Según el usuario (no comprobado desde el repositorio): R2 está activado con tarjeta registrada, topes y una alerta de gasto de 1 USD, y el bucket privado `micriadero-fotos-test` (clase Standard, sin acceso público) ya existe en la cuenta. El repositorio aún no tiene binding ni código de R2.
 
@@ -33,8 +33,12 @@ Según el usuario (no comprobado desde el repositorio): R2 está activado con ta
 | 8 | Aprobado `expo-image-manipulator`; un solo build nativo junto con quitar `RECORD_AUDIO`, más adelante |
 | 9 | Las rutas locales antiguas en `foto_r2_key` se dejan; la API las trata como sin foto. No se escribe en la base remota |
 | 10 | Topes: 100 MB por criadero, 60 subidas por hora y usuario, freno global al 80 % de 10 GB y contador mensual de subidas para no pasar del millón gratis. Valores en configuración |
-| 11 | Al reemplazar una foto se borra la anterior en el mismo momento; si el borrado falla queda huérfana. No se tocan las fotos de aves dadas de baja (ver [P-1](#puntos-pendientes-de-decisión-del-usuario)) |
+| 11 | Al reemplazar una foto se borra la anterior en el mismo momento, con la condición de A; si el borrado falla queda huérfana. No se tocan las fotos de aves dadas de baja |
 | 12 | Plan escalonado: firmar solo lo visible y lo que falta, por tandas. Si no basta, detenerse, mostrar cifras y preguntar antes de servir las fotos por la API |
+| A | La anterior se borra de R2 **solo si ningún ave ni ninguna evolución la usa** (se conserva el historial de fotos del ciclo de vida) |
+| B | Primera carga en un teléfono nuevo: «Cargando» hasta unos 8 segundos y luego lo que haya; el resto al volver a entrar. Sin tocar pantallas (fase de la app) |
+| C | Si un tope rechaza una foto, `ImageService.js` avisa con el motivo y que la foto sigue en el teléfono (fase de la app). La API da un código distinto por tope |
+| Valores | Freno de 900.000 subidas al mes, tandas de 20 enlaces, enlaces de 10 minutos y solo JPEG |
 
 Descartado: subida directa a R2 con URL prefirmada (más pasos, claves para subir y el servidor no ve el contenido), URL firmadas dentro de las respuestas de listas (gastan CPU y cambian la URL de caché), bucket público (enlace permanente) y servir las fotos por la API (solo con nueva consulta, decisión 12).
 
@@ -88,7 +92,7 @@ Bajo `/api/v1/criaderos/:criaderoId`, con JWT propio y propiedad por `criaderos.
 
 | Método y ruta | Entrada | Respuesta | Errores |
 |---|---|---|---|
-| `PUT /fotos/:fotoId?aveId=…&evolucionId=…&fotoAnterior=…` | Bytes JPEG (`Content-Type: image/jpeg`). `evolucionId` puede repetirse o faltar; `fotoAnterior` vacío si no había foto | `{ fotoKey, vinculada }` | `401`, `403 FORBIDDEN`, `404 AVE_NO_ENCONTRADA`, `400 VALIDATION_ERROR` (tipo, cuerpo vacío, más de 1 MB), `429 RATE_LIMITED`; código nuevo para cuota o freno (propuesto `FOTO_CUOTA_AGOTADA`) |
+| `PUT /fotos/:fotoId?aveId=…&evolucionId=…&fotoAnterior=…` | Bytes JPEG (`Content-Type: image/jpeg`). `evolucionId` puede repetirse o faltar; `fotoAnterior` vacío si no había foto | `{ fotoKey, vinculada }` | `401`, `403 FORBIDDEN`, `404 AVE_NO_ENCONTRADA`, `400 VALIDATION_ERROR` (no es JPEG, vacío, más de 1 MB), `409 FOTO_CUOTA_CRIADERO`, `429 FOTO_LIMITE_HORA`, `503 FOTO_ALMACEN_LLENO`, `503 FOTO_LIMITE_MENSUAL` |
 | `POST /fotos/enlaces` | `{ claves: [...] }`, tanda con máximo configurable | `{ enlaces: [{ clave, url, caducaEn }] }`; las claves ajenas o inexistentes se omiten | `401`, `403`, `400 VALIDATION_ERROR` |
 
 Cambios en endpoints existentes:
@@ -115,11 +119,13 @@ Se leen de variables del Worker (`env.test` en `api/wrangler.jsonc`): cambiarlos
 | Variable | Valor inicial | Qué hace al superarse |
 |---|---|---|
 | `FOTOS_MAX_BYTES` | 1 MB | `400 VALIDATION_ERROR` |
-| `FOTOS_CUOTA_CRIADERO_BYTES` | 100 MB | Rechaza la subida (suma de `fotos.size_bytes` del criadero) |
-| `FOTOS_SUBIDAS_POR_HORA` | 60 por usuario | `429 RATE_LIMITED` (`rate_limits`) |
-| `FOTOS_ALMACEN_GLOBAL_BYTES` y `FOTOS_FRENO_PORCENTAJE` | 10 GB y 80 | Rechaza cualquier subida al llegar a 8 GB |
-| `FOTOS_SUBIDAS_POR_MES` | 900 000 (margen propuesto bajo el millón) | Rechaza subidas hasta el mes siguiente |
+| `FOTOS_CUOTA_CRIADERO_BYTES` | 100 MB | `409 FOTO_CUOTA_CRIADERO` |
+| `FOTOS_SUBIDAS_POR_HORA` | 60 por usuario | `429 FOTO_LIMITE_HORA` |
+| `FOTOS_ALMACEN_GLOBAL_BYTES` y `FOTOS_FRENO_PORCENTAJE` | 10 GB y 80 | `503 FOTO_ALMACEN_LLENO` al llegar a 8 GB |
+| `FOTOS_SUBIDAS_POR_MES` | 900 000 | `503 FOTO_LIMITE_MENSUAL` hasta el mes siguiente |
 | `FOTOS_ENLACES_POR_TANDA` | 20 (propuesto, ajustar al medir) | `400 VALIDATION_ERROR` |
+| `FOTOS_ENLACE_SEGUNDOS` | 600 | Validez del enlace de lectura |
+| `R2_BUCKET_NAME` | `micriadero-fotos-test` | Bucket que se firma |
 
 La suma global y el contador solo ven la base del entorno; si más adelante pruebas y producción comparten cuenta, comparten la cuota gratis (a tener en cuenta en «ambientes»).
 
@@ -154,7 +160,7 @@ La ruta es determinista: `documentDirectory/micriadero/fotos/<criaderoId>/<fotoI
 ### Marcador y refresco de la pantalla
 
 - Con `foto_uri: null` las pantallas muestran el avatar o el hueco que ya usan para «sin foto» (por ejemplo `AveCard.js:95-111`). Sirve como marcador visual; no distingue «descargando» de «sin foto».
-- **Sin tocar pantallas no se puede refrescar una pantalla abierta cuando termina la descarga.** Los datos solo se releen al volver a ella (`useFocusEffect` en lista, detalle, jaulas, clientes, ciclo de vida, genealogía y selector) y `NuevaAveScreen` carga una sola vez (`useEffect`, :324). Devolver la ruta antes de tener el archivo tampoco sirve: no hay garantía de que la imagen se reintente. El comportamiento exacto depende de [P-2](#puntos-pendientes-de-decisión-del-usuario).
+- **Sin tocar pantallas no se refresca una pantalla abierta.** Según la decisión B, la lectura espera las descargas hasta unos 8 segundos (la pantalla sigue en «Cargando») y devuelve lo que haya llegado; el resto aparece al volver a entrar.
 
 ### Aislamiento por cuenta
 
@@ -179,7 +185,7 @@ Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra e
 - Las entradas de una misma ave se suben en orden; la `fotoAnterior` de la segunda es la clave de la primera.
 - Una evolución registrada **sin cambiar** la foto mientras hay una pendiente añade su `evolucionId` a esa entrada, para que herede la foto.
 - Si la app se cierra entre la respuesta del guardado y la anotación, la foto queda solo en el teléfono como borrador y se pierde la asociación (riesgo menor aceptable; por comprobar al implementar).
-- Rechazo definitivo (tamaño, cuota, freno): ver [P-3](#puntos-pendientes-de-decisión-del-usuario). `429` y errores de red se reintentan.
+- Rechazo por un tope (decisión C): `ImageService.js` avisa con el motivo y que la foto sigue en el teléfono. El límite por hora y los errores de red se reintentan.
 
 ## Reemplazo y borrado
 
@@ -187,12 +193,13 @@ Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra e
 - Tras vincular la nueva, la anterior se borra de R2 en la misma petición y, si el borrado tiene éxito, también su fila en `fotos`. Si falla, queda huérfana (aceptado) y sigue contando para la cuota.
 - La baja de un ave (venta o muerte) no toca sus fotos.
 - Solo se borran claves con el prefijo del propio criadero.
-- **Condición exacta de borrado: pendiente ([P-1](#puntos-pendientes-de-decisión-del-usuario)).** Las filas de evolución referencian las fotos anteriores; no implementar el borrado hasta tener respuesta.
+- **Condición de borrado (decisión A):** solo si la clave anterior no figura en `aves.foto_r2_key` ni en `ave_evolucion.foto_r2_key`.
 - Los archivos antiguos de la caché del teléfono no se limpian en esta entrega.
 
 ## Enlaces firmados, seguridad y privacidad
 
 - Firmar requiere credenciales S3 de R2 (clave de acceso, secreto e identificador de cuenta) como secretos del Worker. La decisión 2 las evita para **subir**; para **leer** son necesarias. Se propone un token de **solo lectura** limitado al bucket. Firma con Web Crypto, sin dependencia nueva en `api/`.
+- Secretos del Worker (los crea el usuario): `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`. Sin ellos, `POST /fotos/enlaces` responde `500 CONFIGURATION_ERROR`; la subida y el borrado no los usan.
 - Solo se firman claves con el prefijo del criadero y presentes en `fotos`.
 - No registrar claves completas, URL firmadas, `Authorization`, credenciales ni contenido.
 - Un enlace filtrado deja de servir al caducar; no se puede revocar antes.
@@ -238,7 +245,7 @@ Supuestos: 250 KB por foto; 50 aves y unas 100 fotos por criadero (unos 25 MB).
 
 | Recurso | Cálculo | Observación |
 |---|---|---|
-| Almacenamiento R2 (10 GB-mes) | Freno en 8 GB: unos 320 criaderos de 25 MB, u 80 si todos llenan sus 100 MB | El borrado al reemplazar reduce el consumo (depende de P-1) |
+| Almacenamiento R2 (10 GB-mes) | Freno en 8 GB: unos 320 criaderos de 25 MB, u 80 si todos llenan sus 100 MB | El borrado al reemplazar reduce el consumo (decisión A: solo las que nada usa) |
 | Escrituras Clase A (1 M/mes) | Una por subida; 400 usuarios con 30 al mes = 12 000 | Contador mensual como red de seguridad |
 | Lecturas Clase B (10 M/mes) | Una por foto y dispositivo, solo la primera vez | La caché local evita repetirlas |
 | Peticiones del Worker (100 000/día) | 1 por subida y 1 por tanda de enlaces (100 fotos en un teléfono nuevo = 5 tandas de 20); caché llena = 0 extra | Las descargas van directas a R2 |
@@ -263,7 +270,7 @@ Supuestos: 250 KB por foto; 50 aves y unas 100 fotos por criadero (unos 25 MB).
 | F-01 | Ave nueva sin foto | Guardar | Clave `NULL`; avatar | `NuevaAveScreen.js:1193-1195` |
 | F-02 | Ave nueva con foto | Guardar | Objeto en R2; clave en el ave y en «Registro inicial» | `NuevaAveScreen.js:1209` |
 | F-03 | Editar sin cambiar la foto (descargada o no) | Guardar | No se sube nada y la clave no cambia | `NuevaAveScreen.js:1198-1206` |
-| F-04 | Editar eligiendo otra | Guardar | Clave nueva; historial menciona la fotografía; anterior según P-1 | `aves.service.ts:178` |
+| F-04 | Editar eligiendo otra | Guardar | Clave nueva; historial menciona la fotografía; anterior borrada solo si nada la usa (A) | `aves.service.ts:178` |
 | F-05 | Evolución sin cambiar la foto | Guardar | La evolución repite la clave del ave; sin subida | `EvolucionAveScreen.js:463-465` |
 | F-06 | Evolución con otra foto | Guardar | Ave y evolución con la clave nueva; «Fotografía actualizada» | `aves.service.ts:579-581` |
 | F-07 | Permiso denegado | Pulsar el botón | Mensajes actuales | `ImageService.js:17-19` y `:65-67` |
@@ -288,8 +295,8 @@ Supuestos: 250 KB por foto; 50 aves y unas 100 fotos por criadero (unos 25 MB).
 3. Denegar permiso de cámara y de galería: aviso actual, sin foto. Cancelar el selector: sin cambios.
 4. Editar un ave sin tocar la foto: la foto se conserva.
 5. Cambiar la foto desde Editar y comprobarlo en **otro dispositivo** con la misma cuenta: aparece la nueva (volviendo a entrar en la pantalla).
-6. Registrar evolución con y sin foto nueva; revisar el ciclo de vida, incluidas las fotos anteriores (resultado según P-1).
-7. Entrar en un dispositivo sin caché: aparece el hueco de «sin foto» y las fotos llegan (momento según P-2).
+6. Registrar evolución con y sin foto nueva; revisar el ciclo de vida, incluidas las fotos anteriores (deben seguir viéndose, decisión A).
+7. Entrar en un dispositivo sin caché: aparece el hueco de «sin foto» y las fotos llegan («Cargando» hasta unos 8 s, decisión B).
 8. **Dos cuentas en el mismo teléfono:** cada una ve solo sus fotos, también al alternar y con una subida pendiente.
 9. **Modo avión antes de guardar:** error de red, nada se guarda; al volver la red, guardar funciona.
 10. **Cortar la red justo después de pulsar Guardar** (difícil de provocar; la prueba automatizada es la garantía): el ave queda guardada con foto local; al recuperar la red y recargar la lista, la foto llega al otro dispositivo.
@@ -304,7 +311,7 @@ Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre
 
 | Paso | Qué | Quién |
 |---|---|---|
-| 1 | Responder P-1 a P-3 y aprobar el plan | Usuario |
+| 1 | Aprobar el plan (hecho: servidor, 2026-12-06) | Usuario |
 | 2 | Código local, `0015`, pruebas y dependencia nueva | Agentes, tras el plan |
 | 3 | Binding del bucket y variables de topes en `env.test` | Usuario autoriza (configuración) |
 | 4 | Token de R2 de solo lectura y secretos del Worker | Usuario |
@@ -313,12 +320,6 @@ Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre
 | 7 | Prueba conjunta en el teléfono | Usuario |
 | 8 | Build nativo único (manipulador y sin `RECORD_AUDIO`) | Usuario, más adelante |
 | 9 | Bucket, token y topes de producción | Usuario, en «ambientes y despliegue» |
-
-## Puntos pendientes de decisión del usuario
-
-- **P-1. Borrado al reemplazar frente al historial.** Cada alta y cada evolución guarda la clave de la foto en `ave_evolucion`, y el ciclo de vida la muestra. Borrar siempre la anterior (decisión 11 al pie de la letra) deja esos eventos sin foto en un dispositivo sin caché, cuando V1 las conserva. Alternativa: borrar solo si ningún ave ni evolución la referencia, lo que conserva el historial pero borra muy poco (fotos puestas desde Editar que no quedaron en ninguna evolución).
-- **P-2. Primera carga sin tocar pantallas.** Opciones: (a) devolver de inmediato `null` y que las fotos aparezcan al volver a entrar en la pantalla; (b) que el repositorio espere las descargas hasta un tiempo máximo (la pantalla sigue en «Cargando») y devuelva lo que haya llegado. Refrescar la pantalla abierta exigiría una excepción nueva, que la decisión 7 no incluye.
-- **P-3. Foto rechazada por un tope.** Como el ave ya está guardada y no se tocan pantallas, la propuesta es no avisar: la foto queda solo en ese teléfono (los topes que se liberan con el tiempo se reintentan). El usuario no sabría que no está en la nube.
 
 ## Dudas técnicas
 
