@@ -5,6 +5,7 @@
  */
 
 import { v7 as uuidv7 } from 'uuid';
+import { prefijoFotos } from '../shared/fotos';
 import type {
   ActualizarAveInput,
   AveBajaListado,
@@ -462,25 +463,25 @@ export class D1AveRepository implements AveRepository {
           INSERT INTO aves
             (id, criadero_id, codigo, origen, fecha_nacimiento, edad_meses_compra,
              fecha_ingreso, criadero_origen, metodo_envio, raza, sexo, peso_gramos,
-             altura_cm, largo_cm, caracteristicas, foto_r2_key, padre_id, madre_id,
+             altura_cm, largo_cm, caracteristicas, padre_id, madre_id,
              jaula_actual_id, estado)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVA')
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVA')
         `)
         .bind(
           input.id, criaderoId, d.codigo, d.origen, d.fechaNacimiento, d.edadMesesCompra,
           d.fechaIngreso, d.criaderoOrigen, d.metodoEnvio, d.raza, d.sexo, d.pesoGramos,
-          d.alturaCm, d.largoCm, d.caracteristicas, d.fotoUri, d.padreId, d.madreId,
+          d.alturaCm, d.largoCm, d.caracteristicas, d.padreId, d.madreId,
           input.jaulaId
         ),
       this.db
         .prepare(`
           INSERT INTO ave_evolucion
-            (id, criadero_id, ave_id, fecha, foto_r2_key, peso_gramos, altura_cm,
+            (id, criadero_id, ave_id, fecha, peso_gramos, altura_cm,
              largo_cm, caracteristicas, observacion)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Registro inicial')
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Registro inicial')
         `)
         .bind(
-          input.evolucionId, criaderoId, input.id, input.fecha, d.fotoUri,
+          input.evolucionId, criaderoId, input.id, input.fecha,
           d.pesoGramos, d.alturaCm, d.largoCm, d.caracteristicas
         ),
       this.db
@@ -531,7 +532,6 @@ export class D1AveRepository implements AveRepository {
             altura_cm = ?,
             largo_cm = ?,
             caracteristicas = ?,
-            foto_r2_key = ?,
             padre_id = ?,
             madre_id = ?,
             fecha_actualizacion = CURRENT_TIMESTAMP
@@ -540,7 +540,7 @@ export class D1AveRepository implements AveRepository {
         .bind(
           d.codigo, d.origen, d.fechaNacimiento, d.edadMesesCompra, d.fechaIngreso,
           d.criaderoOrigen, d.metodoEnvio, d.raza, d.sexo, d.pesoGramos, d.alturaCm,
-          d.largoCm, d.caracteristicas, d.fotoUri, d.padreId, d.madreId,
+          d.largoCm, d.caracteristicas, d.padreId, d.madreId,
           input.aveId, criaderoId
         ),
       this.db
@@ -686,21 +686,30 @@ export class D1AveRepository implements AveRepository {
 
   async registrarEvolucion(criaderoId: string, input: EvolucionInput): Promise<void> {
     const sentencias: D1PreparedStatement[] = [];
+    const prefijo = prefijoFotos(criaderoId);
+
+    // La evolucion copia la clave que tiene el ave en ese momento (o NULL).
+    const insertarEvolucion = `
+      INSERT INTO ave_evolucion
+        (id, criadero_id, ave_id, fecha, foto_r2_key, peso_gramos, altura_cm,
+         largo_cm, caracteristicas, observacion)
+      SELECT ?, criadero_id, id, ?,
+             CASE WHEN substr(foto_r2_key, 1, ?) = ? THEN foto_r2_key END,
+             ?, ?, ?, ?, ?
+      FROM aves
+      WHERE id = ? AND criadero_id = ?
+    `;
 
     if (input.inicial) {
       const i = input.inicial;
 
       sentencias.push(
         this.db
-          .prepare(`
-            INSERT INTO ave_evolucion
-              (id, criadero_id, ave_id, fecha, foto_r2_key, peso_gramos, altura_cm,
-               largo_cm, caracteristicas, observacion)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Registro inicial')
-          `)
+          .prepare(insertarEvolucion)
           .bind(
-            i.id, criaderoId, input.aveId, i.fecha, i.fotoUri, i.pesoGramos,
-            i.alturaCm, i.largoCm, i.caracteristicas
+            i.id, i.fecha, prefijo.length, prefijo, i.pesoGramos,
+            i.alturaCm, i.largoCm, i.caracteristicas, 'Registro inicial',
+            input.aveId, criaderoId
           )
       );
     }
@@ -710,7 +719,6 @@ export class D1AveRepository implements AveRepository {
         .prepare(`
           UPDATE aves
           SET
-            foto_r2_key = ?,
             peso_gramos = ?,
             altura_cm = ?,
             largo_cm = ?,
@@ -719,20 +727,15 @@ export class D1AveRepository implements AveRepository {
           WHERE id = ? AND criadero_id = ?
         `)
         .bind(
-          input.fotoUri, input.pesoGramos, input.alturaCm, input.largoCm,
+          input.pesoGramos, input.alturaCm, input.largoCm,
           input.caracteristicas, input.aveId, criaderoId
         ),
       this.db
-        .prepare(`
-          INSERT INTO ave_evolucion
-            (id, criadero_id, ave_id, fecha, foto_r2_key, peso_gramos, altura_cm,
-             largo_cm, caracteristicas, observacion)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `)
+        .prepare(insertarEvolucion)
         .bind(
-          input.evolucionId, criaderoId, input.aveId, input.fecha, input.fotoUri,
+          input.evolucionId, input.fecha, prefijo.length, prefijo,
           input.pesoGramos, input.alturaCm, input.largoCm, input.caracteristicas,
-          input.observacion
+          input.observacion, input.aveId, criaderoId
         ),
       this.db
         .prepare(`

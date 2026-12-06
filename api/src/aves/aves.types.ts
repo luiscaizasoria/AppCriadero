@@ -1,7 +1,8 @@
 /**
  * Tipos para el modulo de Aves (replica AveRepository.js, EvolucionAveRepository.js
- * y las escrituras de ave_historial de V1). API en camelCase; la foto viaja como
- * texto (`fotoUri`) y se guarda en aves.foto_r2_key sin interpretarla (R2 diferido).
+ * y las escrituras de ave_historial de V1). API en camelCase. `fotoUri` de las
+ * lecturas es la clave de R2 del criadero o null; las escrituras de aves no la
+ * guardan (solo PUT /fotos escribe foto_r2_key).
  */
 
 export interface AveListado {
@@ -206,7 +207,6 @@ export interface AveDatos {
   alturaCm: number | null;
   largoCm: number | null;
   caracteristicas: string | null;
-  fotoUri: string | null;
   padreId: string | null;
   madreId: string | null;
 }
@@ -257,13 +257,11 @@ export interface EvolucionInput {
   inicial: {
     id: string;
     fecha: string;
-    fotoUri: string | null;
     pesoGramos: number | null;
     alturaCm: number | null;
     largoCm: number | null;
     caracteristicas: string | null;
   } | null;
-  fotoUri: string | null;
   pesoGramos: number | null;
   alturaCm: number | null;
   largoCm: number | null;

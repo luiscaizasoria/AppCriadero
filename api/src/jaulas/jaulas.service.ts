@@ -5,6 +5,7 @@
  * La unica validacion es tecnica (tipos de dato del cuerpo).
  */
 
+import { conFotoPropia } from '../shared/fotos';
 import {
   generateJaulaId,
   type JaulaRepository,
@@ -178,10 +179,9 @@ export class JaulaService {
     criaderoId: string,
     jaulaId: string
   ): Promise<Resultado<{ aves: AveHistoricaJaula[] }>> {
-    return {
-      success: true,
-      data: { aves: await this.repository.listarAvesHistoricas(criaderoId, jaulaId) },
-    };
+    const aves = await this.repository.listarAvesHistoricas(criaderoId, jaulaId);
+
+    return { success: true, data: { aves: conFotoPropia(criaderoId, aves, 'fotoUri') } };
   }
 
   /** obtenerHistorialCompletoJaula de V1 (jaula inexistente -> []). */

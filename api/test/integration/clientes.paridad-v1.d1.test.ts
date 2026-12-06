@@ -158,11 +158,12 @@ describe("Paridad con V1: ClientesRepository.js real contra la API", () => {
     otro = await crearCriadero("clientes.paridad.otro@test.com");
     servicio = new ClientesService(new D1ClientesRepository(d1 as any));
 
-    const a1 = await ave("K001", "Gallo Gigante", "MACHO", "file:///foto1.jpg");
+    // Solo las claves de R2 del criadero se devuelven como foto.
+    const a1 = await ave("K001", "Gallo Gigante", "MACHO", `criaderos/${criadero}/fotos/foto1.jpg`);
     const a2 = await ave("K002", null, null, null);
     const a3 = await ave("K003", "Fina", "HEMBRA", null);
-    const a4 = await ave("K004", "Fina", "OTRO", "file:///f4.jpg");
-    const a5 = await ave("K005", "", "", "");
+    const a4 = await ave("K004", "Fina", "OTRO", `criaderos/${criadero}/fotos/f4.jpg`);
+    const a5 = await ave("K005", "", "", null);
     const ajena = await ave("K001", "Fina", "MACHO", "file:///ajena.jpg", otro);
 
     // CLI-02 y CLI-13: dos/tres ventas, sin envio, valor 0, ave sin raza ni sexo

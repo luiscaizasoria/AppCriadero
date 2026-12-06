@@ -606,18 +606,21 @@ describe("AveService (paridad con AveRepository de V1)",()=>{
 
   it("debe conservar las medidas no informadas y detallar foto y características", async()=>{
 
-    const ave = await crear("K1",{ pesoGramos: 800, alturaCm: 20, fotoUri: "file:///a.jpg" });
+    const ave = await crear("K1",{ pesoGramos: 800, alturaCm: 20 });
+    const clave = `criaderos/${CRIADERO}/fotos/a.jpg`;
+    repository.aves[0].fotoUri = clave;
 
     await service.registrarEvolucion(CRIADERO, ave.id,{
       alturaCm: 22,
       fotoUri: "file:///b.jpg",
+      fotoNueva: true,
       caracteristicas: "Cresta grande"
     });
 
     expect(repository.aves[0]).toMatchObject({
       pesoGramos: 800,
       alturaCm: 22,
-      fotoUri: "file:///b.jpg",
+      fotoUri: clave,
       caracteristicas: "Cresta grande"
     });
 
@@ -630,7 +633,7 @@ describe("AveService (paridad con AveRepository de V1)",()=>{
 
   it("debe usar el texto por defecto si no hay cambios ni observación y no repetir el registro inicial", async()=>{
 
-    const ave = await crear("K1",{ fotoUri: "file:///a.jpg" });
+    const ave = await crear("K1");
 
     const resultado = await service.registrarEvolucion(CRIADERO, ave.id,{ fotoUri: "file:///a.jpg" });
 
@@ -640,6 +643,89 @@ describe("AveService (paridad con AveRepository de V1)",()=>{
     const evento = repository.historial.find(h => h.tipoEvento === "EVOLUCION");
 
     expect(evento?.detalle).toBe("Se actualizó la evolución del ave.");
+
+  });
+
+
+  it("debe ignorar fotoUri en el alta y devolver fotoActual null y el evolucionId", async()=>{
+
+    const resultado = await service.crear(CRIADERO,{
+      codigo: "K1", origen: "COMPRADA", fotoUri: "file:///a.jpg", fotoNueva: true
+    });
+
+    if(!resultado.success){
+      throw new Error(resultado.error);
+    }
+
+    expect(resultado.data.fotoActual).toBeNull();
+    expect(resultado.data.ave.fotoUri).toBeNull();
+    expect(resultado.data.evolucionId).toBe(repository.evoluciones[0].id);
+    expect(repository.aves[0].fotoUri).toBeNull();
+    expect(repository.evoluciones[0].fotoUri).toBeNull();
+
+  });
+
+
+  it("debe conservar la foto al editar, devolver fotoActual y anotar «fotografía» solo con fotoNueva", async()=>{
+
+    const ave = await crear("K1");
+    const clave = `criaderos/${CRIADERO}/fotos/a.jpg`;
+    repository.aves[0].fotoUri = clave;
+
+    const datos = { codigo: "K1", origen: "NACIDA_CRIADERO", fechaNacimiento: "2026-01-01", raza: "Kiri", sexo: "MACHO" };
+
+    const sin = await service.actualizar(CRIADERO, ave.id,{ ...datos, fotoUri: "file:///otra.jpg" });
+    const con = await service.actualizar(CRIADERO, ave.id,{ ...datos, fotoNueva: true });
+
+    expect(sin.success && sin.data.fotoActual).toBe(clave);
+    expect(con.success && con.data.ave.fotoUri).toBe(clave);
+    expect(repository.aves[0].fotoUri).toBe(clave);
+
+    expect(repository.historial.filter(h => h.tipoEvento === "DATOS_ACTUALIZADOS").map(h => h.detalle)).toEqual([
+      "Se guardó la edición de los datos generales sin cambios visibles.",
+      "Datos generales actualizados: fotografía."
+    ]);
+
+  });
+
+
+  it("debe copiar a la evolución la clave válida del ave y tratar una ruta antigua como sin foto", async()=>{
+
+    const ave = await crear("K1");
+    repository.aves[0].fotoUri = "file:///antigua.jpg";
+
+    const antigua = await service.registrarEvolucion(CRIADERO, ave.id,{});
+
+    expect(antigua.success && antigua.data.fotoActual).toBeNull();
+    expect(antigua.success && antigua.data.ave.fotoUri).toBeNull();
+    expect(repository.evoluciones.at(-1)?.fotoUri).toBeNull();
+    // No se limpia la base.
+    expect(repository.aves[0].fotoUri).toBe("file:///antigua.jpg");
+
+    const clave = `criaderos/${CRIADERO}/fotos/a.jpg`;
+    repository.aves[0].fotoUri = clave;
+
+    const valida = await service.registrarEvolucion(CRIADERO, ave.id,{});
+
+    expect(valida.success && valida.data.fotoActual).toBe(clave);
+    expect(valida.success && valida.data.evolucionId).toBe(repository.evoluciones.at(-1)?.id);
+    expect(repository.evoluciones.at(-1)?.fotoUri).toBe(clave);
+
+  });
+
+
+  it("debe entregar null en las listas cuando la foto no es del criadero", async()=>{
+
+    await crear("K1",{ jaulaId: "jaula-1" });
+    repository.aves[0].fotoUri = `criaderos/${OTRO_CRIADERO}/fotos/a.jpg`;
+
+    const activas = await service.listar(CRIADERO,"ACTIVA");
+    const porJaula = await service.listarPorJaula(CRIADERO,"jaula-1");
+    const asignar = await service.listarParaAsignarJaula(CRIADERO,"jaula-2");
+
+    for(const r of [activas, porJaula, asignar]){
+      expect(r.success && r.data.aves[0].fotoUri).toBeNull();
+    }
 
   });
 

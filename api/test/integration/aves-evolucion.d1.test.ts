@@ -98,8 +98,8 @@ describe("Evolución de ave D1 local (SQLite en memoria)",()=>{
     aveB = await crearAve(criaderoB,"E-002");
 
     await insertar("evo-1", criaderoA, aveA, "2026-01-10T00:00:00.000Z", 1000, null);
-    await insertar("evo-2", criaderoA, aveA, "2026-03-10T00:00:00.000Z", 1200, "file:///foto.jpg");
-    await insertar("evo-3", criaderoA, aveA, "2026-03-10T00:00:00.000Z", 1300, null);
+    await insertar("evo-2", criaderoA, aveA, "2026-03-10T00:00:00.000Z", 1200, `criaderos/${criaderoA}/fotos/foto.jpg`);
+    await insertar("evo-3", criaderoA, aveA, "2026-03-10T00:00:00.000Z", 1300, "file:///antigua.jpg");
     await insertar("evo-b", criaderoB, aveB, "2026-04-10T00:00:00.000Z", 900, null);
 
   });
@@ -127,7 +127,7 @@ describe("Evolución de ave D1 local (SQLite en memoria)",()=>{
       id:"evo-2",
       aveId:aveA,
       fecha:"2026-03-10T00:00:00.000Z",
-      fotoUri:"file:///foto.jpg",
+      fotoUri:`criaderos/${criaderoA}/fotos/foto.jpg`,
       pesoGramos:1200,
       alturaCm:30,
       largoCm:40,
@@ -135,6 +135,18 @@ describe("Evolución de ave D1 local (SQLite en memoria)",()=>{
       observacion:"Obs",
       fechaCreacion:"2026-02-01 10:00:00"
     });
+
+  });
+
+
+  it("debe devolver null para una ruta local antigua sin modificar la base", async()=>{
+
+    const r = await aves.listarEvolucion(criaderoA, aveA);
+
+    expect(r.success && r.data.evolucion.find(e => e.id === "evo-3")?.fotoUri).toBeNull();
+
+    expect(await db.prepare("SELECT foto_r2_key AS foto FROM ave_evolucion WHERE id = ?").bind("evo-3").first())
+      .toEqual({ foto:"file:///antigua.jpg" });
 
   });
 

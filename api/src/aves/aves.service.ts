@@ -6,6 +6,7 @@
  * pertenencia de ave/jaula al criadero (equivale al error de FK de V1).
  */
 
+import { conFotoPropia, fotoPropia } from '../shared/fotos';
 import { generateAveId, type AveRepository } from './aves.repository';
 import {
   MENSAJE_CODIGO_DUPLICADO,
@@ -104,7 +105,6 @@ export function normalizarDatos(body: unknown): AveDatos | Resultado<never> {
   const fechaNacimiento = textoOrNull(body.fechaNacimiento);
   const fechaIngreso = textoOrNull(body.fechaIngreso);
   const sexo = textoOrNull(body.sexo);
-  const fotoUri = textoOrNull(body.fotoUri);
   const padreId = textoOrNull(body.padreId);
   const madreId = textoOrNull(body.madreId);
   const criaderoOrigen = textoTrimOrNull(body.criaderoOrigen);
@@ -117,7 +117,7 @@ export function normalizarDatos(body: unknown): AveDatos | Resultado<never> {
   const largoCm = numeroOrNull(body.largoCm);
 
   const textos = [
-    fechaNacimiento, fechaIngreso, sexo, fotoUri, padreId, madreId,
+    fechaNacimiento, fechaIngreso, sexo, padreId, madreId,
     criaderoOrigen, metodoEnvio, raza, caracteristicas,
   ];
   const numeros = [edadMesesCompra, pesoGramos, alturaCm, largoCm];
@@ -144,7 +144,6 @@ export function normalizarDatos(body: unknown): AveDatos | Resultado<never> {
     alturaCm: alturaCm as number | null,
     largoCm: largoCm as number | null,
     caracteristicas: caracteristicas as string | null,
-    fotoUri: fotoUri as string | null,
     padreId: padreId as string | null,
     madreId: madreId as string | null,
   };
@@ -160,7 +159,13 @@ function cmp(valor: unknown): string {
 }
 
 /** Detalle del evento DATOS_ACTUALIZADOS (etiquetas y orden de V1). */
-function detalleCambios(anterior: AveFila, datos: AveDatos, padre: string | null, madre: string | null): string {
+function detalleCambios(
+  anterior: AveFila,
+  datos: AveDatos,
+  padre: string | null,
+  madre: string | null,
+  fotoNueva: boolean
+): string {
   const comparaciones: Array<[boolean, string]> = [
     [cmp(anterior.codigo).toUpperCase() !== datos.codigo, 'código'],
     [cmp(anterior.origen) !== cmp(datos.origen), 'origen'],
@@ -175,7 +180,7 @@ function detalleCambios(anterior: AveFila, datos: AveDatos, padre: string | null
     [cmp(anterior.alturaCm) !== cmp(datos.alturaCm), 'altura'],
     [cmp(anterior.largoCm) !== cmp(datos.largoCm), 'largo'],
     [cmp(anterior.caracteristicas) !== cmp(datos.caracteristicas), 'características'],
-    [cmp(anterior.fotoUri) !== cmp(datos.fotoUri), 'fotografía'],
+    [fotoNueva, 'fotografía'],
     [cmp(anterior.padreId) !== cmp(padre), 'padre'],
     [cmp(anterior.madreId) !== cmp(madre), 'madre'],
   ];
@@ -236,21 +241,25 @@ export class AveService {
       ? await this.repository.listarActivas(criaderoId)
       : await this.repository.listarBajas(criaderoId, estado);
 
-    return { success: true, data: { aves } };
+    return {
+      success: true,
+      data: { aves: conFotoPropia(criaderoId, aves as AveListado[], 'fotoUri') },
+    };
   }
 
   async listarPorJaula(criaderoId: string, jaulaId: string): Promise<Resultado<{ aves: AvePorJaula[] }>> {
-    return { success: true, data: { aves: await this.repository.listarPorJaula(criaderoId, jaulaId) } };
+    const aves = await this.repository.listarPorJaula(criaderoId, jaulaId);
+
+    return { success: true, data: { aves: conFotoPropia(criaderoId, aves, 'fotoUri') } };
   }
 
   async listarParaAsignarJaula(
     criaderoId: string,
     jaulaId: string
   ): Promise<Resultado<{ aves: AveParaAsignar[] }>> {
-    return {
-      success: true,
-      data: { aves: await this.repository.listarParaAsignarJaula(criaderoId, jaulaId) },
-    };
+    const aves = await this.repository.listarParaAsignarJaula(criaderoId, jaulaId);
+
+    return { success: true, data: { aves: conFotoPropia(criaderoId, aves, 'fotoUri') } };
   }
 
   async listarCandidatasPadres(
@@ -283,7 +292,7 @@ export class AveService {
 
     if (!ave) return aveNoEncontrada();
 
-    return { success: true, data: { ave } };
+    return { success: true, data: { ave: { ...ave, fotoUri: fotoPropia(criaderoId, ave.fotoUri) } } };
   }
 
   /**
@@ -324,7 +333,11 @@ export class AveService {
     return null;
   }
 
-  async crear(criaderoId: string, body: unknown): Promise<Resultado<{ ave: AveDetalle }>> {
+  /** El alta queda sin foto (la pone PUT /fotos); fotoUri del cuerpo se ignora. */
+  async crear(
+    criaderoId: string,
+    body: unknown
+  ): Promise<Resultado<{ ave: AveDetalle; fotoActual: string | null; evolucionId: string }>> {
     const datos = normalizarDatos(body);
     if (!esDatos(datos)) return datos;
 
@@ -345,13 +358,14 @@ export class AveService {
 
     const id = this.newId();
     const fecha = this.now().toISOString();
+    const evolucionId = this.newId();
 
     try {
       await this.repository.crear(criaderoId, {
         id,
         datos,
         jaulaId,
-        evolucionId: this.newId(),
+        evolucionId,
         historialId: this.newId(),
         jaulaHistorialId: jaulaId ? this.newId() : null,
         fecha,
@@ -367,14 +381,18 @@ export class AveService {
       throw error;
     }
 
-    return this.obtener(criaderoId, id);
+    const creada = await this.obtener(criaderoId, id);
+    if (!creada.success) return creada;
+
+    return { success: true, data: { ...creada.data, fotoActual: null, evolucionId } };
   }
 
+  /** No toca la foto del ave; fotoNueva solo cambia el texto del historial. */
   async actualizar(
     criaderoId: string,
     aveId: string,
     body: unknown
-  ): Promise<Resultado<{ ave: AveDetalle }>> {
+  ): Promise<Resultado<{ ave: AveDetalle; fotoActual: string | null }>> {
     const datos = normalizarDatos(body);
     if (!esDatos(datos)) return datos;
 
@@ -402,14 +420,26 @@ export class AveService {
         jaulaActualId: anterior.jaulaActualId || null,
         historialId: this.newId(),
         fecha: this.now().toISOString(),
-        detalle: detalleCambios(anterior, datos, padreGuardar, madreGuardar),
+        detalle: detalleCambios(
+          anterior,
+          datos,
+          padreGuardar,
+          madreGuardar,
+          (body as Record<string, unknown>).fotoNueva === true
+        ),
       });
     } catch (error) {
       if (esErrorUnique(error)) return fallo('CODIGO_AVE_DUPLICADO');
       throw error;
     }
 
-    return this.obtener(criaderoId, aveId);
+    const actualizada = await this.obtener(criaderoId, aveId);
+    if (!actualizada.success) return actualizada;
+
+    return {
+      success: true,
+      data: { ...actualizada.data, fotoActual: fotoPropia(criaderoId, anterior.fotoUri) },
+    };
   }
 
   /**
@@ -484,10 +514,9 @@ export class AveService {
     criaderoId: string,
     aveId: string
   ): Promise<Resultado<{ evolucion: EvolucionAve[] }>> {
-    return {
-      success: true,
-      data: { evolucion: await this.repository.listarEvolucion(criaderoId, aveId) },
-    };
+    const evolucion = await this.repository.listarEvolucion(criaderoId, aveId);
+
+    return { success: true, data: { evolucion: conFotoPropia(criaderoId, evolucion, 'fotoUri') } };
   }
 
   /** registrarEventoCicloVida de V1: ave_historial sin jaula_id, fecha || ahora, detalle || null. */
@@ -530,10 +559,10 @@ export class AveService {
     criaderoId: string,
     aveId: string,
     body: unknown
-  ): Promise<Resultado<{ ave: AveDetalle }>> {
+  ): Promise<Resultado<{ ave: AveDetalle; fotoActual: string | null; evolucionId: string }>> {
     if (!esObjeto(body)) return validationError('El cuerpo debe ser un objeto JSON');
 
-    for (const campo of ['fotoUri', 'caracteristicas', 'observacion']) {
+    for (const campo of ['caracteristicas', 'observacion']) {
       const valor = body[campo];
       if (!esAusente(valor) && typeof valor !== 'string') {
         return validationError(`El campo ${campo} debe ser texto`);
@@ -547,7 +576,6 @@ export class AveService {
       }
     }
 
-    const fotoUri = (body.fotoUri as string | null | undefined) || null;
     const caracteristicas = (body.caracteristicas as string | null | undefined) || null;
     const observacion = (body.observacion as string | null | undefined) || null;
 
@@ -576,7 +604,7 @@ export class AveService {
       cambios.push(`Largo: ${formatearMedida(actual.largoCm, 'cm')} → ${formatearMedida(largoFinal, 'cm')}`);
     }
 
-    if (normalizarTexto(actual.fotoUri) !== normalizarTexto(fotoUri)) {
+    if (body.fotoNueva === true) {
       cambios.push('Fotografía actualizada');
     }
 
@@ -590,33 +618,40 @@ export class AveService {
 
     if (observacion && observacion.trim()) detalle += ` ${observacion.trim()}`;
 
-    await this.repository.registrarEvolucion(criaderoId, {
-      aveId,
-      inicial: contexto.totalEvoluciones === 0
+    const inicial = contexto.totalEvoluciones === 0
         ? {
             id: this.newId(),
             fecha: actual.fechaCreacion || fechaActual,
-            fotoUri: actual.fotoUri || null,
             pesoGramos: numeroOActual(undefined, actual.pesoGramos),
             alturaCm: numeroOActual(undefined, actual.alturaCm),
             largoCm: numeroOActual(undefined, actual.largoCm),
             caracteristicas: actual.caracteristicas || null,
           }
-        : null,
-      fotoUri,
+        : null;
+    const evolucionId = this.newId();
+
+    await this.repository.registrarEvolucion(criaderoId, {
+      aveId,
+      inicial,
       pesoGramos: pesoFinal,
       alturaCm: alturaFinal,
       largoCm: largoFinal,
       caracteristicas,
       observacion,
-      evolucionId: this.newId(),
+      evolucionId,
       fecha: fechaActual,
       jaulaActualId: actual.jaulaActualId || null,
       historialId: this.newId(),
       detalle,
     });
 
-    return this.obtener(criaderoId, aveId);
+    const resultado = await this.obtener(criaderoId, aveId);
+    if (!resultado.success) return resultado;
+
+    return {
+      success: true,
+      data: { ...resultado.data, fotoActual: fotoPropia(criaderoId, actual.fotoUri), evolucionId },
+    };
   }
 
   /**

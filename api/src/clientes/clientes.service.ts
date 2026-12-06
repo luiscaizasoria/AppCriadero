@@ -1,3 +1,4 @@
+import { conFotoPropia } from '../shared/fotos';
 import type { ClientesRepository } from './clientes.repository';
 import type { Cliente, CompraCliente, Resultado } from './clientes.types';
 
@@ -17,7 +18,9 @@ export class ClientesService {
   }
 
   async compras(criaderoId: string, celular: string): Promise<Resultado<{ compras: CompraCliente[] }>> {
-    return { success: true, data: { compras: await this.repo.listarComprasCliente(criaderoId, celular) } };
+    const compras = await this.repo.listarComprasCliente(criaderoId, celular);
+
+    return { success: true, data: { compras: conFotoPropia(criaderoId, compras, 'aveFotoUri') } };
   }
 
 }

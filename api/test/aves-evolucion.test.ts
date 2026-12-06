@@ -152,7 +152,7 @@ describe("HTTP GET /aves/:aveId/evolucion",()=>{
 
     repository.evoluciones.push(
       evolucion("e1","ave-1","2026-01-01T00:00:00.000Z",{
-        fotoUri:"file:///foto.jpg", pesoGramos:1200, alturaCm:30, largoCm:40,
+        fotoUri:`criaderos/${CRIADERO}/fotos/foto.jpg`, pesoGramos:1200, alturaCm:30, largoCm:40,
         caracteristicas:"Plumaje", observacion:"Registro inicial"
       })
     );
@@ -169,7 +169,7 @@ describe("HTTP GET /aves/:aveId/evolucion",()=>{
       "alturaCm","aveId","caracteristicas","fecha","fechaCreacion","fotoUri",
       "id","largoCm","observacion","pesoGramos"
     ]);
-    expect(cuerpo.data.evolucion[0].fotoUri).toBe("file:///foto.jpg");
+    expect(cuerpo.data.evolucion[0].fotoUri).toBe(`criaderos/${CRIADERO}/fotos/foto.jpg`);
 
   });
 

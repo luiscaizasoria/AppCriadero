@@ -22,6 +22,7 @@ import type {
   FinalizarTratamientoInput,
   HistorialAve
 } from "../../src/aves/aves.types";
+import { fotoPropia } from "../../src/shared/fotos";
 
 
 export type FilaAve = AveFila & {
@@ -569,7 +570,6 @@ export class FakeAveRepository implements AveRepository {
       alturaCm: d.alturaCm,
       largoCm: d.largoCm,
       caracteristicas: d.caracteristicas,
-      fotoUri: d.fotoUri,
       padreId: d.padreId,
       madreId: d.madreId,
       jaulaActualId: input.jaulaId
@@ -579,7 +579,7 @@ export class FakeAveRepository implements AveRepository {
       id: input.evolucionId,
       aveId: input.id,
       fecha: input.fecha,
-      fotoUri: d.fotoUri,
+      fotoUri: null,
       pesoGramos: d.pesoGramos,
       alturaCm: d.alturaCm,
       largoCm: d.largoCm,
@@ -753,12 +753,18 @@ export class FakeAveRepository implements AveRepository {
 
   async registrarEvolucion(criaderoId: string, input: EvolucionInput) {
 
+    // La evolucion copia la clave valida que tiene el ave (como el SQL).
+    const fotoActual = fotoPropia(
+      criaderoId,
+      this.deCriadero(criaderoId).find(a => a.id === input.aveId)?.fotoUri
+    );
+
     if (input.inicial) {
       this.evoluciones.push({
         id: input.inicial.id,
         aveId: input.aveId,
         fecha: input.inicial.fecha,
-        fotoUri: input.inicial.fotoUri,
+        fotoUri: fotoActual,
         pesoGramos: input.inicial.pesoGramos,
         alturaCm: input.inicial.alturaCm,
         largoCm: input.inicial.largoCm,
@@ -770,7 +776,6 @@ export class FakeAveRepository implements AveRepository {
     const fila = this.deCriadero(criaderoId).find(a => a.id === input.aveId);
 
     if (fila) {
-      fila.fotoUri = input.fotoUri;
       fila.pesoGramos = input.pesoGramos;
       fila.alturaCm = input.alturaCm;
       fila.largoCm = input.largoCm;
@@ -782,7 +787,7 @@ export class FakeAveRepository implements AveRepository {
       id: input.evolucionId,
       aveId: input.aveId,
       fecha: input.fecha,
-      fotoUri: input.fotoUri,
+      fotoUri: fotoActual,
       pesoGramos: input.pesoGramos,
       alturaCm: input.alturaCm,
       largoCm: input.largoCm,
