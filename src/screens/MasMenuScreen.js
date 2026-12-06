@@ -247,7 +247,7 @@ export default function MasMenuScreen({
                         icono="flag-outline"
                         indice={5}
                         titulo="Primeros pasos"
-                        descripcion="Revisa qué te falta para empezar"
+                        descripcion="Tu guía para empezar con tu criadero"
                         testID="mas-primeros-pasos"
                         onPress={() =>
                             navigation.navigate(

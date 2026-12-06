@@ -33,7 +33,7 @@ export const PASOS_RECORRIDO = [
     },
     {
         titulo: 'Todo queda en tu cuenta',
-        texto: 'Tus datos se guardan en línea: podrás entrar desde otro teléfono con tu correo. Ten a mano el nombre, la ciudad y el teléfono de tu criadero.'
+        texto: 'Tus datos se guardan en línea: podrás entrar desde otro teléfono con tu misma cuenta. Ten a mano el nombre, la provincia, la ciudad, el teléfono y el correo de contacto de tu criadero.'
     }
 ];
 
