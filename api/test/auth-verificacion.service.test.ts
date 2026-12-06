@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { AuthService } from "../src/auth/auth.service";
 import { FakeAuthRepository } from "./helpers/fake-auth.repository";
 import {
@@ -15,6 +15,16 @@ const registro = {
   nombre: "Ana",
   password: "Password123!"
 };
+
+/** Cuerpo de verificacion valido para el registro de prueba. */
+function verificacion(extra: Record<string, string> = {}){
+  return {
+    email: registro.email,
+    code: "123456",
+    password: registro.password,
+    ...extra
+  };
+}
 
 
 function crear(enabled = true){
@@ -37,6 +47,16 @@ function crear(enabled = true){
   return { service, users, codes, limits, mailer, reloj };
 
 }
+
+/** Cuenta los calculos de PBKDF2 (hash y comprobacion de contrasena). */
+function espiarPbkdf2(){
+  return vi.spyOn(crypto.subtle, "deriveBits");
+}
+
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 
 describe("AuthService verificacion de cuenta", () => {
@@ -85,42 +105,87 @@ describe("AuthService verificacion de cuenta", () => {
     }
 
     expect(users.users[0].email_verified_at).not.toBeNull();
+    expect(users.users[0].password_hash).not.toBeNull();
     expect(mailer.buzon).toHaveLength(0);
 
   });
 
 
-  it("debe devolver EMAIL_NOT_VERIFIED solo con la contrasena correcta", async () => {
+  it("debe registrar sin calcular PBKDF2 ni guardar hash con la bandera encendida", async () => {
+
+    const { service, users } = crear();
+    const pbkdf2 = espiarPbkdf2();
+
+    const result = await service.register(registro);
+
+    expect(result.success).toBe(true);
+    expect(pbkdf2).not.toHaveBeenCalled();
+    expect(users.users[0].password_hash).toBeNull();
+
+  });
+
+
+  it("debe limpiar un hash antiguo en un registro repetido sin calcular PBKDF2", async () => {
+
+    const { service, users, reloj } = crear();
+
+    await service.register(registro);
+    users.users[0].password_hash = "pbkdf2_sha256$100000$antiguo$antiguo";
+    reloj.ahora += 61_000;
+
+    const pbkdf2 = espiarPbkdf2();
+    const r = await service.register({ ...registro, nombre: "Ana Nueva" });
+
+    expect(r.success).toBe(true);
+    expect(pbkdf2).not.toHaveBeenCalled();
+    expect(users.users).toHaveLength(1);
+    expect(users.users[0].nombre).toBe("Ana Nueva");
+    expect(users.users[0].password_hash).toBeNull();
+
+  });
+
+
+  it("debe calcular el hash al registrar con el modo verified (cuenta verificada)", async () => {
+
+    const { service, users } = crear();
+
+    const r = await service.register(registro, { bypass: "verified" });
+
+    expect(r.success).toBe(true);
+    expect(users.users[0].password_hash).not.toBeNull();
+
+  });
+
+
+  it("debe responder INVALID_CREDENTIALS sin calcular PBKDF2 al entrar sin verificar", async () => {
 
     const { service } = crear();
 
     await service.register(registro);
 
+    const pbkdf2 = espiarPbkdf2();
+
     const mal = await service.login({ email: registro.email, password: "Incorrecta123" });
-
-    expect(mal.success).toBe(false);
-    if(!mal.success){
-      expect(mal.error).toBe("INVALID_CREDENTIALS");
-    }
-
     const bien = await service.login({ email: registro.email, password: registro.password });
 
-    expect(bien.success).toBe(false);
-    if(!bien.success){
-      expect(bien.error).toBe("EMAIL_NOT_VERIFIED");
-      expect(bien.data).toMatchObject({ hasActiveCode: true, resendAfterSeconds: 60 });
-    }
+    expect(pbkdf2).not.toHaveBeenCalled();
+    expect(mal).toMatchObject({
+      success: false,
+      error: "INVALID_CREDENTIALS",
+      message: "Correo o contraseña incorrectos"
+    });
+    expect(bien).toEqual(mal);
 
   });
 
 
-  it("debe verificar con el codigo correcto, emitir token y permitir el login", async () => {
+  it("debe verificar con el codigo y la contrasena, emitir token y permitir el login", async () => {
 
     const { service, users, codes } = crear();
 
     await service.register(registro);
 
-    const result = await service.verifyEmail({ email: registro.email, code: "123456" });
+    const result = await service.verifyEmail(verificacion());
 
     expect(result.success).toBe(true);
     if(result.success){
@@ -128,6 +193,7 @@ describe("AuthService verificacion de cuenta", () => {
     }
 
     expect(users.users[0].email_verified_at).not.toBeNull();
+    expect(users.users[0].email_verified_via).toBe("CODE");
     expect(codes.codes.size).toBe(0);
 
     const login = await service.login({ email: registro.email, password: registro.password });
@@ -136,16 +202,141 @@ describe("AuthService verificacion de cuenta", () => {
   });
 
 
-  it("debe invalidar el codigo al quinto intento fallido", async () => {
+  it("debe guardar el nombre enviado al verificar y conservar el guardado si viene vacio", async () => {
+
+    const { service, users } = crear();
+
+    await service.register(registro);
+    const conNombre = await service.verifyEmail(verificacion({ nombre: "  Ana Real  " }));
+
+    expect(conNombre.success).toBe(true);
+    if(conNombre.success){
+      expect(conNombre.data.user.nombre).toBe("Ana Real");
+    }
+    expect(users.users[0].nombre).toBe("Ana Real");
+
+    const otro = crear();
+    await otro.service.register(registro);
+    const vacio = await otro.service.verifyEmail(verificacion({ nombre: "   " }));
+
+    expect(vacio.success).toBe(true);
+    expect(otro.users.users[0].nombre).toBe("Ana");
+
+  });
+
+
+  it("debe dejar la contrasena del dueno del buzon cuando un tercero se registro antes con su correo", async () => {
+
+    const { service, users, reloj } = crear();
+
+    // El tercero se registra con el correo de otra persona.
+    await service.register({ ...registro, nombre: "Tercero", password: "Tercero12345" });
+    reloj.ahora += 61_000;
+
+    // El dueno pide un codigo nuevo (reenvio) y verifica con su contrasena.
+    const reenvio = await service.resendCode({ email: registro.email });
+    expect(reenvio.success).toBe(true);
+
+    const result = await service.verifyEmail(
+      verificacion({ password: "ClaveDelDueno1", nombre: "Ana Real" })
+    );
+
+    expect(result.success).toBe(true);
+    expect(users.users).toHaveLength(1);
+    expect(users.users[0].nombre).toBe("Ana Real");
+
+    const tercero = await service.login({ email: registro.email, password: "Tercero12345" });
+    expect(tercero).toMatchObject({ success: false, error: "INVALID_CREDENTIALS" });
+
+    const dueno = await service.login({ email: registro.email, password: "ClaveDelDueno1" });
+    expect(dueno.success).toBe(true);
+
+  });
+
+
+  it("debe dejar la contrasena del dueno cuando el dueno tambien se registra despues del tercero", async () => {
+
+    const { service, users, reloj } = crear();
+
+    await service.register({ ...registro, nombre: "Tercero", password: "Tercero12345" });
+    reloj.ahora += 61_000;
+    await service.register({ ...registro, nombre: "Ana", password: "ClaveDelDueno1" });
+
+    expect(users.users[0].password_hash).toBeNull();
+
+    const result = await service.verifyEmail(verificacion({ password: "ClaveDelDueno1" }));
+    expect(result.success).toBe(true);
+
+    expect(await service.login({ email: registro.email, password: "Tercero12345" }))
+      .toMatchObject({ success: false, error: "INVALID_CREDENTIALS" });
+    expect((await service.login({ email: registro.email, password: "ClaveDelDueno1" })).success)
+      .toBe(true);
+
+  });
+
+
+  it("debe calcular el hash una sola vez con el codigo correcto y ninguna con uno erroneo", async () => {
 
     const { service } = crear();
+
+    await service.register(registro);
+
+    const pbkdf2 = espiarPbkdf2();
+
+    const mal = await service.verifyEmail(verificacion({ code: "000000" }));
+    expect(mal).toMatchObject({ success: false, error: "INVALID_VERIFICATION_CODE" });
+    expect(pbkdf2).not.toHaveBeenCalled();
+
+    const bien = await service.verifyEmail(verificacion());
+    expect(bien.success).toBe(true);
+    expect(pbkdf2).toHaveBeenCalledTimes(1);
+
+  });
+
+
+  it("debe rechazar con 400 sin gastar intento ni limite si falta la contrasena, es corta o el codigo esta mal formado", async () => {
+
+    const { service, codes, limits } = crear();
+
+    await service.register(registro);
+
+    const limitesAntes = JSON.stringify([...limits.rows.entries()]);
+    const pbkdf2 = espiarPbkdf2();
+
+    const sinPassword = await service.verifyEmail({ email: registro.email, code: "123456" } as never);
+    expect(sinPassword).toMatchObject({
+      success: false,
+      error: "VALIDATION_ERROR",
+      message: "Correo, código y contraseña son requeridos"
+    });
+
+    const corta = await service.verifyEmail(verificacion({ password: "corta12" }));
+    expect(corta).toMatchObject({
+      success: false,
+      error: "VALIDATION_ERROR",
+      message: "La contraseña debe tener al menos 8 caracteres"
+    });
+
+    const codigoMalo = await service.verifyEmail(verificacion({ code: "12ab" }));
+    expect(codigoMalo).toMatchObject({ success: false, error: "VALIDATION_ERROR" });
+
+    expect([...codes.codes.values()][0].attempts).toBe(0);
+    expect(JSON.stringify([...limits.rows.entries()])).toBe(limitesAntes);
+    expect(pbkdf2).not.toHaveBeenCalled();
+
+  });
+
+
+  it("debe invalidar el codigo al quinto intento fallido", async () => {
+
+    const { service, users } = crear();
 
     await service.register(registro);
 
     const errores: string[] = [];
 
     for(let i = 0; i < 5; i++){
-      const r = await service.verifyEmail({ email: registro.email, code: "000000" });
+      const r = await service.verifyEmail(verificacion({ code: "000000" }));
       if(!r.success){
         errores.push(r.error);
       }
@@ -159,9 +350,10 @@ describe("AuthService verificacion de cuenta", () => {
       "VERIFICATION_ATTEMPTS_EXCEEDED"
     ]);
 
-    const correcto = await service.verifyEmail({ email: registro.email, code: "123456" });
+    const correcto = await service.verifyEmail(verificacion());
 
     expect(correcto.success).toBe(false);
+    expect(users.users[0].email_verified_at).toBeNull();
 
   });
 
@@ -174,7 +366,7 @@ describe("AuthService verificacion de cuenta", () => {
 
     reloj.ahora += 10 * 60 * 1000 + 1;
 
-    const result = await service.verifyEmail({ email: registro.email, code: "123456" });
+    const result = await service.verifyEmail(verificacion());
 
     expect(result.success).toBe(false);
     if(!result.success){
@@ -188,12 +380,37 @@ describe("AuthService verificacion de cuenta", () => {
 
     const { service } = crear();
 
-    const result = await service.verifyEmail({ email: registro.email, code: "12ab" });
+    const result = await service.verifyEmail(verificacion({ code: "12ab" }));
 
     expect(result.success).toBe(false);
     if(!result.success){
       expect(result.error).toBe("VALIDATION_ERROR");
     }
+
+  });
+
+
+  it("debe dejar ganar a una sola de dos verificaciones en paralelo", async () => {
+
+    const { service, users } = crear();
+
+    await service.register(registro);
+
+    const [a, b] = await Promise.all([
+      service.verifyEmail(verificacion({ password: "ClaveUno12345" })),
+      service.verifyEmail(verificacion({ password: "ClaveDos12345" }))
+    ]);
+
+    expect([a.success, b.success].filter(Boolean)).toHaveLength(1);
+
+    const ganadora = a.success ? "ClaveUno12345" : "ClaveDos12345";
+    const perdedora = a.success ? "ClaveDos12345" : "ClaveUno12345";
+
+    expect((await service.login({ email: registro.email, password: ganadora })).success)
+      .toBe(true);
+    expect((await service.login({ email: registro.email, password: perdedora })).success)
+      .toBe(false);
+    expect(users.users[0].email_verified_at).not.toBeNull();
 
   });
 
@@ -210,7 +427,7 @@ describe("AuthService verificacion de cuenta", () => {
       .verification.generateCode = () => secuencia[n++];
 
     await service.register(registro);
-    await service.verifyEmail({ email: registro.email, code: "000000" });
+    await service.verifyEmail(verificacion({ code: "000000" }));
 
     reloj.ahora += 61_000;
 
@@ -220,34 +437,11 @@ describe("AuthService verificacion de cuenta", () => {
     expect(mailer.buzon).toHaveLength(2);
     expect([...codes.codes.values()][0].attempts).toBe(0);
 
-    const viejo = await service.verifyEmail({ email: registro.email, code: "111111" });
+    const viejo = await service.verifyEmail(verificacion({ code: "111111" }));
     expect(viejo.success).toBe(false);
 
-    const nuevo = await service.verifyEmail({ email: registro.email, code: "222222" });
+    const nuevo = await service.verifyEmail(verificacion({ code: "222222" }));
     expect(nuevo.success).toBe(true);
-
-  });
-
-
-  const cambioDeCorreo = {
-    email: registro.email,
-    password: registro.password,
-    nuevoEmail: "victima@test.com"
-  };
-
-
-  it("debe invalidar el codigo anterior al cambiar el correo aunque el nuevo no se emita", async () => {
-
-    const { service, users, codes, limits, reloj } = crear();
-
-    await service.register(registro);
-    limits.rows.set("send_global|global", { windowStart: reloj.ahora, count: 80 });
-
-    expect(await service.changeEmail(cambioDeCorreo)).toMatchObject({ error: "RATE_LIMITED" });
-    expect(codes.codes.size).toBe(0);
-    expect(await service.verifyEmail({ email: "victima@test.com", code: "123456" }))
-      .toMatchObject({ error: "INVALID_VERIFICATION_CODE" });
-    expect(users.users[0].email_verified_at).toBeNull();
 
   });
 
@@ -260,7 +454,7 @@ describe("AuthService verificacion de cuenta", () => {
     users.users[0].email = "victima@test.com";
 
     expect(codes.codes.size).toBe(1);
-    expect(await service.verifyEmail({ email: "victima@test.com", code: "123456" }))
+    expect(await service.verifyEmail(verificacion({ email: "victima@test.com" })))
       .toMatchObject({ error: "INVALID_VERIFICATION_CODE" });
     expect(users.users[0].email_verified_at).toBeNull();
 
@@ -273,14 +467,15 @@ describe("AuthService verificacion de cuenta", () => {
 
     await service.register(registro);
     const original = codes.completeVerification.bind(codes);
-    codes.completeVerification = async (userId, email) => {
+    codes.completeVerification = async (data) => {
       users.users[0].email = "victima@test.com";
-      return original(userId, email);
+      return original(data);
     };
 
-    expect(await service.verifyEmail({ email: registro.email, code: "123456" }))
+    expect(await service.verifyEmail(verificacion()))
       .toMatchObject({ error: "INVALID_VERIFICATION_CODE" });
     expect(users.users[0].email_verified_at).toBeNull();
+    expect(users.users[0].password_hash).toBeNull();
 
   });
 
@@ -292,7 +487,7 @@ describe("AuthService verificacion de cuenta", () => {
     await service.register(registro);
     codes.completeVerification = async () => false;
 
-    expect(await service.verifyEmail({ email: registro.email, code: "123456" }))
+    expect(await service.verifyEmail(verificacion()))
       .toMatchObject({ success: false, error: "INVALID_VERIFICATION_CODE" });
     expect(users.users[0].email_verified_at).toBeNull();
 
@@ -415,93 +610,21 @@ describe("AuthService verificacion de cuenta", () => {
   });
 
 
-  it("debe conservar el 409 si el correo ya esta verificado", async () => {
+  it("debe conservar el 409 sin cambios si el correo ya esta verificado", async () => {
 
-    const { service } = crear();
+    const { service, users } = crear();
 
     await service.register(registro);
-    await service.verifyEmail({ email: registro.email, code: "123456" });
+    await service.verifyEmail(verificacion());
 
-    const r = await service.register(registro);
+    const antes = JSON.stringify(users.users);
+    const r = await service.register({ ...registro, nombre: "Otro", password: "OtraClave123" });
 
     expect(r.success).toBe(false);
     if(!r.success){
       expect(r.error).toBe("EMAIL_ALREADY_REGISTERED");
     }
-
-  });
-
-
-  it("debe cambiar el correo de una cuenta sin verificar y enviar un codigo nuevo", async () => {
-
-    const { service, users, mailer } = crear();
-
-    await service.register(registro);
-
-    const r = await service.changeEmail({
-      email: registro.email,
-      password: registro.password,
-      nuevoEmail: "ana2@test.com"
-    });
-
-    expect(r.success).toBe(true);
-    expect(users.users[0].email).toBe("ana2@test.com");
-    expect(mailer.ultimo()?.to).toBe("ana2@test.com");
-
-  });
-
-
-  it("debe rechazar el cambio de correo con contrasena incorrecta o cuenta verificada", async () => {
-
-    const { service } = crear();
-
-    await service.register(registro);
-
-    const mal = await service.changeEmail({
-      email: registro.email,
-      password: "Incorrecta123",
-      nuevoEmail: "ana2@test.com"
-    });
-
-    expect(mal.success).toBe(false);
-    if(!mal.success){
-      expect(mal.error).toBe("INVALID_CREDENTIALS");
-    }
-
-    await service.verifyEmail({ email: registro.email, code: "123456" });
-
-    const verificada = await service.changeEmail({
-      email: registro.email,
-      password: registro.password,
-      nuevoEmail: "ana2@test.com"
-    });
-
-    expect(verificada.success).toBe(false);
-    if(!verificada.success){
-      expect(verificada.error).toBe("INVALID_CREDENTIALS");
-    }
-
-  });
-
-
-  it("debe rechazar el cambio de correo si el nuevo ya lo usa una cuenta verificada", async () => {
-
-    const { service } = crear();
-
-    await service.register({ ...registro, email: "otra@test.com" });
-    await service.verifyEmail({ email: "otra@test.com", code: "123456" });
-    await service.register(registro, { ip: "10.9.9.9" });
-
-    const r = await service.changeEmail({
-      email: registro.email,
-      password: registro.password,
-      nuevoEmail: "otra@test.com"
-    });
-
-    expect(r.success).toBe(false);
-    if(!r.success){
-      expect(r.error).toBe("EMAIL_ALREADY_REGISTERED");
-    }
+    expect(JSON.stringify(users.users)).toBe(antes);
 
   });
 
@@ -584,7 +707,7 @@ describe("AuthService verificacion de cuenta", () => {
 
     const { service } = crear();
 
-    const verify = await service.verifyEmail({ email: "nadie@test.com", code: "123456" });
+    const verify = await service.verifyEmail(verificacion({ email: "nadie@test.com" }));
 
     expect(verify.success).toBe(false);
     if(!verify.success){

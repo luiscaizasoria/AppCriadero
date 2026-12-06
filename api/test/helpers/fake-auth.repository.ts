@@ -62,10 +62,6 @@ export class FakeAuthRepository implements AuthRepository {
   }
 
 
-  /** Los fakes de codigos se apuntan aqui: espejo del borrado al cambiar de correo. */
-  alCambiarCorreo: Array<(userId: string) => void> = [];
-
-
   async linkGoogle(
     userId: string,
     email: string,
@@ -112,7 +108,7 @@ export class FakeAuthRepository implements AuthRepository {
     id: string;
     email: string;
     nombre: string;
-    passwordHash: string;
+    passwordHash: string | null;
     verified: boolean;
   }): Promise<void> {
 
@@ -138,19 +134,19 @@ export class FakeAuthRepository implements AuthRepository {
   }
 
 
-  async updateUnverifiedCredentials(
+  async updateUnverifiedName(
     userId: string,
-    nombre: string,
-    passwordHash: string
+    email: string,
+    nombre: string
   ): Promise<void> {
 
     const user = this.users.find(
-      x => x.id === userId && x.email_verified_at === null
+      x => x.id === userId && x.email === email && x.email_verified_at === null
     );
 
     if(user){
       user.nombre = nombre;
-      user.password_hash = passwordHash;
+      user.password_hash = null;
     }
 
   }
@@ -161,23 +157,6 @@ export class FakeAuthRepository implements AuthRepository {
     this.users = this.users.filter(
       x => !(x.id === userId && x.email_verified_at === null)
     );
-
-  }
-
-
-  async changeUnverifiedEmail(
-    userId: string,
-    email: string
-  ): Promise<void> {
-
-    const user = this.users.find(
-      x => x.id === userId && x.email_verified_at === null
-    );
-
-    if(user){
-      user.email = email;
-      this.alCambiarCorreo.forEach(borrar => borrar(userId));
-    }
 
   }
 

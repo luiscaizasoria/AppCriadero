@@ -92,7 +92,8 @@ describe("Google Sign-In D1 Local Integration", () => {
     });
     const verificada = await service.verifyEmail({
       email: "ana@gmail.com",
-      code: "123456"
+      code: "123456",
+      password: "Password123!"
     });
     expect(verificada.success).toBe(true);
     expect((await usuarios("ana@gmail.com"))?.email_verified_via).toBe("CODE");

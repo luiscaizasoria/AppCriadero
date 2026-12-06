@@ -367,11 +367,13 @@ describe("Recuperacion de contraseña D1 Local Integration", () => {
   it("debe verificar una cuenta sin verificar con la recuperacion", async () => {
 
     await registrar(true);
-    expect((await entrar(ANTERIOR)).cuerpo.error).toBe("EMAIL_NOT_VERIFIED");
+    expect((await entrar(ANTERIOR)).cuerpo.error).toBe("INVALID_CREDENTIALS");
+    expect((await filas("SELECT password_hash FROM users"))[0].password_hash).toBeNull();
 
     expect((await cambiar(await pedirCodigo())).status).toBe(200);
 
     expect((await entrar(NUEVA)).status).toBe(200);
+    expect((await entrar(ANTERIOR)).cuerpo.error).toBe("INVALID_CREDENTIALS");
     const [usuario] = await filas("SELECT * FROM users");
     expect(usuario.email_verified_at).not.toBeNull();
     expect(usuario.email_verified_via).toBe("CODE");
@@ -393,7 +395,7 @@ describe("Recuperacion de contraseña D1 Local Integration", () => {
 
     expect((await cambiar(verificacion)).cuerpo.error).toBe("INVALID_VERIFICATION_CODE");
     const mezclado = await pedir("/auth/verification/verify", {
-      body: { email: EMAIL, code: recuperacion }
+      body: { email: EMAIL, code: recuperacion, password: NUEVA }
     });
     expect(mezclado.cuerpo.error).toBe("INVALID_VERIFICATION_CODE");
     expect(await filas("SELECT * FROM email_verification_codes")).toHaveLength(1);
@@ -422,33 +424,21 @@ describe("Recuperacion de contraseña D1 Local Integration", () => {
   const VICTIMA = "victima@kikirikis.test";
 
 
-  function cambiarCorreo(){
-
-    return pedir("/auth/verification/change-email", {
-      body: { email: EMAIL, nuevoEmail: VICTIMA, password: ANTERIOR },
-      headers: CABECERA
-    });
-
-  }
-
-
-  it("debe impedir verificar un correo ajeno con un codigo de recuperacion tras cambiar el correo", async () => {
+  it("debe responder 404 en change-email porque la ruta se retiro", async () => {
 
     await registrar(true);
-    const code = await pedirCodigo();
 
-    expect((await cambiarCorreo()).status).toBe(200);
-    expect(await filas("SELECT * FROM password_reset_codes")).toHaveLength(0);
+    const res = await app.request(
+      "/api/v1/auth/verification/change-email",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...CABECERA },
+        body: JSON.stringify({ email: EMAIL, nuevoEmail: VICTIMA, password: ANTERIOR })
+      },
+      bindings(true)
+    );
 
-    const ataque = await cambiar(code, NUEVA, VICTIMA);
-
-    expect(ataque.status).toBe(400);
-    expect(ataque.cuerpo.error).toBe("INVALID_VERIFICATION_CODE");
-    expect(ataque.cuerpo.data).toBeUndefined();
-    const [usuario] = await filas("SELECT * FROM users");
-    expect(usuario.email).toBe(VICTIMA);
-    expect(usuario.email_verified_at).toBeNull();
-    expect(usuario.email_verified_via).toBeNull();
+    expect(res.status).toBe(404);
 
   });
 
@@ -491,51 +481,6 @@ describe("Recuperacion de contraseña D1 Local Integration", () => {
   });
 
 
-  it("debe rechazar el guardado si change-email se completa entre el intento y el guardado", async () => {
-
-    await registrar(true);
-    const code = await pedirCodigo();
-    const original = D1PasswordResetRepository.prototype.completeReset;
-
-    vi.spyOn(D1PasswordResetRepository.prototype, "completeReset")
-      .mockImplementation(async function(this: D1PasswordResetRepository, data){
-        expect((await cambiarCorreo()).status).toBe(200);
-        return original.call(this, data);
-      });
-
-    const res = await cambiar(code);
-
-    expect(res.cuerpo.error).toBe("INVALID_VERIFICATION_CODE");
-    const [usuario] = await filas("SELECT * FROM users");
-    expect(usuario.email).toBe(VICTIMA);
-    expect(usuario.email_verified_at).toBeNull();
-    expect(await filas("SELECT * FROM email_verification_codes")).toHaveLength(1);
-
-  });
-
-
-  it("debe borrar ambos codigos al cambiar el correo y conservarlos si la cuenta ya esta verificada", async () => {
-
-    await registrar(true);
-    await pedirCodigo();
-    const [usuario] = await filas("SELECT id FROM users");
-    const repositorio = new D1AuthRepository(db as never);
-
-    await repositorio.changeUnverifiedEmail(usuario.id as string, VICTIMA);
-
-    expect(await filas("SELECT * FROM password_reset_codes")).toHaveLength(0);
-    expect(await filas("SELECT * FROM email_verification_codes")).toHaveLength(0);
-
-    await pedirCodigo(VICTIMA);
-    await db.prepare("UPDATE users SET email_verified_at = CURRENT_TIMESTAMP").bind().run();
-    await repositorio.changeUnverifiedEmail(usuario.id as string, EMAIL);
-
-    expect((await filas("SELECT email FROM users"))[0].email).toBe(VICTIMA);
-    expect(await filas("SELECT * FROM password_reset_codes")).toHaveLength(1);
-
-  });
-
-
   it("debe no verificar ni vincular una cuenta con un correo que ya no es el suyo", async () => {
 
     await registrar(true);
@@ -544,7 +489,12 @@ describe("Recuperacion de contraseña D1 Local Integration", () => {
     const antes = await filas("SELECT * FROM users");
 
     expect(await new D1VerificationRepository(db as never)
-      .completeVerification(usuario.id as string, EMAIL)).toBe(false);
+      .completeVerification({
+        userId: usuario.id as string,
+        email: EMAIL,
+        passwordHash: "hash-de-prueba",
+        nombre: null
+      })).toBe(false);
     expect(await new D1AuthRepository(db as never)
       .linkGoogle(usuario.id as string, EMAIL, "google-sub-1")).toBe(false);
 

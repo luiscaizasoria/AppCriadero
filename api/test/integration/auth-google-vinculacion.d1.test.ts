@@ -188,7 +188,11 @@ describe("Google y formulario sobre la misma cuenta D1 Local Integration", () =>
     expect(registro.status).toBe(201);
 
     const verificado = await pedir("/auth/verification/verify", {
-      body: { email: "ana@gmail.com", code: registro.cuerpo.data.codigoPrueba }
+      body: {
+        email: "ana@gmail.com",
+        code: registro.cuerpo.data.codigoPrueba,
+        password: "Password123!"
+      }
     });
     expect(verificado.status).toBe(200);
     const id = verificado.cuerpo.data.user.id;
@@ -203,6 +207,40 @@ describe("Google y formulario sobre la misma cuenta D1 Local Integration", () =>
     expect(login.status).toBe(200);
     expect(login.cuerpo.data.user.id).toBe(id);
     expect(await filasUsuarios()).toHaveLength(1);
+
+  });
+
+
+  it("debe dejar verificada y sin contrasena una cuenta registrada sin verificar que entra con Google, y borrar su codigo", async () => {
+
+    const registro = await registrar("ana@gmail.com", true, {
+      "X-Verification-Test-Code": "bypass-de-prueba"
+    });
+    expect(registro.status).toBe(201);
+    expect((await filasUsuarios())[0].password_hash).toBeNull();
+
+    const conGoogle = await entrarConGoogle();
+    expect(conGoogle.status).toBe(200);
+
+    const usuarios = await filasUsuarios();
+    expect(usuarios).toHaveLength(1);
+    expect(usuarios[0].email_verified_at).not.toBeNull();
+    expect(usuarios[0].email_verified_via).toBe("GOOGLE");
+    expect(usuarios[0].password_hash).toBeNull();
+
+    // El codigo pendiente ya no sirve y la contrasena del formulario tampoco.
+    const verificar = await pedir("/auth/verification/verify", {
+      body: {
+        email: "ana@gmail.com",
+        code: registro.cuerpo.data.codigoPrueba,
+        password: "Password123!"
+      }
+    });
+    expect(verificar.cuerpo.error).toBe("INVALID_VERIFICATION_CODE");
+    const login = await pedir("/auth/login", {
+      body: { email: "ana@gmail.com", password: "Password123!" }
+    });
+    expect(login.cuerpo.error).toBe("INVALID_CREDENTIALS");
 
   });
 
@@ -223,7 +261,11 @@ describe("Google y formulario sobre la misma cuenta D1 Local Integration", () =>
 
     const sesion = verificado
       ? await pedir("/auth/verification/verify", {
-          body: { email: "ana@gmail.com", code: registro.cuerpo.data.codigoPrueba }
+          body: {
+            email: "ana@gmail.com",
+            code: registro.cuerpo.data.codigoPrueba,
+            password: "Password123!"
+          }
         })
       : registro;
     const token = sesion.cuerpo.data.accessToken;

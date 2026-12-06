@@ -24,9 +24,11 @@ export class FakeVerificationRepository implements VerificationRepository {
   codes = new Map<string, CodeRow>();
 
 
-  constructor(private users: FakeAuthRepository){
-    users.alCambiarCorreo.push((userId) => this.codes.delete(userId));
-  }
+  /** Los fakes de recuperacion se apuntan aqui: espejo del borrado al verificar. */
+  alVerificar: Array<(userId: string) => void> = [];
+
+
+  constructor(private users: FakeAuthRepository){}
 
 
   async upsertCode(data: {
@@ -45,15 +47,6 @@ export class FakeVerificationRepository implements VerificationRepository {
       expiresAt: data.expiresAt,
       attempts: 0
     });
-
-  }
-
-
-  async hasActiveCode(userId: string, now: number): Promise<boolean> {
-
-    const row = this.codes.get(userId);
-
-    return !!row && row.expiresAt > now;
 
   }
 
@@ -80,11 +73,16 @@ export class FakeVerificationRepository implements VerificationRepository {
   }
 
 
-  async completeVerification(userId: string, email: string): Promise<boolean> {
+  async completeVerification(data: {
+    userId: string;
+    email: string;
+    passwordHash: string;
+    nombre: string | null;
+  }): Promise<boolean> {
 
     // Espejo del SQL: nada cambia si la cuenta ya no tiene ese correo.
     const user = this.users.users.find(
-      x => x.id === userId && x.email === email
+      x => x.id === data.userId && x.email === data.email
     );
 
     if(!user){
@@ -94,11 +92,16 @@ export class FakeVerificationRepository implements VerificationRepository {
     const cambia = user.email_verified_at === null;
 
     if(cambia){
+      user.password_hash = data.passwordHash;
+      user.nombre = data.nombre ?? user.nombre;
       user.email_verified_at = "2026-01-01 00:00:00";
       user.email_verified_via = "CODE";
     }
 
-    this.codes.delete(userId);
+    if(user.email_verified_via === "CODE"){
+      this.codes.delete(data.userId);
+      this.alVerificar.forEach(borrar => borrar(data.userId));
+    }
 
     return cambia;
 

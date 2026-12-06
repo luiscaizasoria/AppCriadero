@@ -99,8 +99,8 @@ caso('debe rechazar un codigo erroneo con la misma respuesta que un correo inexi
 
 caso('no debe aceptar el codigo de una cuenta para cambiar la contrasena de otra', async () => {
     const previo = await login(U.email, U.password);
-    assert.equal(previo.status, 403, resumen(previo));
-    assert.equal(previo.error, 'EMAIL_NOT_VERIFIED');
+    assert.equal(previo.status, 401, resumen(previo));
+    assert.equal(previo.error, 'INVALID_CREDENTIALS');
     await pedirCodigo(U);
     // Coincidencia casual de dos codigos (1 entre un millon): no se puede comprobar.
     if (U.codigo === A.codigo) { console.log('      OMITIDO: los dos codigos coinciden'); return; }

@@ -452,6 +452,25 @@ describe("PasswordResetService cambiar contraseña", () => {
   });
 
 
+  it("debe dejar verificada con la contrasena nueva una cuenta sin verificar que no tiene hash", async () => {
+
+    const t = crearRecuperacion();
+    const user = t.agregarUsuario({
+      email_verified_at: null,
+      email_verified_via: null,
+      password_hash: null
+    });
+    await t.pedir();
+
+    expect(await t.service.resetPassword(cambio())).toMatchObject({ success: true });
+
+    expect(user.password_hash).toBe(`hash:${NUEVA}`);
+    expect(user.email_verified_at).not.toBeNull();
+    expect(user.email_verified_via).toBe("CODE");
+
+  });
+
+
   it("debe pasar el marcador NULL a CODE conservando la fecha de verificacion", async () => {
 
     const t = crearRecuperacion();
@@ -571,21 +590,6 @@ describe("PasswordResetService cambiar contraseña", () => {
       .toMatchObject({ error: "INVALID_VERIFICATION_CODE" });
     expect(t.hashes).toHaveLength(0);
     expect(user.password_hash).toBe("hash-anterior");
-
-  });
-
-
-  it("debe borrar los codigos al cambiar el correo de una cuenta sin verificar", async () => {
-
-    const t = crearRecuperacion();
-    const user = t.agregarUsuario({ email_verified_at: null });
-    await t.pedir();
-
-    await t.users.changeUnverifiedEmail(user.id, "victima@test.com");
-
-    expect(t.codes.codes.size).toBe(0);
-    expect(await t.service.resetPassword(cambio("123456", "victima@test.com")))
-      .toMatchObject({ error: "INVALID_VERIFICATION_CODE" });
 
   });
 

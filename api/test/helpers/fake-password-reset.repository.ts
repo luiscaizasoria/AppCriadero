@@ -22,7 +22,8 @@ export class FakePasswordResetRepository implements PasswordResetRepository {
     private users: FakeAuthRepository,
     private verification: FakeVerificationRepository
   ){
-    users.alCambiarCorreo.push((userId) => this.codes.delete(userId));
+    // Espejo del SQL: al verificar por codigo tambien se borran los de recuperacion.
+    verification.alVerificar.push((userId) => this.codes.delete(userId));
   }
 
 

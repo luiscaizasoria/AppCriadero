@@ -1,7 +1,10 @@
-# VERIFICAR CORREO: login con cuenta sin verificar -> "Verifica tu correo" -> codigo incorrecto -> codigo correcto -> "Tu criadero".
-# REQUISITOS: el Worker de pruebas debe tener EMAIL_VERIFICATION_REQUIRED=true y el secreto VERIFICATION_BYPASS_SECRET, y el
-# secreto debe estar en el entorno o en pruebas/.entorno.local del PC. Sin el secreto el flujo se OMITE (preparar.mjs sale con 4; no es fallo).
-# El ejecutor ya cablea '# SIN-VERIFICAR' (pasa '--sin-verificar' a preparar.mjs y -e CODIGO a maestro). Verde el 2026-11-24 con el secreto y la bandera ON; movido a completo/.
+# ESPERADO FALLAR (verificación de correo: el flujo entraba por el login y debe rediseñarse)
+# Motivo: el login de una cuenta sin verificar ahora responde 401 INVALID_CREDENTIALS (ya no 403 EMAIL_NOT_VERIFIED) y la
+# pantalla del codigo solo se alcanza desde el registro (que envia correo real). verify exige ademas la contrasena.
+# Para un flujo nuevo haria falta: registrarse por la UI con un correo @kikirikis.test y la cabecera X-Verification-Test-Code
+# (la app no la envia; habria que registrar por API con preparar.mjs --sin-verificar, que devuelva codigoPrueba, y abrir la
+# pantalla del codigo desde el registro por UI), o una via de prueba para la app. Hoy la UI no ofrece entrar a esa pantalla sin correo real.
+# REQUISITOS: el Worker de pruebas debe tener EMAIL_VERIFICATION_REQUIRED=true y el secreto VERIFICATION_BYPASS_SECRET.
 # SIN-VERIFICAR
 appId: host.exp.exponent
 tags:
@@ -27,7 +30,6 @@ tags:
     visible: "Verifica tu correo"
     timeout: 30000
 - takeScreenshot: verificar-pantalla
-# Codigo incorrecto
 - tapOn:
     id: "codigo-verificacion"
 - inputText: "000000"
@@ -38,7 +40,6 @@ tags:
     visible: ".*Código incorrecto o vencido.*"
     timeout: 20000
 - takeScreenshot: verificar-error
-# Codigo correcto
 - tapOn:
     id: "codigo-verificacion"
 - eraseText: 6

@@ -36,12 +36,45 @@ describe("HTTP Auth verificacion", () => {
 
   it("debe responder 400 VALIDATION_ERROR en verify con un codigo que no es de 6 digitos", async () => {
 
-    const response = await post("verification/verify", { email: "a@b.com", code: "12" });
+    const response = await post(
+      "verification/verify",
+      { email: "a@b.com", code: "12", password: "Password123!" }
+    );
 
     expect(response.status).toBe(400);
 
     const body = await response.json() as { error: string };
     expect(body.error).toBe("VALIDATION_ERROR");
+
+  });
+
+
+  it("debe responder 400 VALIDATION_ERROR en verify sin contrasena o con una corta", async () => {
+
+    const sin = await post("verification/verify", { email: "a@b.com", code: "123456" });
+    expect(sin.status).toBe(400);
+    expect(((await sin.json()) as { message: string }).message)
+      .toBe("Correo, código y contraseña son requeridos");
+
+    const corta = await post(
+      "verification/verify",
+      { email: "a@b.com", code: "123456", password: "corta" }
+    );
+    expect(corta.status).toBe(400);
+    expect(((await corta.json()) as { message: string }).message)
+      .toBe("La contraseña debe tener al menos 8 caracteres");
+
+  });
+
+
+  it("debe responder 404 en change-email porque la ruta se retiro", async () => {
+
+    const response = await post(
+      "verification/change-email",
+      { email: "a@b.com", password: "Password123!", nuevoEmail: "c@d.com" }
+    );
+
+    expect(response.status).toBe(404);
 
   });
 
@@ -57,7 +90,7 @@ describe("HTTP Auth verificacion", () => {
 
   it("debe responder 500 CONFIGURATION_ERROR en verify sin JWT_SECRET", async () => {
 
-    const response = await post("verification/verify", { email: "a@b.com", code: "123456" }, {});
+    const response = await post("verification/verify", { email: "a@b.com", code: "123456", password: "Password123!" }, {});
 
     expect(response.status).toBe(500);
 

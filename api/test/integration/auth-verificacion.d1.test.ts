@@ -19,6 +19,16 @@ const registro = {
   password: "Password123!"
 };
 
+/** Cuerpo de verificacion valido (codigo fijo "123456") con ajustes opcionales. */
+function ver(extra: Record<string, string> = {}){
+  return {
+    email: registro.email,
+    code: "123456",
+    password: registro.password,
+    ...extra
+  };
+}
+
 type Fila = Record<string, unknown> | null;
 
 let db: LocalD1Adapter;
@@ -130,15 +140,19 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
   });
 
 
-  it("ver-03 debe dar EMAIL_NOT_VERIFIED solo con contrasena correcta", async () => {
+  it("ver-03 debe dar INVALID_CREDENTIALS al entrar sin verificar, con cualquier contrasena", async () => {
 
     await service.register(registro);
+
+    // Registro con la bandera encendida: la cuenta no guarda contrasena.
+    expect((await usuario(registro.email))?.password_hash).toBeNull();
 
     const mal = await service.login({ email: registro.email, password: "Incorrecta123" });
     const bien = await service.login({ email: registro.email, password: registro.password });
 
     expect(!mal.success && mal.error).toBe("INVALID_CREDENTIALS");
-    expect(!bien.success && bien.error).toBe("EMAIL_NOT_VERIFIED");
+    expect(!bien.success && bien.error).toBe("INVALID_CREDENTIALS");
+    expect(bien).toEqual(mal);
 
   });
 
@@ -147,7 +161,7 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
 
     await service.register(registro);
 
-    const r = await service.verifyEmail({ email: registro.email, code: "123456" });
+    const r = await service.verifyEmail(ver());
 
     expect(r.success).toBe(true);
     if(r.success){
@@ -157,9 +171,169 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
     expect((await usuario(registro.email))?.email_verified_at).not.toBeNull();
     expect((await usuario(registro.email))?.email_verified_via).toBe("CODE");
     expect(await contar("email_verification_codes")).toBe(0);
+    expect((await usuario(registro.email))?.password_hash).not.toBeNull();
 
     const login = await service.login({ email: registro.email, password: registro.password });
     expect(login.success).toBe(true);
+
+  });
+
+
+  it("ver-04b debe verificar el correo del dueno tras el registro de un tercero y dejar su contrasena y su nombre", async () => {
+
+    // El tercero se registra con el correo ajeno y el dueno tambien despues.
+    await service.register({ ...registro, nombre: "Tercero", password: "Tercero12345" });
+    reloj.ahora += 61_000;
+    await service.register({ ...registro, nombre: "Dueno registro", password: "ClaveDueno123" });
+
+    expect(await contar("users")).toBe(1);
+    expect((await usuario(registro.email))?.password_hash).toBeNull();
+
+    const r = await service.verifyEmail(
+      ver({ password: "ClaveDueno123", nombre: "Nombre al verificar" })
+    );
+    expect(r.success).toBe(true);
+
+    const user = await usuario(registro.email);
+    expect(user?.nombre).toBe("Nombre al verificar");
+    expect(user?.email_verified_via).toBe("CODE");
+
+    const tercero = await service.login({ email: registro.email, password: "Tercero12345" });
+    expect(!tercero.success && tercero.error).toBe("INVALID_CREDENTIALS");
+
+    const dueno = await service.login({ email: registro.email, password: "ClaveDueno123" });
+    expect(dueno.success).toBe(true);
+
+  });
+
+
+  it("ver-04c debe pedir otro codigo con un reenvio tras el registro del tercero y dejar la contrasena del dueno", async () => {
+
+    await service.register({ ...registro, nombre: "Tercero", password: "Tercero12345" });
+    reloj.ahora += 61_000;
+    expect((await service.resendCode({ email: registro.email })).success).toBe(true);
+
+    expect((await service.verifyEmail(ver({ password: "ClaveDueno123" }))).success).toBe(true);
+
+    expect((await service.login({ email: registro.email, password: "Tercero12345" })).success)
+      .toBe(false);
+    expect((await service.login({ email: registro.email, password: "ClaveDueno123" })).success)
+      .toBe(true);
+
+  });
+
+
+  it("ver-04d debe conservar el nombre guardado si el nombre enviado al verificar viene vacio", async () => {
+
+    await service.register(registro);
+
+    expect((await service.verifyEmail(ver({ nombre: "   " }))).success).toBe(true);
+    expect((await usuario(registro.email))?.nombre).toBe("Ver");
+
+  });
+
+
+  it("ver-04e debe responder 400 sin gastar intento ni limite si falta la contrasena, es corta o el codigo esta mal formado", async () => {
+
+    await service.register(registro);
+
+    const limitesAntes = await contar("rate_limits");
+
+    const sin = await service.verifyEmail({ email: registro.email, code: "123456" } as never);
+    const corta = await service.verifyEmail(ver({ password: "corta12" }));
+    const malCodigo = await service.verifyEmail(ver({ code: "12ab" }));
+
+    expect(!sin.success && sin.error).toBe("VALIDATION_ERROR");
+    expect(!corta.success && corta.error).toBe("VALIDATION_ERROR");
+    expect(!malCodigo.success && malCodigo.error).toBe("VALIDATION_ERROR");
+
+    const fila = await db
+      .prepare("SELECT attempts FROM email_verification_codes")
+      .bind()
+      .first() as { attempts: number };
+    expect(fila.attempts).toBe(0);
+    expect(await contar("rate_limits")).toBe(limitesAntes);
+
+  });
+
+
+  it("ver-04f debe dejar ganar a una sola de dos verificaciones en paralelo y no mezclar contrasenas", async () => {
+
+    await service.register(registro);
+
+    const [a, b] = await Promise.all([
+      service.verifyEmail(ver({ password: "ClaveUno12345" })),
+      service.verifyEmail(ver({ password: "ClaveDos12345" }))
+    ]);
+
+    expect([a.success, b.success].filter(Boolean)).toHaveLength(1);
+
+    const ganadora = a.success ? "ClaveUno12345" : "ClaveDos12345";
+    const perdedora = a.success ? "ClaveDos12345" : "ClaveUno12345";
+
+    expect((await service.login({ email: registro.email, password: ganadora })).success)
+      .toBe(true);
+    expect((await service.login({ email: registro.email, password: perdedora })).success)
+      .toBe(false);
+    expect(await contar("email_verification_codes")).toBe(0);
+
+  });
+
+
+  it("ver-04g debe borrar tambien los codigos de recuperacion al verificar", async () => {
+
+    await service.register(registro);
+    const user = await usuario(registro.email);
+
+    await db.exec(`
+      INSERT INTO password_reset_codes (id, user_id, code_hash, salt, expires_at, sent_at)
+      VALUES ('pr-1', '${user!.id}', 'h', 's', ${reloj.ahora + 600_000}, ${reloj.ahora});
+    `);
+
+    expect((await service.verifyEmail(ver())).success).toBe(true);
+    expect(await contar("password_reset_codes")).toBe(0);
+
+  });
+
+
+  it("ver-04h debe devolver false sin cambiar nada si la cuenta ya esta verificada o si el correo no coincide", async () => {
+
+    const repo = new D1VerificationRepository(db as never);
+    const campos = async () => {
+      const u = await usuario(registro.email);
+      return {
+        password_hash: u?.password_hash,
+        nombre: u?.nombre,
+        email_verified_at: u?.email_verified_at,
+        email_verified_via: u?.email_verified_via
+      };
+    };
+
+    // Cuenta sin verificar y correo distinto.
+    await service.register(registro);
+    const id = (await usuario(registro.email))?.id as string;
+    const antesSinVerificar = await campos();
+
+    expect(await repo.completeVerification({
+      userId: id,
+      email: "otro@test.com",
+      passwordHash: "hash-ficticio-1",
+      nombre: "Nombre ficticio"
+    })).toBe(false);
+    expect(await campos()).toEqual(antesSinVerificar);
+
+    // Cuenta ya verificada.
+    expect((await service.verifyEmail(ver())).success).toBe(true);
+    const antesVerificada = await campos();
+    expect(antesVerificada.email_verified_at).not.toBeNull();
+
+    expect(await repo.completeVerification({
+      userId: id,
+      email: registro.email,
+      passwordHash: "hash-ficticio-2",
+      nombre: "Nombre ficticio"
+    })).toBe(false);
+    expect(await campos()).toEqual(antesVerificada);
 
   });
 
@@ -171,7 +345,7 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
     const errores: string[] = [];
 
     for(let i = 0; i < 5; i++){
-      const r = await service.verifyEmail({ email: registro.email, code: "999999" });
+      const r = await service.verifyEmail(ver({ code: "999999" }));
       errores.push(!r.success ? r.error : "ok");
     }
 
@@ -184,8 +358,9 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
       .first() as { attempts: number };
     expect(fila.attempts).toBe(5);
 
-    const correcto = await service.verifyEmail({ email: registro.email, code: "123456" });
+    const correcto = await service.verifyEmail(ver());
     expect(correcto.success).toBe(false);
+    expect((await usuario(registro.email))?.email_verified_at).toBeNull();
 
   });
 
@@ -196,7 +371,7 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
 
     reloj.ahora += 10 * 60 * 1000 + 1;
 
-    const r = await service.verifyEmail({ email: registro.email, code: "123456" });
+    const r = await service.verifyEmail(ver());
 
     expect(!r.success && r.error).toBe("INVALID_VERIFICATION_CODE");
 
@@ -206,7 +381,7 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
   it("ver-07 debe reemplazar el codigo al reenviar, con un solo codigo activo e intentos en 0", async () => {
 
     await service.register(registro);
-    await service.verifyEmail({ email: registro.email, code: "000000" });
+    await service.verifyEmail(ver({ code: "000000" }));
 
     const antes = await db
       .prepare("SELECT code_hash, salt FROM email_verification_codes")
@@ -311,52 +486,63 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
     expect((await usuario(registro.email))?.nombre).toBe("Nombre Nuevo");
     expect(mailer.buzon).toHaveLength(2);
 
+    // Un registro repetido no deja contrasena: ni la nueva ni la anterior entran.
+    expect((await usuario(registro.email))?.password_hash).toBeNull();
     const login = await service.login({ email: registro.email, password: "ClaveNueva123" });
-    expect(!login.success && login.error).toBe("EMAIL_NOT_VERIFIED");
+    expect(!login.success && login.error).toBe("INVALID_CREDENTIALS");
 
-    await service.verifyEmail({ email: registro.email, code: "123456" });
+    await service.verifyEmail(ver({ password: "ClaveNueva123" }));
 
-    const dup = await service.register(registro);
+    const antes = JSON.stringify(await usuario(registro.email));
+    const dup = await service.register({ ...registro, nombre: "Otro", password: "Otra123456" });
     expect(!dup.success && dup.error).toBe("EMAIL_ALREADY_REGISTERED");
+    expect(JSON.stringify(await usuario(registro.email))).toBe(antes);
 
   });
 
 
-  it("ver-11 debe cambiar el correo con contrasena y rechazar los casos invalidos", async () => {
+  it("ver-10b debe limpiar un hash antiguo de una cuenta sin verificar en un registro repetido", async () => {
 
     await service.register(registro);
+    await db.exec(`UPDATE users SET password_hash = 'pbkdf2_sha256$100000$x$y' WHERE email = '${registro.email}'`);
+    reloj.ahora += 61_000;
 
-    const mal = await service.changeEmail({
-      email: registro.email, password: "Incorrecta123", nuevoEmail: "nuevo@test.com"
-    });
-    expect(!mal.success && mal.error).toBe("INVALID_CREDENTIALS");
+    expect((await service.register(registro)).success).toBe(true);
+    expect((await usuario(registro.email))?.password_hash).toBeNull();
 
-    // Correo en uso por una cuenta verificada.
-    await service.register({ ...registro, email: "otra@test.com" }, { ip: "192.0.2.1" });
-    await service.verifyEmail({ email: "otra@test.com", code: "123456" });
+  });
 
-    const enUso = await service.changeEmail({
-      email: registro.email, password: registro.password, nuevoEmail: "otra@test.com"
-    });
-    expect(!enUso.success && enUso.error).toBe("EMAIL_ALREADY_REGISTERED");
 
-    // Un correo ocupado por una cuenta sin verificar se libera.
-    await service.register({ ...registro, email: "libre@test.com" }, { ip: "192.0.2.2" });
+  it("ver-10c debe responder 404 en change-email porque la ruta se retiro", async () => {
 
-    const ok = await service.changeEmail({
-      email: registro.email, password: registro.password, nuevoEmail: "libre@test.com"
-    });
-    expect(ok.success).toBe(true);
-    expect(await usuario(registro.email)).toBeNull();
-    expect(await usuario("libre@test.com")).not.toBeNull();
-    expect(mailer.ultimo()?.to).toBe("libre@test.com");
+    const app = createApp({ authRouter });
 
-    // Cuenta verificada: no se puede cambiar por aqui.
-    await service.verifyEmail({ email: "libre@test.com", code: "123456" });
-    const verificada = await service.changeEmail({
-      email: "libre@test.com", password: registro.password, nuevoEmail: "otro@test.com"
-    });
-    expect(!verificada.success && verificada.error).toBe("INVALID_CREDENTIALS");
+    const response = await app.request(
+      "/api/v1/auth/verification/change-email",
+      {
+        method: "POST",
+        body: JSON.stringify({ email: registro.email, password: registro.password, nuevoEmail: "n@test.com" }),
+        headers: { "Content-Type": "application/json" }
+      },
+      { DB: db, JWT_SECRET: jwtSecret, EMAIL_VERIFICATION_REQUIRED: "true" } as never
+    );
+
+    expect(response.status).toBe(404);
+
+  });
+
+
+  it("ver-11 debe registrar sin guardar hash ni cuenta verificada con la bandera encendida, y con hash con el modo verified", async () => {
+
+    await service.register(registro);
+    const sinVerificar = await usuario(registro.email);
+    expect(sinVerificar?.password_hash).toBeNull();
+    expect(sinVerificar?.email_verified_at).toBeNull();
+
+    await service.register({ ...registro, email: "v@test.com" }, { bypass: "verified" });
+    const verificada = await usuario("v@test.com");
+    expect(verificada?.password_hash).not.toBeNull();
+    expect(verificada?.email_verified_at).not.toBeNull();
 
   });
 
@@ -479,7 +665,11 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
       "/api/v1/auth/verification/verify",
       {
         method: "POST",
-        body: JSON.stringify({ email: "b2@test.com", code: cuerpo2.data.codigoPrueba }),
+        body: JSON.stringify({
+          email: "b2@test.com",
+          code: cuerpo2.data.codigoPrueba,
+          password: registro.password
+        }),
         headers: { "Content-Type": "application/json" }
       },
       { DB: db, JWT_SECRET: jwtSecret } as never
@@ -557,10 +747,10 @@ describe("Verificacion de cuenta D1 Local Integration", () => {
   it("ver-18 debe dar la misma respuesta de verify y resend para un correo inexistente que para uno sin codigo", async () => {
 
     await service.register(registro);
-    await service.verifyEmail({ email: registro.email, code: "123456" });
+    await service.verifyEmail(ver());
 
-    const verificado = await service.verifyEmail({ email: registro.email, code: "123456" });
-    const inexistente = await service.verifyEmail({ email: "nadie@test.com", code: "123456" });
+    const verificado = await service.verifyEmail(ver());
+    const inexistente = await service.verifyEmail(ver({ email: "nadie@test.com" }));
 
     expect(verificado).toEqual(inexistente);
 
