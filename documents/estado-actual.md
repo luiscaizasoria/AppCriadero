@@ -1,12 +1,12 @@
 # Estado actual (resumen de sesión)
 
-Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-12-05.
+Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-12-06.
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; remoto en `dd11ada` (push aprobado y hecho 2026-12-05). Commit local sin push: `988a688` (textos de la introducción). No se empuja sin aprobación. Sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; remoto en `1a38416` (push aprobado y hecho 2026-12-06). Encima hay commits locales de documentación de fotos (`4b7cbb0` y el de las mediciones), sin push. No se empuja sin aprobación. Sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas ya lleva `b889c54` (desplegado 2026-12-05); dev y producción sin tocar.
-- En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y `wrangler tail --env test`. El emulador se reinició en frío (2026-12-05) y funciona. Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
+- En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y un Metro anterior en el 8091. Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
 ## Cambios recientes (en remoto, 2026-11-16 a 2026-11-27)
 
@@ -32,15 +32,18 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Textos ajustados por el usuario (`988a688`): fila de Más «Tu guía para empezar con tu criadero» (fija; sin leer el estado) y recorrido 3 «con tu misma cuenta» con los seis datos del criadero.
 - Onboarding sin uso (3 endpoints y `criaderos.onboarding_completado`): se deja como está; **pendiente de limpieza antes de publicar**.
 
-## Fotos en R2 (2026-12-05, borrador)
+## Fotos en R2 (2026-12-06, diseño cerrado, sin implementar)
 
-- Spec `documents/specs/fotos-r2.md`, sin implementar: solo ave y evolución tienen foto en V1; hoy `foto_r2_key` guarda la ruta local. Recomendado: reducir en el teléfono (1024 px, JPEG, 150-300 KB), subir por el Worker y leer con URL prefirmada; migración `0015` aditiva (tabla `fotos`). Sin comprobar si R2 exige método de pago (el usuario debe mirarlo en el panel de Cloudflare). El encargo llegó cortado: la spec anota lo supuesto («todo en el plan gratis, sin gasto»).
+- Spec `documents/specs/fotos-r2.md` con las 12 decisiones cerradas: R2 con tarjeta, topes y alerta de 1 USD; bucket privado `micriadero-fotos-test`; subida por el Worker; lectura con enlace firmado y caché local (`file://`) por cuenta; 1024 px JPEG 0,7 (tope 1 MB); sin miniaturas; 100 MB por criadero, 60 subidas/h, freno al 80 % de 10 GB; borrar la anterior al reemplazar; si firmar por tandas no basta, preguntar.
+- **Medido:** CPU en el Worker de pruebas de subir (250 KB y 1 MB) y firmar 20 enlaces ≤1 ms (50 enlaces ≤2 ms). Memoria en emulador, 50 aves: local 1024 px 214 MiB, 256 px 211, sin fotos 202, por `http` 264. **Estimado:** descarga y presupuesto del plan.
+- Prototipo retirado: ruta temporal fuera, Worker de pruebas redesplegado sin ella (404), `wrangler.jsonc` como estaba y bucket vacío. Para volver a añadir el binding, en `env.test`: `"r2_buckets": [{ "binding": "FOTOS", "bucket_name": "micriadero-fotos-test" }]`.
+- Abierto antes de implementar: P-1 (borrado frente a fotos del historial), P-2 (primera carga sin tocar pantallas), P-3 (aviso si un tope rechaza) y el token R2 de solo lectura como secreto para firmar.
 
 ## Decisiones del usuario (vigentes)
 
 - **Todo gratis** (Workers Free; CPU de registro, login y `reset` como riesgo aceptado). **Sin dominio:** Gmail SMTP (spam; 80/día; la app avisa).
 - **Prueba cerrada de Play** al terminar el desarrollo (12 testers, 14 días).
-- **Orden:** 1) recuperación de contraseña; 2) introducción para usuarios nuevos; 3) fotos en R2 antes de producción; 4) ficha de Play en paralelo; 5) Google fuera del modo Testing; 6) ambientes y despliegue. Por comprobar: si R2 exige método de pago.
+- **Orden:** 1) recuperación de contraseña; 2) introducción para usuarios nuevos; 3) fotos en R2 antes de producción; 4) ficha de Play en paralelo; 5) Google fuera del modo Testing; 6) ambientes y despliegue. R2 ya activado (tarjeta y alerta de gasto).
 
 ## Módulos hechos (migraciones `0001`–`0014`; siguiente `0015`)
 
@@ -53,10 +56,11 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 | Genealogía, ciclo de vida (sin migración) | `GenealogiaRepository`, `CicloVidaRepository` | sí (`80`, `81`) | no |
 | Bajas (`0010`) y finanzas (`0011`) | `BajaAveRepository`, `FinanzasRepository` | sí (`90`, `91`, `95`, `96`) | no |
 | Clientes, Reportes, Alertas, Inicio (solo lectura) | repositorios `.api.js` | sí (`98`, `97`, `99`, `94`) | no |
+| Introducción para usuarios nuevos (solo app, sin API) | pantallas y almacén local | smoke VERDE; flujos `94`, `100`, `86`, `103`-`105` PASO | no (puntos 35-50) |
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** (1) el usuario responde las decisiones de `documents/specs/fotos-r2.md` (no se implementa nada hasta entonces); (2) aprobar el push de `988a688` y de los commits nuevos de documentación; (3) la prueba conjunta en el teléfono (puntos 20-50 de `documents/ux/pendiente-en-telefono.md`; esperar 1 hora tras `/probar datos`; CPU con envíos reales).
+**Siguiente paso exacto:** (1) el usuario responde P-1, P-2 y P-3 de `documents/specs/fotos-r2.md` y decide sobre el token R2 de solo lectura; (2) aprueba el push; (3) plan de implementación de fotos; (4) prueba conjunta en el teléfono (puntos 20-50 de `documents/ux/pendiente-en-telefono.md`).
 
 1. Pendiente antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts` al crear el entorno de producción); limpiar el onboarding sin uso (endpoints y `onboarding_completado`).
 2. Flujo Maestro nuevo para la verificación (`102` está en `esperado-fallar/`); código erróneo y bloqueo; puntos 1-19 y fase 6.
@@ -66,7 +70,8 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 - Cloudflare 7403 en `--remote`: reintentar; si persiste, `wrangler logout` y `wrangler login`. `/probar completo` puede colgar emulador o `adb` (ver `pruebas/README.md`). Google `DEVELOPER_ERROR` (10): huella o paquete mal registrados en el cliente Android.
 - Dos `/probar datos` en una hora dan 429 (`register_ip` 5/h); Vitest con la unidad en minúscula falla (usar Node 22). Auth: `/auth/me` pendiente; token de 60 min sin refresh; `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo.
-- Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran «Reintentar» ante fallo de red. Bajas: V1 no libera la jaula (replicado). Huevos: concurrencia sin probar. Salud: «Guardar diagnóstico» sin `disabled`. Fotos: R2 sin hacer.
+- Emulador: `/probar completo` puede colgar el emulador; reinicio en frío solo con autorización (2026-12-05). Introducción: `/probar completo` entero y teléfono sin ejecutar.
+- Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran «Reintentar» ante fallo de red. Bajas: V1 no libera la jaula (replicado). Huevos: concurrencia sin probar. Salud: «Guardar diagnóstico» sin `disabled`. Fotos: R2 sin implementar.
 
 ## Excepciones aprobadas a pantallas V1 (siete)
 

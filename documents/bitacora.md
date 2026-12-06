@@ -2,6 +2,22 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-06 sesión 1
+- Hecho: push aprobado de `988a688`, `619d3e1` y `1a38416` (local = remoto, sin secretos). Spec de fotos con las 12 decisiones cerradas (`4b7cbb0`).
+- Decisiones (usuario): R2 con tarjeta y alerta de 1 USD; subida por el Worker; enlace firmado más caché local; 1024 px JPEG 0,7; sin miniaturas salvo que la medición salga mal; topes 100 MB por criadero y 60/h. Detalle en la spec.
+- Medido (Worker de pruebas): CPU de subida y de firma de 1 a 20 enlaces ≤1 ms; 50 enlaces ≤2 ms. Medido (emulador, 50 aves): 1024 px local 214 MiB, 256 px 211, sin fotos 202, `http` 264. Estimado: descarga y presupuesto.
+- Limpieza: prototipo sin commit retirado, Worker de pruebas redesplegado, `wrangler.jsonc` sin cambios, bucket vacío. Medición de memoria en el 8093 (el 8091 estaba ocupado).
+- Pendiente: P-1 a P-3 de la spec; token R2 de solo lectura (no creado); aprobar el push; teléfono.
+- Próximo paso exacto: el usuario responde P-1 a P-3 y decide el token; luego, plan de implementación.
+
+## 2026-12-05 sesión 4
+- Hecho (cierre; comprobado con git): commits locales sin push `988a688`, `619d3e1` (borrador `fotos-r2.md`, que la sesión 3 no listaba) y `1a38416` (emulador en verde y limpieza pendiente del onboarding). Remoto en `dd11ada`; local con 3 commits de ventaja.
+- Hecho: las ediciones de las tres pantallas V1 de la excepción (Inicio, Más y su pila) las aplicó el orquestador, porque el guardia bloquea a los subagentes.
+- Pruebas finales (Node 24): typecheck OK; unitarias y HTTP 626/626; integración 261/261; bundle de Android HTTP 200. Sin `/probar datos` nuevo en esta sesión (último 134/134, sesión 1).
+- Incidencia: el encargo de fotos llegó cortado tras «sin…»; se supuso «todo en el plan gratis, sin gasto» (lo anota la spec). Por confirmar: qué faltaba, y si R2 exige método de pago (lo debe mirar el usuario en el panel de Cloudflare).
+- Pendiente: aprobar el push de `988a688`, `619d3e1` y `1a38416`; responder las 12 decisiones de `fotos-r2.md`; `/probar completo` entero y teléfono (puntos 35-50 de `documents/ux/pendiente-en-telefono.md`, esperar 1 hora tras `/probar datos` por el límite de registros); antes de publicar, `EMAIL_VERIFICATION_REQUIRED` en `true` en producción con su test y la limpieza del onboarding.
+- Próximo paso exacto: el usuario responde las decisiones de `documents/specs/fotos-r2.md`, dice qué faltaba tras «sin» y aprueba el push de los tres commits; después, la prueba conjunta en el teléfono.
+
 ## 2026-12-05 sesión 3
 - Hecho: push aprobado y hecho (remoto en `dd11ada`, commits `84280ad`…`dd11ada`). Commit local sin push: `988a688` (textos de la fila de Más y del recorrido 3).
 - Emulador (reinicio en frío de `emulator-5554` autorizado; Metro en 8091): `/probar smoke` VERDE (110 s); flujos `94`, `100`, `86`, `103`, `104`, `105` PASO, 0 regresiones. El riesgo de la tarjeta lenta no se confirmó.
