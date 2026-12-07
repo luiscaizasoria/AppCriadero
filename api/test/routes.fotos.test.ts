@@ -127,7 +127,11 @@ describe("HTTP Fotos", () => {
     const r = await subir({ cuerpo: foto, cabeceras: { "Content-Length": String(foto.byteLength) } });
 
     expect(r.status).toBe(200);
-    expect(bucket.objetos.get(CLAVE)).toEqual(foto);
+
+    // Buffer.equals: toEqual recorre byte a byte y con 300 000 supera el tiempo límite.
+    const guardada = bucket.objetos.get(CLAVE);
+    expect(guardada).toBeInstanceOf(Uint8Array);
+    expect(Buffer.from(guardada!).equals(Buffer.from(foto))).toBe(true);
 
   });
 
