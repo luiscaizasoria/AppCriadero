@@ -121,6 +121,17 @@ describe("HTTP Fotos", () => {
   });
 
 
+  it("debe leer de una vez cuando el tamaño declarado es válido y conservar los mismos bytes", async () => {
+
+    const foto = jpeg(300_000);
+    const r = await subir({ cuerpo: foto, cabeceras: { "Content-Length": String(foto.byteLength) } });
+
+    expect(r.status).toBe(200);
+    expect(bucket.objetos.get(CLAVE)).toEqual(foto);
+
+  });
+
+
   it("debe rechazar con 400 lo que no es JPEG y lo que supera 1 MB, aunque la cabecera mienta", async () => {
 
     const noJpeg = await subir({ cuerpo: new Uint8Array([1, 2, 3]) });

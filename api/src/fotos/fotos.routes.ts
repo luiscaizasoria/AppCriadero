@@ -30,6 +30,15 @@ function statusDeError(error: string): 400 | 404 | 409 | 429 | 500 | 503 {
 async function leerCuerpo(request: Request, maximo: number): Promise<Uint8Array | null> {
   if (!request.body) return new Uint8Array(0);
 
+  // Con un tamano declarado valido se lee de una vez: recorrer los trozos y
+  // copiarlos cuesta CPU. Los bytes reales se vuelven a contar.
+  const declarado = Number(request.headers.get('Content-Length'));
+
+  if (declarado > 0 && declarado <= maximo) {
+    const completo = new Uint8Array(await request.arrayBuffer());
+    return completo.byteLength > maximo ? null : completo;
+  }
+
   const lector = request.body.getReader();
   const trozos: Uint8Array[] = [];
   let total = 0;
