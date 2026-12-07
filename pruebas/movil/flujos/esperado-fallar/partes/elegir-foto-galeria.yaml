@@ -1,0 +1,27 @@
+# SIN EJECUTAR (2026-12-06). Subflujo (no lo lanza el ejecutor: solo lista los .yaml directos de la carpeta).
+# Pulsa "Galería" y elige la imagen MAS RECIENTE del emulador (la que el flujo anadio con addMedia).
+# NO FIABLE: el selector de fotos y el recorte son del sistema, no de la app. Las descripciones
+# ("Photo taken on ..."), el aviso de permiso y el boton de recorte dependen de la version de Android y del
+# idioma del emulador (se asume ingles o espanol). Hay que verificarlos con "maestro hierarchy" al ejecutar.
+appId: host.exp.exponent
+---
+- scrollUntilVisible:
+    element: ".*Galería.*"
+- tapOn: ".*Galería.*"
+- tapOn:
+    text: "(Allow all|Allow|Permitir todo|Permitir)"
+    optional: true
+- extendedWaitUntil:
+    visible: "(Photo taken on.*|Foto tomada.*)"
+    timeout: 20000
+- tapOn:
+    text: "(Photo taken on.*|Foto tomada.*)"
+    index: 0
+# Recorte cuadrado (allowsEditing de ImageService).
+- extendedWaitUntil:
+    visible: "(CROP|Crop|RECORTAR|Recortar)"
+    timeout: 20000
+- tapOn: "(CROP|Crop|RECORTAR|Recortar)"
+- extendedWaitUntil:
+    visible: ".*Galería.*"
+    timeout: 20000

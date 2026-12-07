@@ -1,0 +1,113 @@
+# SEMILLA: --aves=AV-F:MACHO
+# ESPERADO FALLAR (fotos)
+# SIN EJECUTAR (2026-12-06).
+# Requiere: fase de la app de fotos implementada; build nuevo con expo-image-manipulator (o Expo Go SDK 57 si
+# sirve); galeria con una imagen anadida con addMedia; selector del sistema NO fiable
+# (ver partes/elegir-foto-galeria); SECRETOS R2 en el Worker de pruebas para la descarga (R2_ACCOUNT_ID,
+# R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY).
+# FOTOS: (1) cerrar sesion y volver a entrar: segun la spec NO se borra la cache, la foto sale del archivo local;
+# (2) para forzar la DESCARGA se borran los datos de la app (clearState, en lib/entrar) y se entra de nuevo.
+# La subida no tiene indicador visible: antes de borrar se espera un tiempo fijo (15 s); si sigue pendiente,
+# la foto se pierde y el flujo falla.
+appId: host.exp.exponent
+tags:
+  - completo
+  - esperado-fallar
+  - fotos
+---
+- addMedia:
+    - "../../../../assets/icon.png"
+- runFlow:
+    file: ../lib/entrar.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      CRIADERO: ${CRIADERO}
+- tapOn:
+    point: "50%,96%"
+- extendedWaitUntil:
+    visible: ".*AV-F.*"
+    timeout: 20000
+- tapOn: ".*AV-F.*"
+- scrollUntilVisible:
+    element: ".*Editar"
+- tapOn: ".*Editar"
+- extendedWaitUntil:
+    visible: "Sin fotografía"
+    timeout: 20000
+- runFlow: partes/elegir-foto-galeria.yaml
+- scrollUntilVisible:
+    element: ".*Guardar cambios.*"
+- tapOn: ".*Guardar cambios.*"
+- extendedWaitUntil:
+    visible: ".*fueron actualizados correctamente.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Información del ave.*"
+    timeout: 30000
+- takeScreenshot: foto-antes-de-salir
+# Pausa fija para que termine la subida (el texto no existe).
+- extendedWaitUntil:
+    visible: "PAUSA-SUBIDA-FOTO"
+    timeout: 15000
+    optional: true
+# 1) Cerrar sesion y volver a entrar (con cache).
+- tapOn:
+    id: "tab-mas"
+- scrollUntilVisible:
+    element: ".*Cerrar sesión.*"
+- tapOn: ".*Cerrar sesión.*"
+- tapOn:
+    text: "Cerrar sesión"
+    index: 1
+- extendedWaitUntil:
+    visible: "Iniciar sesi.n"
+    timeout: 20000
+- runFlow:
+    file: ../lib/iniciar-sesion.yaml
+    env:
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      CRIADERO: ${CRIADERO}
+- tapOn:
+    point: "50%,96%"
+- extendedWaitUntil:
+    visible: ".*AV-F.*"
+    timeout: 30000
+- takeScreenshot: foto-con-cache-lista
+- tapOn: ".*AV-F.*"
+- scrollUntilVisible:
+    element: ".*Editar"
+- tapOn: ".*Editar"
+- extendedWaitUntil:
+    visible: "Fotografía"
+    timeout: 20000
+- assertNotVisible: "Sin fotografía"
+# 2) Datos de la app borrados: la foto tiene que descargarse de R2.
+- runFlow:
+    file: ../lib/entrar.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      CRIADERO: ${CRIADERO}
+- tapOn:
+    point: "50%,96%"
+- extendedWaitUntil:
+    visible: ".*AV-F.*"
+    timeout: 30000
+- takeScreenshot: foto-descargada-lista
+- tapOn: ".*AV-F.*"
+- extendedWaitUntil:
+    visible: ".*Información del ave.*"
+    timeout: 30000
+- takeScreenshot: foto-descargada-ficha
+- scrollUntilVisible:
+    element: ".*Editar"
+- tapOn: ".*Editar"
+- extendedWaitUntil:
+    visible: "Fotografía"
+    timeout: 30000
+- assertNotVisible: "Sin fotografía"
+- takeScreenshot: foto-descargada-editar

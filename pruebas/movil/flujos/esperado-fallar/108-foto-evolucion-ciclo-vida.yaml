@@ -1,0 +1,59 @@
+# SEMILLA: --aves=AV-F:MACHO
+# ESPERADO FALLAR (fotos)
+# SIN EJECUTAR (2026-12-06).
+# Requiere: fase de la app de fotos implementada; build nuevo con expo-image-manipulator (o Expo Go SDK 57 si
+# sirve); galeria con una imagen anadida con addMedia; selector del sistema NO fiable
+# (ver partes/elegir-foto-galeria). Secretos R2: no deberian hacer falta (cache local).
+# FOTOS: evolucion con foto; el ciclo de vida muestra "Fotografía actualizada." y la imagen del evento
+# (la imagen solo se comprueba por captura).
+appId: host.exp.exponent
+tags:
+  - completo
+  - esperado-fallar
+  - fotos
+---
+- addMedia:
+    - "../../../../assets/icon.png"
+- runFlow:
+    file: ../lib/entrar.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      CRIADERO: ${CRIADERO}
+- tapOn:
+    point: "50%,96%"
+- extendedWaitUntil:
+    visible: ".*AV-F.*"
+    timeout: 20000
+- tapOn: ".*AV-F.*"
+- scrollUntilVisible:
+    element: ".*Evolución"
+- tapOn: ".*Evolución"
+- extendedWaitUntil:
+    visible: "Evolución de AV-F"
+    timeout: 20000
+- assertVisible: "Sin fotografía"
+- runFlow: partes/elegir-foto-galeria.yaml
+- assertNotVisible: "Sin fotografía"
+- takeScreenshot: foto-evolucion-formulario
+- tapOn: ".*Guardar evolución.*"
+- extendedWaitUntil:
+    visible: "Evolución registrada"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Información del ave.*"
+    timeout: 30000
+- takeScreenshot: foto-evolucion-ficha
+- scrollUntilVisible:
+    element: ".*Ciclo de vida"
+- tapOn: ".*Ciclo de vida"
+- extendedWaitUntil:
+    visible: ".*Línea de tiempo.*"
+    timeout: 30000
+- takeScreenshot: foto-ciclo-vida-cabecera
+- scrollUntilVisible:
+    element: ".*Fotografía actualizada.*"
+- assertNotVisible: ".*No fue posible cargar el ciclo de vida del ave.*"
+- scroll
+- takeScreenshot: foto-ciclo-vida-evento

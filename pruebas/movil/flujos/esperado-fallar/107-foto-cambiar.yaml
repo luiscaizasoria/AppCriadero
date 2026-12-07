@@ -1,0 +1,76 @@
+# SEMILLA: --aves=AV-F:MACHO
+# ESPERADO FALLAR (fotos)
+# SIN EJECUTAR (2026-12-06).
+# Requiere: fase de la app de fotos implementada; build nuevo con expo-image-manipulator (o Expo Go SDK 57 si
+# sirve); galeria con imagenes anadidas con addMedia (dos distintas); selector del sistema NO fiable
+# (ver partes/elegir-foto-galeria). Secretos R2: no deberian hacer falta (cache local).
+# FOTOS: poner una foto a un ave sin foto y despues cambiarla por otra.
+# Que la foto es la SEGUNDA no se puede comprobar por texto: comparar las capturas foto-primera y foto-segunda.
+appId: host.exp.exponent
+tags:
+  - completo
+  - esperado-fallar
+  - fotos
+---
+- addMedia:
+    - "../../../../assets/icon.png"
+- runFlow:
+    file: ../lib/entrar.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      CRIADERO: ${CRIADERO}
+- tapOn:
+    point: "50%,96%"
+- extendedWaitUntil:
+    visible: ".*AV-F.*"
+    timeout: 20000
+- tapOn: ".*AV-F.*"
+- scrollUntilVisible:
+    element: ".*Editar"
+- tapOn: ".*Editar"
+- extendedWaitUntil:
+    visible: "Sin fotografía"
+    timeout: 20000
+- runFlow: partes/elegir-foto-galeria.yaml
+- assertNotVisible: "Sin fotografía"
+- scrollUntilVisible:
+    element: ".*Guardar cambios.*"
+- tapOn: ".*Guardar cambios.*"
+- extendedWaitUntil:
+    visible: ".*fueron actualizados correctamente.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Información del ave.*"
+    timeout: 30000
+- takeScreenshot: foto-primera
+# Segunda imagen (queda como la mas reciente de la galeria).
+- addMedia:
+    - "../../../../assets/android-icon-background.png"
+- scrollUntilVisible:
+    element: ".*Editar"
+- tapOn: ".*Editar"
+- extendedWaitUntil:
+    visible: "Fotografía"
+    timeout: 20000
+- assertNotVisible: "Sin fotografía"
+- runFlow: partes/elegir-foto-galeria.yaml
+- scrollUntilVisible:
+    element: ".*Guardar cambios.*"
+- tapOn: ".*Guardar cambios.*"
+- extendedWaitUntil:
+    visible: ".*fueron actualizados correctamente.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Información del ave.*"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "AV-F"
+    direction: UP
+- takeScreenshot: foto-segunda
+- pressKey: back
+- extendedWaitUntil:
+    visible: ".*AV-F.*"
+    timeout: 20000
+- takeScreenshot: foto-segunda-lista

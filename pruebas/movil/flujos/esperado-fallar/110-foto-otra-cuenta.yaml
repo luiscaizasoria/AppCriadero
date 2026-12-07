@@ -1,0 +1,96 @@
+# SEMILLA: --aves=AV-F:MACHO
+# SEGUNDA-CUENTA
+# ESPERADO FALLAR (fotos)
+# SIN EJECUTAR (2026-12-06).
+# Requiere: fase de la app de fotos implementada; build nuevo con expo-image-manipulator (o Expo Go SDK 57 si
+# sirve); galeria con una imagen anadida con addMedia; selector del sistema NO fiable
+# (ver partes/elegir-foto-galeria). Secretos R2: no hacen falta para este recorrido (el aislamiento del servidor
+# lo cubre pruebas/datos/casos/20-fotos).
+# FOTOS: en el mismo telefono, la segunda cuenta no ve las fotos de la primera, ni siquiera creando un ave con
+# el MISMO codigo (cache separada por cuenta).
+appId: host.exp.exponent
+tags:
+  - completo
+  - esperado-fallar
+  - fotos
+---
+- addMedia:
+    - "../../../../assets/icon.png"
+- runFlow:
+    file: ../lib/entrar.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      CRIADERO: ${CRIADERO}
+- tapOn:
+    point: "50%,96%"
+- extendedWaitUntil:
+    visible: ".*AV-F.*"
+    timeout: 20000
+- tapOn: ".*AV-F.*"
+- scrollUntilVisible:
+    element: ".*Editar"
+- tapOn: ".*Editar"
+- extendedWaitUntil:
+    visible: "Sin fotografía"
+    timeout: 20000
+- runFlow: partes/elegir-foto-galeria.yaml
+- scrollUntilVisible:
+    element: ".*Guardar cambios.*"
+- tapOn: ".*Guardar cambios.*"
+- extendedWaitUntil:
+    visible: ".*fueron actualizados correctamente.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Información del ave.*"
+    timeout: 30000
+- takeScreenshot: foto-cuenta-a
+- tapOn:
+    id: "tab-mas"
+- scrollUntilVisible:
+    element: ".*Cerrar sesión.*"
+- tapOn: ".*Cerrar sesión.*"
+- tapOn:
+    text: "Cerrar sesión"
+    index: 1
+- extendedWaitUntil:
+    visible: "Iniciar sesi.n"
+    timeout: 20000
+- runFlow:
+    file: ../lib/iniciar-sesion.yaml
+    env:
+      EMAIL: ${EMAIL2}
+      PASSWORD: ${PASSWORD2}
+      CRIADERO: ${CRIADERO2}
+- tapOn:
+    point: "50%,96%"
+- extendedWaitUntil:
+    visible: ".*Nueva ave.*"
+    timeout: 20000
+- assertNotVisible: ".*AV-F.*"
+- takeScreenshot: foto-cuenta-b-lista-vacia
+- tapOn: ".*Nueva ave.*"
+- tapOn: "Ej. K001"
+- inputText: "AV-F"
+- hideKeyboard
+- assertVisible: "Sin fotografía"
+- scrollUntilVisible:
+    element: ".*Kikiris"
+- tapOn: ".*Kikiris"
+- scrollUntilVisible:
+    element: ".*Macho"
+- tapOn: ".*Macho"
+- scrollUntilVisible:
+    element: ".*Guardar ave.*"
+- tapOn: ".*Guardar ave.*"
+- extendedWaitUntil:
+    visible: ".*Información del ave.*"
+    timeout: 30000
+- takeScreenshot: foto-cuenta-b-ficha
+- scrollUntilVisible:
+    element: ".*Editar"
+- tapOn: ".*Editar"
+- extendedWaitUntil:
+    visible: "Sin fotografía"
+    timeout: 20000

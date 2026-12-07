@@ -1,0 +1,68 @@
+# SEMILLA: --jaulas=JX-1
+# ESPERADO FALLAR (fotos)
+# SIN EJECUTAR (2026-12-06).
+# Requiere: fase de la app de fotos implementada; build nuevo con expo-image-manipulator (o Expo Go SDK 57 si
+# se comprueba que sirve; si es development build hay que cambiar appId y lib/abrir-app); galeria con una imagen
+# anadida con addMedia; selector del sistema automatizado de forma NO fiable (ver partes/elegir-foto-galeria).
+# Secretos R2: no deberian hacer falta (la foto nueva se muestra desde la cache local).
+# FOTOS: alta de un ave con foto de galeria; se ve en la ficha y en la lista.
+# La imagen no tiene texto: ficha y lista solo se comprueban por CAPTURA (revision visual). La unica comprobacion
+# automatica es que en "Editar" ya no aparece "Sin fotografía".
+appId: host.exp.exponent
+tags:
+  - completo
+  - esperado-fallar
+  - fotos
+---
+- addMedia:
+    - "../../../../assets/icon.png"
+- runFlow:
+    file: ../lib/entrar.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      CRIADERO: ${CRIADERO}
+- tapOn:
+    point: "50%,96%"
+- extendedWaitUntil:
+    visible: ".*Nueva ave.*"
+    timeout: 20000
+- tapOn: ".*Nueva ave.*"
+- tapOn: "Ej. K001"
+- inputText: "AV-F"
+- hideKeyboard
+- assertVisible: "Sin fotografía"
+- runFlow: partes/elegir-foto-galeria.yaml
+- assertNotVisible: "Sin fotografía"
+- takeScreenshot: foto-alta-formulario
+- scrollUntilVisible:
+    element: ".*Kikiris"
+- tapOn: ".*Kikiris"
+- scrollUntilVisible:
+    element: ".*Macho"
+- tapOn: ".*Macho"
+- scrollUntilVisible:
+    element: ".*Guardar ave.*"
+- tapOn: ".*Guardar ave.*"
+- extendedWaitUntil:
+    visible: ".*fue registrada correctamente.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*Información del ave.*"
+    timeout: 30000
+- takeScreenshot: foto-alta-ficha
+- pressKey: back
+- extendedWaitUntil:
+    visible: ".*AV-F.*"
+    timeout: 20000
+- takeScreenshot: foto-alta-lista
+- tapOn: ".*AV-F.*"
+- scrollUntilVisible:
+    element: ".*Editar"
+- tapOn: ".*Editar"
+- extendedWaitUntil:
+    visible: "Fotografía"
+    timeout: 20000
+- assertNotVisible: "Sin fotografía"
+- takeScreenshot: foto-alta-editar
