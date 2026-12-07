@@ -13,13 +13,6 @@ export interface CreateCriaderoRequest {
   correoContacto: string;
 }
 
-export interface UpdateConfiguracionRequest {
-  especiePrincipalItemId: string;
-  razaPrincipalItemId: string;
-  tipoCriaderoItemId: string;
-  finalidadItemId: string;
-}
-
 export interface CriaderoResponse {
   id: string;
   userId: string;
@@ -45,65 +38,6 @@ export interface CreateCriaderoResponse {
     nombre: string;
     onboardingCompletado: boolean;
     catalogoItemsGenerados: number;
-  };
-}
-
-export interface UpdateConfiguracionResponse {
-  success: true;
-  data: {
-    criaderoId: string;
-    especiePrincipalItemId: string;
-    razaPrincipalItemId: string;
-    tipoCriaderoItemId: string;
-    finalidadItemId: string;
-    onboardingCompletado: false;
-  };
-}
-
-export interface CompleteOnboardingResponse {
-  success: true;
-  data: {
-    criaderoId: string;
-    onboardingCompletado: true;
-    alreadyCompleted: boolean;
-  };
-}
-
-export interface OnboardingIncompleteErrorResponse {
-  success: false;
-  error: 'ONBOARDING_INCOMPLETE';
-  message: string;
-  missingFields: string[];
-}
-
-export type OnboardingStatus =
-  | 'INCOMPLETE_GENERAL'
-  | 'INCOMPLETE_CONFIGURATION'
-  | 'READY_TO_COMPLETE'
-  | 'COMPLETED';
-
-export interface OnboardingStatusResponse {
-  success: true;
-  data: {
-    criaderoId: string;
-    onboardingCompletado: boolean;
-    status: OnboardingStatus;
-    currentStep: number | null;
-    missingFields: string[];
-    generalData: {
-      nombre: string | null;
-      pais: string | null;
-      provincia: string | null;
-      ciudad: string | null;
-      telefono: string | null;
-      correoContacto: string | null;
-    };
-    configuration: {
-      especiePrincipalItemId: string | null;
-      razaPrincipalItemId: string | null;
-      tipoCriaderoItemId: string | null;
-      finalidadItemId: string | null;
-    };
   };
 }
 

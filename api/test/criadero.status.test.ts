@@ -1,151 +1,62 @@
 ﻿import { describe, it, expect } from "vitest";
-import { CriaderoService } from "../src/criaderos/criaderos.service";
-import {
-  FakeCriaderoRepository,
-  DEFAULT_TEST_CRIADERO_ID
-} from "./helpers/fake-criadero.repository";
+import { compararConInexistente, crearToken, pedir } from "./helpers/rutas-retiradas";
 
 
-describe("CriaderoService getOnboardingStatus",()=>{
+describe("Estado de onboarding retirado",()=>{
 
 
-  it("debe devolver INCOMPLETE_GENERAL cuando faltan datos generales", async()=>{
+  it("debe responder GET onboarding igual que una ruta inexistente", async()=>{
 
-    const repository = new FakeCriaderoRepository();
+    const resultados = await compararConInexistente("GET", "onboarding");
 
-    repository.criaderoInfo.pais = null;
-
-
-    const service = new CriaderoService(repository);
-
-
-    const result = await service.getOnboardingStatus(
-      DEFAULT_TEST_CRIADERO_ID
-    );
-
-
-    expect(result.success)
-      .toBe(true);
-
-
-    if(result.success){
-
-      expect(result.data.status)
-        .toBe("INCOMPLETE_GENERAL");
-
-
-      expect(result.data.currentStep)
-        .toBe(1);
-
+    for(const { retirada, inexistente } of resultados){
+      expect(retirada).toEqual(inexistente);
     }
+
+    expect(resultados.map(r => r.retirada.status))
+      .toEqual([401, 401, 404]);
 
   });
 
 
 
-  it("debe devolver INCOMPLETE_CONFIGURATION cuando faltan items", async()=>{
+  it("debe seguir devolviendo onboardingCompletado en GET criaderos", async()=>{
 
-    const repository = new FakeCriaderoRepository();
-
-
-    repository.configuracion = {
-      criaderoId: DEFAULT_TEST_CRIADERO_ID,
-      especiePrincipalItemId:null,
-      razaPrincipalItemId:null,
-      tipoCriaderoItemId:null,
-      finalidadItemId:null
+    const db = {
+      prepare: () => ({
+        bind: () => ({
+          all: async() => ({
+            results: [
+              { id: "c1", nombre: "Uno", onboardingCompletado: 1 },
+              { id: "c2", nombre: "Dos", onboardingCompletado: 0 }
+            ]
+          })
+        })
+      })
     };
 
 
-    const service = new CriaderoService(repository);
-
-
-    const result = await service.getOnboardingStatus(
-      DEFAULT_TEST_CRIADERO_ID
+    const respuesta = await pedir(
+      "GET",
+      "/api/v1/criaderos",
+      `Bearer ${await crearToken()}`,
+      db
     );
 
 
-    expect(result.success)
-      .toBe(true);
+    expect(respuesta.status)
+      .toBe(200);
 
-
-    if(result.success){
-
-      expect(result.data.status)
-        .toBe("INCOMPLETE_CONFIGURATION");
-
-
-      expect(result.data.currentStep)
-        .toBe(2);
-
-    }
-
-  });
-
-
-
-  it("debe devolver READY_TO_COMPLETE cuando todo esta listo", async()=>{
-
-    const repository = new FakeCriaderoRepository();
-
-
-    const service = new CriaderoService(repository);
-
-
-    const result = await service.getOnboardingStatus(
-      DEFAULT_TEST_CRIADERO_ID
-    );
-
-
-    expect(result.success)
-      .toBe(true);
-
-
-    if(result.success){
-
-      expect(result.data.status)
-        .toBe("READY_TO_COMPLETE");
-
-
-      expect(result.data.currentStep)
-        .toBe(3);
-
-    }
-
-  });
-
-
-
-  it("debe devolver COMPLETED cuando ya finalizo", async()=>{
-
-    const repository = new FakeCriaderoRepository();
-
-
-    repository.criaderoInfo.onboardingCompletado = 1;
-
-
-    const service = new CriaderoService(repository);
-
-
-    const result = await service.getOnboardingStatus(
-      DEFAULT_TEST_CRIADERO_ID
-    );
-
-
-    expect(result.success)
-      .toBe(true);
-
-
-    if(result.success){
-
-      expect(result.data.status)
-        .toBe("COMPLETED");
-
-
-      expect(result.data.currentStep)
-        .toBe(null);
-
-    }
+    expect(JSON.parse(respuesta.body))
+      .toEqual({
+        success: true,
+        data: {
+          criaderos: [
+            { id: "c1", nombre: "Uno", onboardingCompletado: true },
+            { id: "c2", nombre: "Dos", onboardingCompletado: false }
+          ]
+        }
+      });
 
   });
 

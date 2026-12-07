@@ -1,96 +1,40 @@
 ﻿import { describe, it, expect } from "vitest";
-import { CriaderoService } from "../src/criaderos/criaderos.service";
-import {
-  FakeCriaderoRepository,
-  DEFAULT_TEST_CRIADERO_ID
-} from "./helpers/fake-criadero.repository";
+import { compararConInexistente, pedir } from "./helpers/rutas-retiradas";
 
 
-describe("CriaderoService completeOnboarding",()=>{
+describe("Completar onboarding retirado",()=>{
 
 
-  it("debe rechazar criadero inexistente", async()=>{
+  it("debe responder POST onboarding/complete igual que una ruta inexistente", async()=>{
 
-    const repository = new FakeCriaderoRepository();
+    const resultados = await compararConInexistente("POST", "onboarding/complete");
 
-    repository.criaderoExiste = false;
+    for(const { retirada, inexistente } of resultados){
+      expect(retirada).toEqual(inexistente);
+    }
 
+    expect(resultados.map(r => r.retirada.status))
+      .toEqual([401, 401, 404]);
 
-    const service = new CriaderoService(repository);
-
-
-    const result = await service.completeOnboarding(
-      DEFAULT_TEST_CRIADERO_ID
-    );
-
-
-    expect(result.success)
-      .toBe(false);
+  });
 
 
-    if(!result.success){
 
-      expect(result.error)
-        .toBe("CRIADERO_NOT_FOUND");
+  it("debe seguir exigiendo token en POST y GET criaderos", async()=>{
+
+    for(const metodo of ["POST", "GET"]){
+
+      const sinToken = await pedir(metodo, "/api/v1/criaderos");
+      const tokenInvalido = await pedir(metodo, "/api/v1/criaderos", "Bearer no-es-un-token");
+
+      expect(sinToken.status).toBe(401);
+      expect(JSON.parse(sinToken.body).error).toBe("UNAUTHORIZED");
+      expect(tokenInvalido.status).toBe(401);
+      expect(JSON.parse(tokenInvalido.body).error).toBe("INVALID_TOKEN");
 
     }
 
   });
-
-
-
-  it("debe completar onboarding correctamente", async()=>{
-
-    const repository = new FakeCriaderoRepository();
-
-
-    const service = new CriaderoService(repository);
-
-
-    const result = await service.completeOnboarding(
-      DEFAULT_TEST_CRIADERO_ID
-    );
-
-
-    expect(result.success)
-      .toBe(true);
-
-
-    expect(repository.completed)
-      .toBe(true);
-
-  });
-
-
-
-  it("debe ser idempotente cuando ya está completado", async()=>{
-
-    const repository = new FakeCriaderoRepository();
-
-    repository.criaderoInfo.onboardingCompletado = 1;
-
-
-    const service = new CriaderoService(repository);
-
-
-    const result = await service.completeOnboarding(
-      DEFAULT_TEST_CRIADERO_ID
-    );
-
-
-    expect(result.success)
-      .toBe(true);
-
-
-    if(result.success){
-
-      expect(result.data.alreadyCompleted)
-        .toBe(true);
-
-    }
-
-  });
-
 
 
 });

@@ -43,28 +43,6 @@ function createFakeCriaderosRouter(){
 
 
 
-  router.put("/:criaderoId/configuracion", async(c)=>{
-
-    const user = c.get("user");
-
-
-    if(user.id !== "owner-user"){
-
-      return c.json({
-        success:false,
-        error:"FORBIDDEN"
-      },403);
-
-    }
-
-
-    return c.json({
-      success:true
-    },200);
-
-  });
-
-
   return router;
 
 }
@@ -160,39 +138,6 @@ describe("HTTP Criaderos Routes",()=>{
 
   });
 
-
-
-  it("debe bloquear modificación de criadero de otro usuario", async()=>{
-
-
-    const token = await createToken(
-      "other-user"
-    );
-
-
-    const app = createApp({
-      criaderosRouter:createFakeCriaderosRouter()
-    });
-
-
-    const response = await app.request(
-      "/api/v1/criaderos/criadero-1/configuracion",
-      {
-        method:"PUT",
-        headers:{
-          Authorization:`Bearer ${token}`
-        }
-      },
-      {
-        JWT_SECRET:jwtSecret
-      }
-    );
-
-
-    expect(response.status)
-      .toBe(403);
-
-  });
 
 
 });
