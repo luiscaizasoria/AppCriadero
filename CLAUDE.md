@@ -18,7 +18,7 @@ App móvil (React Native + Expo, V1 local con SQLite) en evolución a V2 **onlin
 - Identidad: email/contraseña hoy; objetivo Google ID Token → `POST /api/v1/auth/google` → el backend emite **JWT propio** (HS256, `jose`, 3600 s). No usar el token de Google en las demás llamadas.
 - Multi-tenancy: `users 1—N criaderos 1—N entidades`. Las entidades llevan `criadero_id`; no duplicar `user_id` (la propiedad se resuelve por `criaderos.user_id`). `userId` nunca viene en el body.
 - Solo propietario del criadero; sin roles ni membresías por ahora.
-- IDs `TEXT` con UUID v7; `deleted_at` donde V1 da de baja o desactiva. Las peticiones de los módulos nuevos no exigen `version` (V1 no tiene concurrencia); el módulo `criaderos` ya implementado conserva la suya.
+- IDs `TEXT` con UUID v7; `deleted_at` donde V1 da de baja o desactiva. Las peticiones de los módulos nuevos no exigen `version` (V1 no tiene concurrencia); ninguna petición actual la envía (las rutas de `criaderos` que la usaban se retiraron el 2026-12-07; las columnas se conservan).
 - API versionada bajo `/api/v1`, JSON por HTTPS, sin .NET.
 
 ## Objetivo y regla del proyecto (decisión del usuario, 2026-10-29)
@@ -84,7 +84,7 @@ Migraciones locales: `npx wrangler d1 migrations apply criadero-kikirikis-dev --
 
 - TypeScript explícito; sin `any` salvo en fronteras de test/adaptadores justificadas (`type AppRouter = Hono<any, any, any>` es la excepción conocida).
 - Dominio y campos en español; **API en camelCase**, **SQL en snake_case**.
-- Respuesta de éxito `{ "success": true, "data": … }`; error `{ "success": false, "error": "CODIGO", "message": "…" }` (opcional `missingFields`). Los códigos de error son estables (p. ej. `VALIDATION_ERROR`, `UNAUTHORIZED`, `INVALID_TOKEN`, `FORBIDDEN`, `CRIADERO_NOT_FOUND`, `*_CONCURRENCY_CONFLICT`); reutilizar los existentes antes de crear otros.
+- Respuesta de éxito `{ "success": true, "data": … }`; error `{ "success": false, "error": "CODIGO", "message": "…" }`. Los códigos de error son estables (p. ej. `VALIDATION_ERROR`, `UNAUTHORIZED`, `INVALID_TOKEN`, `FORBIDDEN`, `CRIADERO_NOT_FOUND`); reutilizar los existentes antes de crear otros.
 - No sobrediseñar ni eliminar funcionalidades para simplificar. Cambios pequeños y revisables.
 - Migraciones D1: nunca editar una aplicada; todo cambio va en `NNNN_descripcion.sql` nueva (siguiente: `0016`). Ver `.claude/rules/api-migraciones-d1.md`.
 

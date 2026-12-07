@@ -13,23 +13,6 @@ export interface CreateCriaderoRequest {
   correoContacto: string;
 }
 
-export interface CriaderoResponse {
-  id: string;
-  userId: string;
-  nombre: string;
-  descripcion: string | null;
-  pais: string;
-  provincia: string;
-  ciudad: string;
-  direccion: string | null;
-  telefono: string;
-  correoContacto: string;
-  logoUri: string | null;
-  onboardingCompletado: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface CreateCriaderoResponse {
   success: true;
   data: {
@@ -56,5 +39,4 @@ export interface ErrorResponse {
   success: false;
   error: string;
   message: string;
-  missingFields?: string[];
 }
