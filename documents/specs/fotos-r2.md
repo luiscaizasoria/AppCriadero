@@ -375,6 +375,25 @@ Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre
 | 8 | Build nativo único (manipulador y sin `RECORD_AUDIO`) | Usuario, más adelante |
 | 9 | Bucket, token y topes de producción | Usuario, en «ambientes y despliegue» |
 
+## Procedimiento al cargar los secretos de R2
+
+1. **Carga (la hace el usuario).** Crea un token de R2 de solo lectura (Object Read) limitado al bucket `micriadero-fotos-test` y ejecuta desde `api/`, escribiendo cada valor en el prompt y nunca en el chat:
+   - `npx wrangler secret put R2_ACCOUNT_ID --env test`
+   - `npx wrangler secret put R2_ACCESS_KEY_ID --env test`
+   - `npx wrangler secret put R2_SECRET_ACCESS_KEY --env test`
+2. **Presencia.** Con su aprobación, `npx wrangler secret list --env test`: se comprueban solo los nombres. No hace falta redesplegar.
+3. **`/probar datos` completo** (dejar 1 hora entre pasadas). Las dos comprobaciones hoy omitidas pasan a ejecutarse: enlaces solo de claves propias con descarga real, y conservación o borrado al reemplazar.
+4. **Comprobaciones reales extra, con una cuenta desechable:**
+   - subir un JPEG, pedir el enlace, descargar y comparar los bytes por hash;
+   - firma alterada y URL sin firma: rechazadas;
+   - enlace caducado (más de 10 minutos): rechazado;
+   - clave de otra cuenta: no se entrega enlace;
+   - tras reemplazar una foto que queda sin uso, el enlace antiguo da `404`;
+   - medir la CPU de los enlaces (límite 8 ms) con un `wrangler tail` propio, guardando su PID y parándolo al terminar;
+   - borrar los objetos de prueba.
+5. **No imprimir secretos.** Ningún script ni log imprime valores ni URL firmadas completas (llevan el identificador de clave, la firma y el identificador de cuenta): solo estado, tamaño y hash. La salida de `tail` se filtra en memoria. Antes de dar por buena la tarea se busca `X-Amz-` en los informes locales y en el diff.
+6. **Después:** prueba conjunta en el teléfono.
+
 ## Dudas técnicas
 
 - Memoria en teléfono físico, tiempos de descarga y firma con credenciales reales: sin medir.

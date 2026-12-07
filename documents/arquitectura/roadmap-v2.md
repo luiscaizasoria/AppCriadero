@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-V2 es **online-first** (D1 y R2 como fuentes de verdad, sin sincronización offline). La API en `api/` ya tiene la plataforma base, autenticación con email y contraseña, criaderos y onboarding. V1.0.3 sigue siendo la referencia funcional y la app móvil continúa usando su SQLite local hasta que cada módulo se reemplace por su cliente REST.
+V2 es **online-first** (D1 y R2 como fuentes de verdad, sin sincronización offline). La API en `api/` ya tiene la plataforma base, autenticación con email y contraseña y criaderos. V1.0.3 sigue siendo la referencia funcional y la app móvil continúa usando su SQLite local hasta que cada módulo se reemplace por su cliente REST.
 
 Rama de trabajo: `trabajo/migracion-nube` (desde `main`; rama única, sin PR; se fusiona a `main` solo cuando el usuario lo pida). Última actualización de este documento: 4 de noviembre de 2026.
 
@@ -21,7 +21,7 @@ Completado:
 
 - Registro y login con email y contraseña; JWT propio (access token de 1 hora); middleware.
 - Creación de criadero con 42 items de catálogo iniciales (ALIMENTOS con `MORICHILLO` y `BALANCEADO`; BEBIDAS con `AGUA` y `AGUA_VITAMINA`) y configuración.
-- Onboarding: configuración principal, finalizar y consultar estado; control de propiedad y de concurrencia.
+- Onboarding (configuración principal, finalizar y consultar estado): implementado y **retirado** el 2026-12-07 (`5e1c581`) por no tener uso.
 
 Implementado el 2026-11-16 (commits locales, sin push): verificación de cuenta por código (migración `0012`, `/auth/verification/*`, bandera `EMAIL_VERIFICATION_REQUIRED` apagada en todos los entornos) y `POST /api/v1/auth/google` (botón en la app sin la librería instalada; exige development build). Hallazgo IMPORTANTE abierto: no activar Google sin la bandera de verificación encendida. Detalle en `documents/specs/auth-verificacion-google.md`.
 

@@ -22,7 +22,7 @@ Siguen **vigentes**: la descripción de V1 (tablas, campos, estados, reglas, pan
 
 ### Correcciones verificadas contra el código
 
-Se comprobaron contra el código de V1 (rama `spec/aves`, árbol idéntico al tag `v1.0.3` en estos puntos) y contra el historial de git. Donde el Anexo B dice otra cosa, vale lo siguiente. El Anexo B, más abajo, **no se modifica**.
+Se comprobaron contra el código de V1 (rama `spec/aves`, árbol idéntico al tag `v1.0.3` en estos puntos) y contra el historial de git. Donde el Anexo B dice otra cosa, vale lo siguiente. El Anexo B, más abajo, **no se modifica**. Nota (2026-12-07, `5e1c581`): los endpoints `.../configuracion` y `.../onboarding` que su sección 15 marca como implementados se retiraron del servidor.
 
 - **`EstadoSaludRepository.js` existe, pero no es un repositorio.** El Anexo B (línea 358 de este archivo) dice "NO EXISTE - pantalla mal nombrada". El archivo `src/repositories/EstadoSaludRepository.js` existe (2150 líneas) y es una copia de `NuevaAveScreen`: su único export es `export default function NuevaAveScreen` (línea 48). `FinalizarTratamientoScreen.js:14-16` importa de él `finalizarTratamiento`, que ya no existe: la función estaba en la v1.0.0 (commit `4a8cc6c`) y se perdió en el commit `97edf7f` (etiqueta v1.0.1), que sobrescribió el archivo.
 - **`actualizarAve` no escribe en `ave_evolucion`.** El mapeo del Anexo B (línea 762 de este archivo) indica "aves + ave_evolucion + ave_historial". En el código, `actualizarAve` (`AveRepository.js:975-1552`) solo actualiza `aves` y escribe en `ave_historial` (`:1523`); el único `INSERT` en `ave_evolucion` está en `crearAve` (`:862`).

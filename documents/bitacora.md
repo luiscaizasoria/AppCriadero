@@ -2,6 +2,15 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-07 sesión 5
+- Hecho: `5e1c581` retira `GET .../onboarding`, `POST .../onboarding/complete` y `PUT .../configuracion` con su código y pruebas exclusivas; sin migración. Worker de pruebas redesplegado (`--env test`): las tres responden como una ruta inexistente (401 sin token, 404 con token). Push de la rama en esta sesión.
+- Decisión (usuario): retirar las tres rutas; ni la app actual ni el APK 1.0.3 las llamaban (único uso externo: 3 líneas del caso de aislamiento de `/probar datos`, retiradas).
+- Se conservan `onboarding_completado` (sin uso; `GET /criaderos` la devuelve) porque en D1 las migraciones son aditivas, y `criadero_configuracion` con su fila al crear el criadero.
+- Puertas (Node 24.22.1): typecheck OK; unitarias y HTTP 742/742 (3 pasadas, la tercera tras corregir la prueba de integración); integración 286/286 (la primera falló: la prueba nueva leía `token` en vez de `accessToken`); revisión independiente sin nada importante.
+- `/probar datos`: 127/140 por 429 del límite de registros por hora; repetido completo 140/140 sin fugas, 2 omitidas sin secretos.
+- Pendiente (Luis): instalar el APK, secretos de R2 y prueba en el teléfono.
+- Próximo paso exacto: instalar el APK, cargar los secretos con el procedimiento de `specs/fotos-r2.md` y probar desde el punto 20 de `documents/ux/pendiente-en-telefono.md`.
+
 ## 2026-12-07 sesión 4
 - Hecho: `6eed6a0` (`app-verificar-correo` empaqueta una vez por pantalla; `aves-bajas` sin estado compartido), `f170461` y `c1ba5f0` (docs); los tres subidos. Sin cambios de app ni servidor, sin despliegue ni build.
 - Dos sesiones de Claude hicieron a la vez el mismo encargo; son dos ejecuciones distintas (Node 24.22.1). En ambas: typecheck OK, unitarias 748/748, integración 283/283 y las 29 pruebas fallan con alguna mutación.

@@ -4,7 +4,7 @@
 
 ## Estado
 
-implementada (2026-12-05), solo app, sin API, sin migración y sin despliegue. Probada en emulador (smoke y flujos `94`, `100`, `86`, `103`, `104`, `105` en VERDE); pendiente el teléfono físico (puntos 35-50 de `documents/ux/pendiente-en-telefono.md`) y la limpieza del onboarding sin uso antes de publicar. Commits: `84280ad`…`a2981f1` en remoto (`dd11ada`); `988a688` (textos corregidos) solo local, sin push.
+implementada (2026-12-05), solo app, sin API, sin migración y sin despliegue. Probada en emulador (smoke y flujos `94`, `100`, `86`, `103`, `104`, `105` en VERDE); pendiente el teléfono físico (puntos 35-50 de `documents/ux/pendiente-en-telefono.md`). La limpieza del onboarding sin uso en el servidor se hizo el 2026-12-07 (`5e1c581`). Commits: `84280ad`…`a2981f1` y `988a688` (textos corregidos).
 
 ## Resumen
 
@@ -46,14 +46,14 @@ Fuera:
 ### Qué pasa tras crear el criadero y qué existe de «ajustes iniciales»
 
 - `POST /criaderos` crea en un solo lote el criadero, los **42 ítems de catálogo** y una fila vacía de `criadero_configuracion` (`criaderos.service.ts:64-146`). Los catálogos ya llegan sembrados; el usuario puede editarlos en Más → Configuración → Catálogo (`ConfiguracionScreen.js`).
-- **Hallazgo (onboarding sin uso):** la app **nunca** llama a los endpoints de onboarding (`PUT .../configuracion`, `POST .../onboarding/complete`, `GET .../onboarding`): `grep -i onboarding` en `src/` da cero resultados. No hay pantalla que rellene `criadero_configuracion` ni que complete el onboarding, de modo que `criaderos.onboarding_completado` queda en `0` en todos los criaderos creados desde la app y la API lo devuelve (`onboardingCompletado`, `criaderos.service.ts:37`) sin que nadie lo lea. `complete` exige los 4 ítems de configuración (`criaderos.service.ts:431-452`), que la app no puede producir hoy. Decidido el 2026-12-05: se dejan como están y quedan como **pendiente de limpieza antes de publicar**. Esta función no los usa.
+- **Onboarding sin uso (retirado):** la app nunca llamó a `PUT .../configuracion`, `POST .../onboarding/complete` ni `GET .../onboarding` (tampoco el APK 1.0.3). Se retiraron del servidor el 2026-12-07 (`5e1c581`). `criaderos.onboarding_completado` se queda sin uso (`GET /criaderos` la sigue devolviendo como `onboardingCompletado`) y `criadero_configuracion` se conserva, con su fila al crear el criadero. Esta función no usa nada de ello.
 - «Configuración» en la app es solo la administración de catálogos (`ConfiguracionScreen.js:29-67`), no un asistente.
 
 ### Lo que NO existe y la propuesta inicial daba por supuesto
 
 | Supuesto | Realidad en el código |
 |---|---|
-| «Configuración del criadero» como paso inicial | No existe pantalla ni flujo; el servidor tiene tabla y endpoints, la app no. |
+| «Configuración del criadero» como paso inicial | No existe pantalla ni flujo; el servidor conserva la tabla (sin endpoints desde el 2026-12-07). |
 | «Ajustes iniciales de catálogos» | Ya vienen 42 ítems sembrados; no hay señal de «revisados». |
 | `onboardingCompletado` sirve de «completado» | Nunca llega a verdadero desde la app. |
 | Se activa cuando `GET /criaderos` es vacío | Solo ocurre **antes** de entrar a la app; sirve de disparador del **recorrido**, no de la tarjeta. |
@@ -220,7 +220,7 @@ No hay tests de API ni de integración: no hay API ni migración.
 
 1. **Limitación:** la clave por cuenta depende de poder leer `sub` del token en el teléfono; si no se puede, se cae a clave por dispositivo (una cuenta nueva en ese teléfono no vería el recorrido).
 2. **Suposición sin confirmar:** la documentación de `expo-secure-store` no dice nada sobre desinstalar en Android; se asume que los datos no sobreviven a una reinstalación.
-3. **Decidido (2026-12-05): se deja como está; PENDIENTE DE LIMPIEZA ANTES DE PUBLICAR.** Endpoints de onboarding (`PUT .../configuracion`, `POST .../onboarding/complete`, `GET .../onboarding`) y columna `criaderos.onboarding_completado` sin uso por la app (0 referencias en `src/`; el campo queda en 0 en todo criadero creado desde la app; `complete` exige 4 ítems de configuración que la app no puede producir).
+3. **Resuelta (usuario, 2026-12-07).** Retirados del servidor `PUT .../configuracion`, `POST .../onboarding/complete` y `GET .../onboarding` (`5e1c581`). La columna `criaderos.onboarding_completado` se queda sin uso: en D1 las migraciones son aditivas.
 4. **Divergencia:** sin aviso de desarrollo cuando no se puede leer el `sub` (ver «Dónde se guarda…»). Actualizada aquí; sin acción.
 5. **Resuelta (2026-12-05):** la descripción de la fila de Más es fija («Tu guía para empezar con tu criadero») y no se lee el estado en `MasMenuScreen`; «Los ocultaste, toca para verlos» queda descartada.
 6. **Limitaciones conocidas de la implementación:**

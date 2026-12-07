@@ -154,7 +154,7 @@ Convenciones comunes: `id TEXT PRIMARY KEY`, fechas `TEXT` con `DEFAULT CURRENT_
 | `nombre` | TEXT NOT NULL | |
 | `descripcion`, `pais`, `provincia`, `ciudad`, `direccion`, `telefono`, `correo_contacto` | TEXT | Datos generales (onboarding paso 1) |
 | `logo_uri` | TEXT | Reservado; evolucionará a referencia R2 (clave del objeto) |
-| `onboarding_completado` | INTEGER NOT NULL DEFAULT 0 | `CHECK (0,1)` |
+| `onboarding_completado` | INTEGER NOT NULL DEFAULT 0 | `CHECK (0,1)`. Sin uso desde el 2026-12-07 (`5e1c581`): nada la escribe a 1; `GET /criaderos` la devuelve como `onboardingCompletado`. No se borra: en D1 las migraciones son aditivas |
 | `created_at`, `updated_at`, `deleted_at`, `version` | | Estándar |
 
 Índice: `ix_criaderos_user_id_deleted_at (user_id, deleted_at)`.
@@ -177,7 +177,7 @@ Catálogos sembrados (10): `RAZAS`, `SEXOS`, `ENFERMEDADES`, `MEDICAMENTOS`, `AL
 
 ### `criadero_configuracion` (1:1 con `criaderos`)
 
-`id`, `criadero_id` NOT NULL **UNIQUE** (FK → `criaderos` `ON DELETE CASCADE`), `especie_principal_item_id`, `raza_principal_item_id`, `tipo_criadero_item_id`, `finalidad_item_id` (cada uno FK → `catalogo_items` `ON DELETE SET NULL`), `created_at`, `updated_at`, `version`. No tiene `deleted_at`. Una tabla aparte evita la dependencia circular entre `criaderos` y `catalogo_items`. Índices por cada columna `*_item_id`.
+`id`, `criadero_id` NOT NULL **UNIQUE** (FK → `criaderos` `ON DELETE CASCADE`), `especie_principal_item_id`, `raza_principal_item_id`, `tipo_criadero_item_id`, `finalidad_item_id` (cada uno FK → `catalogo_items` `ON DELETE SET NULL`), `created_at`, `updated_at`, `version`. No tiene `deleted_at`. Una tabla aparte evita la dependencia circular entre `criaderos` y `catalogo_items`. Índices por cada columna `*_item_id`. Desde el 2026-12-07 (`5e1c581`) ningún endpoint la actualiza; la fila vacía se sigue creando con el criadero.
 
 ### Items iniciales de un criadero (42)
 
@@ -418,14 +418,13 @@ La identidad externa estable es `google_sub` (el `sub` de Google); no se depende
 
 Regla original conservada (el handoff la lista como política pendiente de confirmar): si ya existe un `User` con el mismo email y `password_hash` pero sin `google_sub`, NO se crea un segundo usuario ni se vincula Google automáticamente; se indica al usuario que inicie sesión con su contraseña. La vinculación explícita queda fuera del alcance actual.
 
-### Onboarding de criadero — implementado
+### Creación de criadero (onboarding retirado)
 
 Un criadero no se crea automáticamente al registrarse (el diseño original preveía un criadero "Mi Criadero"). Hoy es explícito y protegido por JWT:
 
-1. `POST /api/v1/criaderos`: crea, en un solo `batch`, el criadero, sus 42 `catalogo_items` iniciales y su `criadero_configuracion`. El `userId` sale del token, nunca del body.
-2. `PUT /api/v1/criaderos/:criaderoId/configuracion`: guarda especie, raza, tipo y finalidad principales, validando que los cuatro items existan, estén activos y no borrados, pertenezcan al criadero y al catálogo correcto, con control de concurrencia por `version`.
-3. `POST /api/v1/criaderos/:criaderoId/onboarding/complete`: revalida datos generales y configuración; idempotente (`alreadyCompleted`); `UPDATE … WHERE version = ? AND onboarding_completado = 0`.
-4. `GET /api/v1/criaderos/:criaderoId/onboarding`: estado `INCOMPLETE_GENERAL` (paso 1), `INCOMPLETE_CONFIGURATION` (paso 2), `READY_TO_COMPLETE` (paso 3) o `COMPLETED`.
+`POST /api/v1/criaderos` crea, en un solo `batch`, el criadero, sus 42 `catalogo_items` iniciales y su `criadero_configuracion`. El `userId` sale del token, nunca del body.
+
+Los endpoints `PUT .../configuracion`, `POST .../onboarding/complete` y `GET .../onboarding` se retiraron el 2026-12-07 (`5e1c581`, decisión del usuario): ni la app actual ni la del APK 1.0.3 los llamaban. Sin migración.
 
 Propiedad: se valida con `criaderos.id = ? AND user_id = ? AND deleted_at IS NULL`; si no es propietario, `403 FORBIDDEN`.
 
@@ -777,7 +776,7 @@ Quedan para fases posteriores: `refresh_tokens`, sesiones, `oauth_states` y expi
 | pais, provincia, ciudad, direccion | texto | Sí | Ubicación |
 | telefono, correo_contacto | texto | Sí | Contacto |
 | logo_uri | texto | Sí | Reservado; evolucionará a clave de objeto en R2 |
-| onboarding_completado | entero 0/1 | NO | Indica si terminó el onboarding |
+| onboarding_completado | entero 0/1 | NO | Sin uso desde el 2026-12-07 (endpoints de onboarding retirados) |
 | created_at, updated_at | timestamp | NO | Fechas |
 | deleted_at | timestamp | Sí | Borrado lógico |
 | version | entero | NO | Control optimista |
