@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { SignJWT } from "jose";
 import { createApp } from "../src/app";
 import { createAvesRouter } from "../src/aves/aves.routes";
@@ -9,13 +9,6 @@ import { FakeAveRepository } from "./helpers/fake-aves.repository";
 const CRIADERO = "criadero-1";
 
 const FECHA = "2026-11-04T10:00:00.000Z";
-
-let repository: FakeAveRepository;
-
-let service: AveService;
-
-let ids: number;
-
 
 function ok<T>(resultado: { success: boolean }){
 
@@ -35,13 +28,14 @@ function fallo(resultado: { success: boolean }){
 }
 
 
-beforeEach(()=>{
+// Estado propio de cada prueba: una que agote el tiempo no puede escribir en el de otra.
+function preparar(){
 
-  repository = new FakeAveRepository();
+  const repository = new FakeAveRepository();
 
-  ids = 0;
+  let ids = 0;
 
-  service = new AveService(
+  const service = new AveService(
     repository,
     () => new Date("2026-11-04T09:00:00.000Z"),
     () => `id-${++ids}`
@@ -50,13 +44,17 @@ beforeEach(()=>{
   repository.sembrarJaula(CRIADERO, "J1", "J001");
   repository.sembrarAve(CRIADERO, { id: "ave-1", codigo: "K001", jaulaActualId: "J1" });
 
-});
+  return { repository, service };
+
+}
 
 
 describe("Bajas de aves: venta (BAJ-01 a BAJ-07)",()=>{
 
 
   it("debe registrar la venta sin envío con dos ingresos, el segundo con valor 0 (BAJ-01)", async()=>{
+
+    const { repository, service } = preparar();
 
     const data = ok<{ id: string }>(await service.registrarVenta(CRIADERO, "ave-1", {
       fecha: FECHA,
@@ -97,6 +95,8 @@ describe("Bajas de aves: venta (BAJ-01 a BAJ-07)",()=>{
 
   it("debe guardar el envío y el detalle en el historial sin cooperativa ni importes (BAJ-02)", async()=>{
 
+    const { repository, service } = preparar();
+
     ok(await service.registrarVenta(CRIADERO, "ave-1", {
       fecha: FECHA,
       celular: "0991234567",
@@ -118,6 +118,8 @@ describe("Bajas de aves: venta (BAJ-01 a BAJ-07)",()=>{
 
   it("debe registrar sin valores ni comprador con NULL y movimientos en 0 (BAJ-03)", async()=>{
 
+    const { repository, service } = preparar();
+
     ok(await service.registrarVenta(CRIADERO, "ave-1", {
       fecha: FECHA, celular: "0991234567", valorVenta: null, valorEnvio: null, comprador: ""
     }));
@@ -134,6 +136,8 @@ describe("Bajas de aves: venta (BAJ-01 a BAJ-07)",()=>{
 
   it("debe conservar el valor de venta 0 como 0 y no como NULL (BAJ-04)", async()=>{
 
+    const { repository, service } = preparar();
+
     ok(await service.registrarVenta(CRIADERO, "ave-1", { fecha: FECHA, celular: "0991234567", valorVenta: 0 }));
 
     expect(repository.bajas[0].valorVenta).toBe(0);
@@ -143,6 +147,8 @@ describe("Bajas de aves: venta (BAJ-01 a BAJ-07)",()=>{
 
 
   it("debe normalizar el celular como V1 (BAJ-05)", async()=>{
+
+    const { repository, service } = preparar();
 
     expect(normalizarCelular("+593 99 123 4567")).toBe("0991234567");
     expect(normalizarCelular("593991234567")).toBe("0991234567");
@@ -158,6 +164,8 @@ describe("Bajas de aves: venta (BAJ-01 a BAJ-07)",()=>{
 
 
   it("debe rechazar el celular vacío o sin dígitos sin escribir nada (BAJ-06)", async()=>{
+
+    const { repository, service } = preparar();
 
     for(const celular of ["", "abc", null, undefined]){
 
@@ -176,6 +184,8 @@ describe("Bajas de aves: venta (BAJ-01 a BAJ-07)",()=>{
 
   it("debe guardar NULL y mover 0 si el valor es negativo o texto, sin error (BAJ-07)", async()=>{
 
+    const { repository, service } = preparar();
+
     expect(numeroNoNegativo(-1)).toBeNull();
     expect(numeroNoNegativo("abc")).toBeNull();
     expect(numeroNoNegativo("  ")).toBeNull();
@@ -193,6 +203,8 @@ describe("Bajas de aves: venta (BAJ-01 a BAJ-07)",()=>{
 
   it("debe usar la hora del servidor si el cliente no envía fecha", async()=>{
 
+    const { repository, service } = preparar();
+
     ok(await service.registrarVenta(CRIADERO, "ave-1", { celular: "0991234567" }));
 
     expect(repository.bajas[0].fecha).toBe("2026-11-04T09:00:00.000Z");
@@ -207,6 +219,8 @@ describe("Bajas de aves: muerte (BAJ-08 a BAJ-11)",()=>{
 
 
   it("debe registrar la muerte sin movimientos financieros ni jaula_historial (BAJ-08)", async()=>{
+
+    const { repository, service } = preparar();
 
     const data = ok<{ id: string }>(await service.registrarMuerte(CRIADERO, "ave-1", {
       fecha: FECHA, causa: "Enfermedad", detalle: ""
@@ -227,6 +241,8 @@ describe("Bajas de aves: muerte (BAJ-08 a BAJ-11)",()=>{
 
   it("debe poner el detalle en la baja y en el historial sin la causa (BAJ-09)", async()=>{
 
+    const { repository, service } = preparar();
+
     ok(await service.registrarMuerte(CRIADERO, "ave-1", { fecha: FECHA, causa: "Accidente", detalle: "Aplastada" }));
 
     expect(repository.bajas[0].detalle).toBe("Aplastada");
@@ -236,6 +252,8 @@ describe("Bajas de aves: muerte (BAJ-08 a BAJ-11)",()=>{
 
 
   it("debe escribir otra baja aunque el ave ya esté vendida, sin rechazo por estado (BAJ-10)", async()=>{
+
+    const { repository, service } = preparar();
 
     ok(await service.registrarVenta(CRIADERO, "ave-1", { fecha: FECHA, celular: "0991234567" }));
     ok(await service.registrarMuerte(CRIADERO, "ave-1", { fecha: FECHA, causa: "X" }));
@@ -248,6 +266,8 @@ describe("Bajas de aves: muerte (BAJ-08 a BAJ-11)",()=>{
 
 
   it("debe responder AVE_NO_ENCONTRADA sin escribir si el ave no está en el criadero (BAJ-11)", async()=>{
+
+    const { repository, service } = preparar();
 
     repository.sembrarAve("criadero-2", { id: "ave-ajena", codigo: "X1" });
 
@@ -267,6 +287,8 @@ describe("Bajas de aves: muerte (BAJ-08 a BAJ-11)",()=>{
 
   it("debe rechazar tipos incorrectos del cuerpo con VALIDATION_ERROR", async()=>{
 
+    const { service } = preparar();
+
     expect(fallo(await service.registrarMuerte(CRIADERO, "ave-1", "x")).error).toBe("VALIDATION_ERROR");
     expect(fallo(await service.registrarMuerte(CRIADERO, "ave-1", { causa: 5 })).error).toBe("VALIDATION_ERROR");
     expect(fallo(await service.registrarVenta(CRIADERO, "ave-1", { celular: "099", fecha: 1 })).error)
@@ -283,6 +305,8 @@ describe("Bajas de aves: lecturas (BAJ-14, BAJ-15)",()=>{
 
 
   it("debe listar las bajas del ave por fecha descendente y [] si no hay (BAJ-15)", async()=>{
+
+    const { service } = preparar();
 
     expect(ok<{ bajas: unknown[] }>(await service.listarBajasAve(CRIADERO, "ave-1")).bajas).toEqual([]);
     expect(ok<{ bajas: unknown[] }>(await service.listarBajasAve(CRIADERO, "no-existe")).bajas).toEqual([]);
@@ -303,6 +327,8 @@ describe("Bajas de aves: lecturas (BAJ-14, BAJ-15)",()=>{
 
 
   it("debe listar vendidas con los campos de la venta y solo las aves con baja (BAJ-14)", async()=>{
+
+    const { repository, service } = preparar();
 
     repository.sembrarAve(CRIADERO, { id: "ave-2", codigo: "K002" });
     repository.sembrarAve(CRIADERO, { id: "ave-3", codigo: "K003", estado: "FALLECIDA" });
@@ -353,27 +379,29 @@ async function llamar(app: ReturnType<typeof createApp>, path: string, metodo = 
 }
 
 
+function prepararHttp(){
+
+  const { repository, service } = preparar();
+
+  const router = createAvesRouter(()=>({
+    service,
+    userOwnsCriadero: async(userId, criaderoId) => userId === "propietario" && criaderoId === CRIADERO
+  }));
+
+  return { repository, app: createApp({ avesRouter: router }) };
+
+}
+
+
 describe("HTTP bajas de aves",()=>{
 
-
-  let app: ReturnType<typeof createApp>;
 
   const BASE = `/api/v1/criaderos/${CRIADERO}/aves/ave-1`;
 
 
-  beforeEach(()=>{
-
-    const router = createAvesRouter(()=>({
-      service,
-      userOwnsCriadero: async(userId, criaderoId) => userId === "propietario" && criaderoId === CRIADERO
-    }));
-
-    app = createApp({ avesRouter: router });
-
-  });
-
-
   it("debe responder 201 con el id de la baja al registrar venta y muerte", async()=>{
+
+    const { app } = prepararHttp();
 
     const venta = await llamar(app, `${BASE}/venta`, "POST", { fecha: FECHA, celular: "0991234567" });
 
@@ -389,6 +417,8 @@ describe("HTTP bajas de aves",()=>{
 
   it("debe responder 400 CELULAR_COMPRADOR_REQUERIDO sin escribir nada", async()=>{
 
+    const { repository, app } = prepararHttp();
+
     const respuesta = await llamar(app, `${BASE}/venta`, "POST", { fecha: FECHA, celular: "" });
 
     expect(respuesta.status).toBe(400);
@@ -399,6 +429,8 @@ describe("HTTP bajas de aves",()=>{
 
 
   it("debe responder 404 AVE_NO_ENCONTRADA y 400 si el cuerpo no es JSON", async()=>{
+
+    const { app } = prepararHttp();
 
     const noExiste = await llamar(app, `/api/v1/criaderos/${CRIADERO}/aves/zzz/muerte`, "POST", { fecha: FECHA });
 
@@ -411,6 +443,8 @@ describe("HTTP bajas de aves",()=>{
 
   it("debe responder 403 si el usuario no es propietario del criadero", async()=>{
 
+    const { app } = prepararHttp();
+
     const respuesta = await llamar(app, `/api/v1/criaderos/otro/aves/ave-1/bajas`);
 
     expect(respuesta.status).toBe(403);
@@ -419,6 +453,8 @@ describe("HTTP bajas de aves",()=>{
 
 
   it("debe responder 200 con bajas [] y luego con la baja registrada", async()=>{
+
+    const { app } = prepararHttp();
 
     const vacia = await llamar(app, `${BASE}/bajas`);
 

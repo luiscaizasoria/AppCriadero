@@ -14,28 +14,40 @@ type Nodo = { type: unknown; props: Record<string, any> };
 
 const require = createRequire(import.meta.url);
 
-async function cargarPantalla(nombre: string) {
-  const resultado = await build({
-    entryPoints: [
-      fileURLToPath(new URL(`../../src/screens/acceso/${nombre}.js`, import.meta.url)),
-    ],
-    bundle: true,
-    write: false,
-    format: "cjs",
-    platform: "node",
-    loader: { ".js": "jsx" },
-    jsx: "transform",
-    plugins: [
-      {
-        name: "dobles",
-        setup(b) {
-          b.onResolve({ filter: /.*/ }, (args) =>
-            args.kind === "entry-point" ? undefined : { path: args.path, external: true },
-          );
+// Solo se reutiliza el texto empaquetado; el módulo y los dobles son nuevos en cada carga.
+const paquetes = new Map<string, Promise<string>>();
+
+function empaquetar(nombre: string) {
+  let paquete = paquetes.get(nombre);
+  if (!paquete) {
+    paquete = build({
+      entryPoints: [
+        fileURLToPath(new URL(`../../src/screens/acceso/${nombre}.js`, import.meta.url)),
+      ],
+      bundle: true,
+      write: false,
+      format: "cjs",
+      platform: "node",
+      loader: { ".js": "jsx" },
+      jsx: "transform",
+      plugins: [
+        {
+          name: "dobles",
+          setup(b) {
+            b.onResolve({ filter: /.*/ }, (args) =>
+              args.kind === "entry-point" ? undefined : { path: args.path, external: true },
+            );
+          },
         },
-      },
-    ],
-  });
+      ],
+    }).then((r) => r.outputFiles[0].text);
+    paquetes.set(nombre, paquete);
+  }
+  return paquete;
+}
+
+async function cargarPantalla(nombre: string) {
+  const codigo = await empaquetar(nombre);
 
   const api = {
     verifyEmail: vi.fn(async () => undefined),
@@ -107,7 +119,7 @@ async function cargarPantalla(nombre: string) {
 
   const modulo = { exports: {} as { default: (props: unknown) => Nodo } };
 
-  new Function("module", "exports", "require", resultado.outputFiles[0].text)(
+  new Function("module", "exports", "require", codigo)(
     modulo,
     modulo.exports,
     (id: string) =>
@@ -138,7 +150,7 @@ function buscar(nodo: unknown, testID: string): Nodo | undefined {
 const CLAVE = 2;
 const REPETIR = 3;
 const CODIGO = 4;
-const navVacia = { navigate: vi.fn() };
+const navVacia = () => ({ navigate: vi.fn() });
 
 describe("app: verificación de correo con contraseña", () => {
   it("debe enviar email, code, password y nombre de los parámetros sin mostrar los campos", async () => {
@@ -148,7 +160,7 @@ describe("app: verificación de correo con contraseña", () => {
 
     const arbol = render(
       {
-        navigation: navVacia,
+        navigation: navVacia(),
         route: { params: { email: "ana@test.com", password: "secreta123", nombre: "Ana" } },
       },
       estado,
@@ -181,7 +193,7 @@ describe("app: verificación de correo con contraseña", () => {
       estado[CODIGO] = "123456";
 
       const arbol = render(
-        { navigation: navVacia, route: { params: { email: "ana@test.com" } } },
+        { navigation: navVacia(), route: { params: { email: "ana@test.com" } } },
         estado,
       );
 
@@ -203,7 +215,7 @@ describe("app: verificación de correo con contraseña", () => {
     estado[CODIGO] = "123456";
 
     const arbol = render(
-      { navigation: navVacia, route: { params: { email: "ana@test.com" } } },
+      { navigation: navVacia(), route: { params: { email: "ana@test.com" } } },
       estado,
     );
     await buscar(arbol, "btn-verificar")?.props.onPress();
