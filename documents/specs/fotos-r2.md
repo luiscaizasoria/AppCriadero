@@ -136,13 +136,14 @@ Se leen de variables del Worker (`env.test` en `api/wrangler.jsonc`): cambiarlos
 | `FOTOS_ENLACE_SEGUNDOS` | 600 | Validez del enlace de lectura |
 | `R2_BUCKET_NAME` | `micriadero-fotos-test` | Bucket que se firma |
 
-Tope por hora:
+Tope por hora (política decidida por el usuario el 2026-12-07: se queda como está; contrastada con `fotos.service.ts` y `fotos.routes.ts`). Límites vigentes: 60 por hora y usuario (`FOTOS_SUBIDAS_POR_HORA` en `env.test`) y 120 si el criadero tiene menos de 24 h (valor por defecto de `fotos.factory.ts`).
 
 - La antigüedad sale de `criaderos.created_at` (UTC, lo pone D1). Con 24 h exactas o más, o si la fecha no se puede leer, el tope es 60.
 - El contador es uno por usuario, compartido entre sus criaderos; el tope lo decide el criadero de cada subida.
-- **Cuentan** las subidas que llegan a la comprobación del tope: las correctas, los reintentos de reservas sin confirmar, los rechazos por hora, por cuota del criadero, por almacén global o por límite mensual, y los fallos al guardar en R2.
+- **Cuentan** los intentos que llegan a la comprobación del tope: las subidas correctas, los reintentos de reservas sin confirmar, los rechazos por hora, por cuota del criadero, por almacén global o por límite mensual, y los fallos al guardar en R2.
 - **No cuentan** los rechazos por formato, tamaño, ave o evolución inválidos, la repetición de una foto ya confirmada ni la foto descartada porque otra más nueva ganó.
-- Matices del código (`fotos.service.ts`, `subir`): también cuenta el rechazo por reutilizar con otro tamaño el `fotoId` de una reserva sin confirmar. Y la exención por foto más nueva (o ya confirmada) vale cuando se detecta antes de comprobar el tope; si ocurre mientras la subida está en curso, esa subida ya contó.
+- **Discrepancia con lo anterior (solo en carreras; no se cambia el código):** las dos últimas exenciones valen cuando el caso se detecta antes de comprobar el tope. Si otra foto más nueva gana, u otra petición confirma el mismo `fotoId`, mientras la subida está en curso, ese intento ya contó.
+- También cuenta el rechazo por reutilizar con otro tamaño el `fotoId` de una reserva sin confirmar (llega a la comprobación del tope).
 - Mensaje del servidor: «Solo se permiten N fotos por hora. Espera un poco para subir la siguiente tanda.». La app lo muestra en el aviso «Foto sin subir», seguido de « La foto sigue en este teléfono.».
 
 La suma global y el contador mensual solo ven la base del entorno; si más adelante pruebas y producción comparten cuenta, comparten la cuota gratis (a tener en cuenta en «ambientes»).
