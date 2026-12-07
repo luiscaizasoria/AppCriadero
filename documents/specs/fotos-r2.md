@@ -4,7 +4,7 @@
 
 ## Estado
 
-revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor desplegado en pruebas y app implementada (2026-12-06; tope por hora ampliado y redesplegado el 2026-12-07), sin probar en teléfono ni emulador.** **Fotos en pruebas:** la app nueva reduce y sube las fotos y las muestra desde el teléfono que las tomó; **descargarlas (otro teléfono, o tras cerrar sesión) no funciona hasta cargar los tres secretos de R2.**
+revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor desplegado en pruebas y app implementada (2026-12-06; tope por hora ampliado y redesplegado el 2026-12-07), sin probar en teléfono ni emulador.** **Fotos en pruebas:** la app nueva reduce y sube las fotos y las muestra desde el teléfono que las tomó; **descargarlas (otro teléfono, o tras cerrar sesión) todavía no funciona:** los tres secretos de R2 están cargados, pero el valor de `R2_ACCOUNT_ID` no corresponde a la cuenta (2026-12-07; ver «Resultado de la primera ejecución»). Las fotos **no están verificadas de punta a punta**.
 
 Según el usuario (no comprobado desde el repositorio): R2 está activado con tarjeta registrada, topes y una alerta de gasto de 1 USD, y el bucket privado `micriadero-fotos-test` (clase Standard, sin acceso público) ya existe en la cuenta.
 ## Resumen del diseño
@@ -393,6 +393,18 @@ Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre
    - borrar los objetos de prueba.
 5. **No imprimir secretos.** Ningún script ni log imprime valores ni URL firmadas completas (llevan el identificador de clave, la firma y el identificador de cuenta): solo estado, tamaño y hash. La salida de `tail` se filtra en memoria. Antes de dar por buena la tarea se busca `X-Amz-` en los informes locales y en el diff.
 6. **Después:** prueba conjunta en el teléfono.
+
+### Resultado de la primera ejecución (2026-12-07): incompleta, la descarga falla
+
+- **Presencia:** los tres secretos están en el Worker de pruebas (comprobado solo por nombre).
+- **Subida:** un JPEG de 1024x1024 (204 707 bytes) se subió a R2 y quedó vinculado (200).
+- **Enlace:** el Worker devolvió el enlace firmado (200).
+- **Descarga:** falla al establecer TLS con el host del enlace. Desde el mismo equipo, con el identificador real de la cuenta la conexión TLS funciona: el valor cargado en `R2_ACCOUNT_ID` no corresponde a la cuenta.
+- **Pendiente (usuario):** recargar el secreto desde `api/` con `npx wrangler secret put R2_ACCOUNT_ID --env test`. `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` **todavía no se han podido validar**.
+- **`/probar datos`:** 139/140, sin fugas. Falla solo la descarga real del caso de fotos; el de conservar o borrar pasa porque solo mira la lista, no descarga.
+- **Sin verificar:** descarga idéntica a lo subido, enlace alterado, enlace caducado, aislamiento por descarga, enlace de solo lectura, borrado visto por el enlace y CPU con claves reales.
+- **Para repetirlo:** el script quedó sin commit en `api/test/_r2_tmp/verificar-r2.mjs`; ejecutarlo tras recargar el secreto y borrarlo después.
+- **Limpieza:** la sesión creó 4 objetos de prueba y borró los 4 por clave exacta; el bucket muestra 0 objetos (los 4 huérfanos antiguos ya no aparecen; esta sesión no los borró). `api/.env` tenía tres líneas `R2_*` añadidas a mano: se comprobó que está ignorado y que nunca entró en un commit, y se quitaron esas líneas.
 
 ## Dudas técnicas
 

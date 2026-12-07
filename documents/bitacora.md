@@ -2,6 +2,15 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-07 sesión 6
+- Hecho: `18d26d1` quita `CriaderoResponse`, `missingFields` y las menciones a `version` en criaderos; JavaScript emitido idéntico, sin redespliegue; revisión sin nada importante; typecheck OK, unitarias 742/742. Push de la rama en esta sesión.
+- Primera verificación real de R2: secretos presentes (por nombre); subida de un JPEG de 1024x1024 (204 707 bytes) y enlace firmado correctos (200); la descarga falla en TLS: el valor de `R2_ACCOUNT_ID` no corresponde a la cuenta.
+- `/probar datos` 139/140 sin fugas (falla solo la descarga real). Las otras dos claves, sin validar; fotos sin verificar de punta a punta.
+- Limpieza: 4 objetos de prueba creados y borrados; el bucket muestra 0 (los 4 huérfanos antiguos ya no aparecen; no los borró esta sesión). Quitadas de `api/.env` (ignorado, nunca en un commit) tres líneas `R2_*`.
+- Decisión (usuario): conservar las credenciales actuales.
+- Pendiente (Luis): recargar `R2_ACCOUNT_ID`, instalar el APK y probar en el teléfono.
+- Próximo paso exacto: `wrangler secret put R2_ACCOUNT_ID --env test` desde `api/`, repetir `api/test/_r2_tmp/verificar-r2.mjs` (sin commit) y borrarlo después.
+
 ## 2026-12-07 sesión 5
 - Hecho: `5e1c581` retira `GET .../onboarding`, `POST .../onboarding/complete` y `PUT .../configuracion` con su código y pruebas exclusivas; sin migración. Worker de pruebas redesplegado (`--env test`): las tres responden como una ruta inexistente (401 sin token, 404 con token). Push de la rama en esta sesión.
 - Decisión (usuario): retirar las tres rutas; ni la app actual ni el APK 1.0.3 las llamaban (único uso externo: 3 líneas del caso de aislamiento de `/probar datos`, retiradas).
