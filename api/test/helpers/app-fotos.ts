@@ -72,6 +72,8 @@ export const png = () => Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
 export type Telefono = {
   archivos: Map<string, Buffer>;
   seguro: Map<string, string>;
+  /** Cierre brusco: la escritura deja el archivo a medias y falla. */
+  corte?: boolean;
 };
 
 export const crearTelefono = (): Telefono => ({ archivos: new Map(), seguro: new Map() });
@@ -226,6 +228,10 @@ function sistemaDeArchivos(telefono: Telefono, servidor: Servidor) {
       return datos.subarray(desde, desde + (opciones.length ?? datos.length)).toString("base64");
     },
     async writeAsStringAsync(ruta: string, texto: string) {
+      if (telefono.corte) {
+        archivos.set(ruta, Buffer.from(texto.slice(0, 10)));
+        throw new Error("Cierre brusco");
+      }
       archivos.set(ruta, Buffer.from(texto));
     },
     async readDirectoryAsync(dir: string) {

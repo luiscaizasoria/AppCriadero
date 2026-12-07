@@ -123,6 +123,26 @@ describe("app fotos: cola persistente", () => {
     expect(servidor.subidas.at(-1)).toMatchObject({ fotoId: id, aveId: "ave-1" });
   });
 
+  it("debe conservar la cola tras dos cierres bruscos seguidos", async () => {
+    const { telefono, servidor, app } = await preparar();
+    servidor.alSubir = sinRed;
+    const id = await altaConFoto(app, telefono);
+    // Primer cierre: entre borrar la cola y renombrar el temporal.
+    telefono.archivos.set(`${propias.cola}.tmp`, telefono.archivos.get(propias.cola)!);
+    telefono.archivos.delete(propias.cola);
+
+    // Segundo cierre: a media escritura de la siguiente cola.
+    telefono.corte = true;
+    await reabrirApp(telefono, servidor);
+    telefono.corte = false;
+
+    servidor.subidas.length = 0;
+    servidor.alSubir = (s) => subidaCorrecta(s);
+    await reabrirApp(telefono, servidor);
+
+    expect(servidor.subidas).toMatchObject([{ fotoId: id, aveId: "ave-1" }]);
+  });
+
   it("debe apartar una cola ilegible sin borrar ninguna foto", async () => {
     const { telefono, servidor, app } = await preparar();
     servidor.alSubir = sinRed;
@@ -198,6 +218,43 @@ describe("app fotos: reintentos", () => {
       [idDeRuta(ruta), clave(primera)],
     ]);
     expect(leerCola(telefono).entradas).toHaveLength(0);
+  });
+
+  it("debe terminar de editar el ave sin esperar al resto de la cola", async () => {
+    const { telefono, servidor, app } = await preparar();
+    servidor.alSubir = sinRed;
+    await altaConFoto(app, telefono, "primera");
+    responderAve(servidor, null);
+    const ruta = await prepararFoto(app, telefono, "segunda");
+    await app.aves.actualizarAve({ id: "ave-1", codigo: "A-1", fotoUri: ruta });
+    await reposar();
+
+    // Reintento en segundo plano: la primera tarda y la segunda no responde.
+    const primeraEnCurso = diferida<void>();
+    servidor.subidas.length = 0;
+    servidor.alSubir = async (s) => {
+      if (servidor.subidas.length === 1) {
+        await primeraEnCurso.promesa;
+        return subidaCorrecta(s);
+      }
+      return new Promise<never>(() => undefined);
+    };
+    await avanzar(61_000);
+    await leer(app);
+    expect(servidor.subidas).toHaveLength(1);
+
+    let guardado = false;
+    void app.aves
+      .actualizarAve({ id: "ave-1", codigo: "A-2", fotoUri: null })
+      .then(() => {
+        guardado = true;
+      });
+    await reposar();
+    primeraEnCurso.resolver();
+    await reposar();
+
+    expect(servidor.subidas).toHaveLength(2);
+    expect(guardado).toBe(true);
   });
 
   it("debe conservar la pendiente ante un 401 de la subida y subirla al volver a entrar", async () => {
