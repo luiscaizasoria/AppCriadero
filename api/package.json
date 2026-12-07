@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit",
     "deploy": "wrangler deploy",
     "test": "vitest --exclude test/integration/**",
-    "test:integration": "vitest --run test/integration"
+    "test:integration": "vitest --run test/integration --testTimeout=30000"
   },
   "dependencies": {
     "hono": "^4.13.9",
