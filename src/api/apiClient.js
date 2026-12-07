@@ -10,7 +10,7 @@ import {
 
 import {
     obtenerToken,
-    cerrarSesion,
+    expirarSesion,
     descartarCriadero,
     obtenerEstado
 } from './sesion';
@@ -135,48 +135,69 @@ export async function apiFetch(path, {
 
     if (!respuesta.ok || !json || json.success !== true) {
 
-        // Token vencido o inválido: se vuelve al inicio de sesión.
-        if (respuesta.status === 401 && auth) {
-
-            await cerrarSesion();
-
-        }
-
-        // Criadero guardado inexistente o ajeno: se vuelve a elegir criadero.
-        // Un 404 de un ítem concreto (JAULA_NOT_FOUND, etc.) no entra aquí.
-        if (
-            auth &&
-            (
-                json?.error === 'FORBIDDEN' ||
-                json?.error === 'CRIADERO_NOT_FOUND'
-            ) &&
-            (respuesta.status === 403 || respuesta.status === 404)
-        ) {
-
-            const coincide = path.match(/\/criaderos\/([^/?#]+)/);
-
-            if (
-                coincide &&
-                coincide[1] === obtenerEstado().criaderoId
-            ) {
-
-                await descartarCriadero();
-
-            }
-
-        }
-
-        throw new ApiError(
-            json?.message || `Error del servidor (${respuesta.status}).`,
-            {
-                status: respuesta.status,
-                code: json?.error || 'ERROR',
-                data: json
-            }
-        );
+        throw await errorDeRespuesta({
+            status: respuesta.status,
+            json,
+            path,
+            auth
+        });
 
     }
 
     return json.data;
+
+}
+
+
+/**
+ * Trato comun de una respuesta de error (sesion y criadero) y el ApiError que
+ * corresponde. Lo usa tambien la subida binaria de fotos.
+ */
+export async function errorDeRespuesta({
+    status,
+    json,
+    path,
+    auth
+}) {
+
+    // Token vencido o inválido: se vuelve al inicio de sesión.
+    if (status === 401 && auth) {
+
+        await expirarSesion();
+
+    }
+
+    // Criadero guardado inexistente o ajeno: se vuelve a elegir criadero.
+    // Un 404 de un ítem concreto (JAULA_NOT_FOUND, etc.) no entra aquí.
+    if (
+        auth &&
+        (
+            json?.error === 'FORBIDDEN' ||
+            json?.error === 'CRIADERO_NOT_FOUND'
+        ) &&
+        (status === 403 || status === 404)
+    ) {
+
+        const coincide = path.match(/\/criaderos\/([^/?#]+)/);
+
+        if (
+            coincide &&
+            coincide[1] === obtenerEstado().criaderoId
+        ) {
+
+            await descartarCriadero();
+
+        }
+
+    }
+
+    return new ApiError(
+        json?.message || `Error del servidor (${status}).`,
+        {
+            status,
+            code: json?.error || 'ERROR',
+            data: json
+        }
+    );
 
 }

@@ -6,7 +6,9 @@
  * Bajas: obtenerBajaAve lee GET .../bajas (null si no hay);
  * obtenerAvesVendidas / obtenerAvesFallecidas usan ?estado= y la API
  * incluye los campos de la baja (fecha_venta, comprador, etc.).
- * La foto (fotoUri) viaja como texto: es la ruta local del telefono.
+ * Fotos (documents/specs/fotos-r2.md): la API entrega claves y aqui se
+ * devuelven como rutas file:// o null. Al guardar no se envia fotoUri, solo
+ * fotoNueva, y la foto se sube despues.
  */
 
 import {
@@ -24,6 +26,11 @@ import {
     obtenerJaulas
 } from './JaulaRepository.api';
 
+import {
+    traducirFilas,
+    guardarConFoto
+} from '../services/fotos/puenteFotos';
+
 
 export async function obtenerAves() {
 
@@ -33,7 +40,7 @@ export async function obtenerAves() {
         `${ruta}?estado=ACTIVA`
     );
 
-    return data.aves.map(aSnake);
+    return traducirFilas(data.aves.map(aSnake));
 
 }
 
@@ -53,7 +60,7 @@ export async function obtenerAvesPorJaula(jaulaId) {
         `${ruta}/por-jaula/${encodeURIComponent(jaulaId)}`
     );
 
-    return data.aves.map(aSnake);
+    return traducirFilas(data.aves.map(aSnake));
 
 }
 
@@ -66,12 +73,30 @@ export async function obtenerAvesParaAsignarJaula(jaulaId) {
         `${ruta}/para-asignar-jaula?jaulaId=${encodeURIComponent(jaulaId)}`
     );
 
-    return data.aves.map(aSnake);
+    return traducirFilas(data.aves.map(aSnake));
 
 }
 
 
 export async function obtenerAvePorId(id) {
+
+    const ave = await obtenerAvePorIdSinFoto(id);
+
+    if (!ave) {
+
+        return ave;
+
+    }
+
+    const [fila] = await traducirFilas([ave]);
+
+    return fila;
+
+}
+
+
+/** Para lecturas internas que no muestran la foto: no espera descargas. */
+export async function obtenerAvePorIdSinFoto(id) {
 
     const ruta = await rutaAves();
 
@@ -117,7 +142,8 @@ export async function obtenerAvesActivasParaPadres(
         `${ruta}/candidatas-padres${consulta}`
     );
 
-    return data.aves.map(aSnake);
+    // El selector de padres no muestra fotos: no se descarga ni se espera.
+    return traducirFilas(data.aves.map(aSnake), { descargar: false });
 
 }
 
@@ -201,31 +227,34 @@ export async function crearAve({
 
     try {
 
-        const data = await apiFetch(
-            ruta,
-            {
-                method: 'POST',
-                body: {
-                    codigo,
-                    origen,
-                    fechaNacimiento,
-                    edadMesesCompra,
-                    fechaIngreso,
-                    criaderoOrigen,
-                    metodoEnvio,
-                    raza,
-                    sexo,
-                    pesoGramos,
-                    alturaCm,
-                    largoCm,
-                    caracteristicas,
-                    fotoUri,
-                    padreId,
-                    madreId,
-                    jaulaId
+        const data = await guardarConFoto({
+            fotoUri,
+            enviar: fotoNueva => apiFetch(
+                ruta,
+                {
+                    method: 'POST',
+                    body: {
+                        codigo,
+                        origen,
+                        fechaNacimiento,
+                        edadMesesCompra,
+                        fechaIngreso,
+                        criaderoOrigen,
+                        metodoEnvio,
+                        raza,
+                        sexo,
+                        pesoGramos,
+                        alturaCm,
+                        largoCm,
+                        caracteristicas,
+                        fotoNueva: fotoNueva || undefined,
+                        padreId,
+                        madreId,
+                        jaulaId
+                    }
                 }
-            }
-        );
+            )
+        });
 
         return data.ave.id;
 
@@ -263,30 +292,34 @@ export async function actualizarAve({
 
     try {
 
-        await apiFetch(
-            `${ruta}/${encodeURIComponent(id)}`,
-            {
-                method: 'PUT',
-                body: {
-                    codigo,
-                    origen,
-                    fechaNacimiento,
-                    edadMesesCompra,
-                    fechaIngreso,
-                    criaderoOrigen,
-                    metodoEnvio,
-                    raza,
-                    sexo,
-                    pesoGramos,
-                    alturaCm,
-                    largoCm,
-                    caracteristicas,
-                    fotoUri,
-                    padreId,
-                    madreId
+        await guardarConFoto({
+            aveId: id,
+            fotoUri,
+            enviar: fotoNueva => apiFetch(
+                `${ruta}/${encodeURIComponent(id)}`,
+                {
+                    method: 'PUT',
+                    body: {
+                        codigo,
+                        origen,
+                        fechaNacimiento,
+                        edadMesesCompra,
+                        fechaIngreso,
+                        criaderoOrigen,
+                        metodoEnvio,
+                        raza,
+                        sexo,
+                        pesoGramos,
+                        alturaCm,
+                        largoCm,
+                        caracteristicas,
+                        fotoNueva: fotoNueva || undefined,
+                        padreId,
+                        madreId
+                    }
                 }
-            }
-        );
+            )
+        });
 
     }
     catch (error) {
@@ -354,7 +387,7 @@ export async function obtenerAvesVendidas() {
         `${ruta}?estado=VENDIDA`
     );
 
-    return data.aves.map(aSnake);
+    return traducirFilas(data.aves.map(aSnake));
 
 }
 
@@ -367,7 +400,7 @@ export async function obtenerAvesFallecidas() {
         `${ruta}?estado=FALLECIDA`
     );
 
-    return data.aves.map(aSnake);
+    return traducirFilas(data.aves.map(aSnake));
 
 }
 

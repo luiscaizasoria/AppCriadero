@@ -20,6 +20,10 @@ import {
     obtenerCriaderoId
 } from '../api/sesion';
 
+import {
+    traducirFilas
+} from '../services/fotos/puenteFotos';
+
 
 async function rutaJaulas() {
 
@@ -152,7 +156,7 @@ export async function obtenerAvesHistoricasJaula(jaulaId) {
         `${ruta}/${encodeURIComponent(jaulaId)}/aves-historicas`
     );
 
-    return data.aves.map(
+    return traducirFilas(data.aves.map(
         ave => ({
             id: ave.id,
             codigo: ave.codigo,
@@ -161,7 +165,7 @@ export async function obtenerAvesHistoricasJaula(jaulaId) {
             estado: ave.estado,
             foto_uri: ave.fotoUri
         })
-    );
+    ));
 
 }
 

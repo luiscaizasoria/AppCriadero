@@ -22,6 +22,10 @@ import {
     rutaCriadero
 } from '../api/huevosApi';
 
+import {
+    traducirFilas
+} from '../services/fotos/puenteFotos';
+
 
 export async function obtenerClientes() {
 
@@ -61,6 +65,12 @@ export async function obtenerComprasCliente(
         `${base}/clientes/${encodeURIComponent(celular)}/compras`
     );
 
-    return data.compras.map(aSnake);
+    return traducirFilas(
+        data.compras.map(aSnake),
+        {
+            campo: 'ave_foto_uri',
+            aveId: compra => compra.ave_id
+        }
+    );
 
 }

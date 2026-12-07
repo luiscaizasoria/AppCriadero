@@ -19,6 +19,10 @@ import {
     aSnake
 } from '../api/avesApi';
 
+import {
+    traducirArbol
+} from '../services/fotos/puenteFotos';
+
 
 async function obtenerTodasLasAves() {
 
@@ -286,7 +290,8 @@ export async function obtenerGenealogiaAve(
     }
 
 
-    return {
+    // Solo las fotos de los nodos que se devuelven.
+    return traducirArbol({
         ave:
             mapearAve(
                 raiz
@@ -296,7 +301,7 @@ export async function obtenerGenealogiaAve(
         ancestros,
         descendientes,
         relacionesInvalidas
-    };
+    });
 
 }
 

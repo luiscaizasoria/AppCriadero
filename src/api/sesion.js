@@ -103,14 +103,14 @@ function programarExpiracion() {
 
     if (restante <= 0) {
 
-        cerrarSesion();
+        expirarSesion();
 
         return;
 
     }
 
     temporizador = setTimeout(
-        cerrarSesion,
+        expirarSesion,
         Math.min(restante, MAXIMO_TIMEOUT_MS)
     );
 
@@ -274,7 +274,46 @@ export async function descartarCriadero() {
 }
 
 
+const alCerrar = new Set();
+
+
+/** Aviso solo del cierre que pide el usuario, no de la expiración. */
+export function alCerrarSesionExplicito(oyente) {
+
+    alCerrar.add(oyente);
+
+    return () => alCerrar.delete(oyente);
+
+}
+
+
+/** Cierre explícito (botón «Cerrar sesión»). */
 export async function cerrarSesion() {
+
+    const { token } = estado;
+
+    await expirarSesion();
+
+    for (const oyente of alCerrar) {
+
+        try {
+
+            await oyente({ token });
+
+        }
+        catch (error) {
+
+            console.error('No fue posible completar el cierre de sesión:', error);
+
+        }
+
+    }
+
+}
+
+
+/** La sesión caducó sola (temporizador o 401). */
+export async function expirarSesion() {
 
     if (temporizador) {
 

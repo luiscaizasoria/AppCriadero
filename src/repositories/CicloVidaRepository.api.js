@@ -22,9 +22,14 @@ import {
 } from '../api/avesApi';
 
 import {
-    obtenerAvePorId,
+    obtenerAvePorIdSinFoto,
     obtenerHistorialAve
 } from './AveRepository.api';
+
+import {
+    aplicarPendientes,
+    traducirFilas
+} from '../services/fotos/puenteFotos';
 
 import {
     obtenerHistorialSaludAve
@@ -45,7 +50,11 @@ async function obtenerEvolucionesAve(
         `${ruta}/${encodeURIComponent(aveId)}/evolucion`
     );
 
-    return data.evolucion.map(aSnake);
+    // Claves (no rutas): la mezcla compara la foto entre evoluciones.
+    return aplicarPendientes(
+        data.evolucion.map(aSnake),
+        { evolucionId: item => item.id }
+    );
 
 }
 
@@ -196,7 +205,7 @@ export async function obtenerCicloVidaAve(
 ) {
 
     const ave =
-        await obtenerAvePorId(
+        await obtenerAvePorIdSinFoto(
             aveId
         );
 
@@ -814,7 +823,13 @@ export async function obtenerCicloVidaAve(
     );
 
 
-    return eventos;
+    return traducirFilas(
+        eventos,
+        {
+            campo: 'fotoUri',
+            aveId: null
+        }
+    );
 
 }
 
