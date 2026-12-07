@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`. Push aprobado el 2026-12-07 (comprobar con `git status` si ya está hecho); commits de hoy `3e74ad7`, `76f8120`, `ae76735`, `a7f1d45`. Sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`. Push hecho el 2026-12-07 (`b711889..7f88464`; remoto y local en `7f88464`). La actualización de estado y bitácora de hoy queda como commit local, sin push. Sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas lleva `0015` y las fotos (redesplegado el 2026-12-07); dev y producción sin tocar.
 - En marcha: Expo por túnel en el 8090 (no reiniciado tras instalar la dependencia). Emulador y `/probar smoke|completo` solo a petición.
 
@@ -21,8 +21,8 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 - Spec `documents/specs/fotos-r2.md`. Servidor en pruebas (`0015`): subida por el Worker, enlaces firmados, topes 100 MB por criadero y, por usuario, 120 subidas/h en criaderos de menos de 24 h y 60/h en el resto (los rechazos cuentan). App en modo API: `src/api/fotosApi.js`, `src/services/ImageService.js` y `src/services/fotos/` (1024 px JPEG, caché por cuenta, cola de subida y descarga); sin cambios en pantallas.
 - Puertas (Node 24): typecheck OK; unitarias 741/741 en la última pasada, **inestables** (2 de 3 pasadas con 2 y 1 fallos por el límite de 5 s); integración 280/280; bundle de Android OK; `/probar datos` 140/140 (2 omitidas sin secretos de R2). **Sin ejecutar:** teléfono, emulador y flujos `106`-`110` (en `esperado-fallar/`).
-- **Sin los tres secretos de R2** (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; los carga el usuario) las fotos se suben pero **no se descargan**. Un build EAS development aprobado, **sin ejecutar**.
-- Aceptado: Inicio espera hasta 8 s en teléfono nuevo; con el build actual una foto grande se avisa y se guarda el resto sin foto. Por decidir: los pendientes menores de la spec.
+- **Sin los tres secretos de R2** (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; los carga el usuario) las fotos se suben pero **no se descargan**. Build EAS development de Android desde `7f88464` (versión 1.0.3) terminado bien; `RECORD_AUDIO` no aparece en el APK (aapt2); incluye expo-image-manipulator. **Pendiente de instalar y probar en el teléfono.**
+- Aceptado: Inicio espera hasta 8 s en teléfono nuevo. Con el APK de `7f88464` una foto grande se reduce (expo-image-manipulator); el aviso «Foto no preparada» solo sale con el development build anterior. Por decidir: los 6 menores de la revisión (`documents/specs/fotos-r2.md`).
 
 ## Decisiones del usuario (vigentes)
 
@@ -43,11 +43,11 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** (1) push y build EAS development (aprobados); (2) el usuario carga los tres secretos de R2; (3) prueba conjunta en el teléfono (puntos 20-59 de `documents/ux/pendiente-en-telefono.md`; el 59, antes de instalar el build nuevo).
+**Siguiente paso exacto:** (1) el usuario instala el APK del build EAS de `7f88464`; (2) carga los tres secretos de R2; (3) prueba conjunta en el teléfono (puntos 20-59 de `documents/ux/pendiente-en-telefono.md`); (4) decidir los 6 menores de la revisión y la vinculación de evoluciones en el servidor.
 
 1. Antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts`); limpiar el onboarding sin uso.
 2. Flujo Maestro de verificación (`102` en `esperado-fallar/`); código erróneo y bloqueo.
-3. `/probar completo` (sin ejecutar); auditoría de aislamiento; revisar `RECORD_AUDIO` en el build (bloqueado en `4e67b29`); EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
+3. `/probar completo` (sin ejecutar); auditoría de aislamiento; `RECORD_AUDIO` ya no aparece en el APK de `7f88464` (confirmar en el teléfono); EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
 
 ## Incidencias y limitaciones
 

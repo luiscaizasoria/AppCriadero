@@ -2,6 +2,15 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-07 sesión 2
+- Hecho (comprobado con git): push hecho `b711889..7f88464` en `trabajo/migracion-nube`; local y remoto en `7f88464`.
+- Hecho: build EAS development de Android desde `7f88464` (versión 1.0.3) terminado bien; aapt2 sobre el APK no muestra `RECORD_AUDIO`; incluye expo-image-manipulator. No probado en el teléfono.
+- Decisión: la actualización de estado y bitácora queda como commit local sin push; motivo: el usuario lo pidió así.
+- Desfasado en `documents/ux/pendiente-en-telefono.md` (no editado): el punto 59 supone el build anterior; con el APK nuevo la foto grande se reduce, así que debe probarse con el APK nuevo.
+- Incidencia: para este agente el guardia bloquea `git -C` y `git status`; `git log` sin `-C` sí funciona. Sin pruebas ni despliegues en esta sesión.
+- Pendiente: instalar el APK; cargar los tres secretos de R2 (usuario); prueba en el teléfono (puntos 20-59); decidir los 6 menores de la revisión y la vinculación de evoluciones en el servidor.
+- Próximo paso exacto: instalar el APK del build de `7f88464`, cargar los secretos de R2 y hacer la prueba en el teléfono desde el punto 20 (el 59, con este APK).
+
 ## 2026-12-07 sesión 1
 - Hecho: `3e74ad7` (pruebas de «Guardando» al editar y de la cola tras dos cierres bruscos; cada una falla sin su corrección), `76f8120` (tope por hora), `ae76735` (aviso en la app) y `a7f1d45` (prueba lenta de bytes). Worker de pruebas redesplegado; sin migración.
 - Decisiones (usuario): 120 subidas/h en criaderos de menos de 24 h y 60 en el resto; los rechazos siguen contando; Inicio puede esperar 8 s (sin tocar pantalla); con el build actual, avisar y guardar sin la foto grande; aprobados push y un build EAS development (sin ejecutar).
