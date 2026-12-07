@@ -27,6 +27,7 @@ export function leerFotosConfig(env: FotosEnv): FotosConfig {
     maxBytes: numero(env.FOTOS_MAX_BYTES, 1_048_576),
     cuotaCriaderoBytes: numero(env.FOTOS_CUOTA_CRIADERO_BYTES, 104_857_600),
     subidasPorHora: numero(env.FOTOS_SUBIDAS_POR_HORA, 60),
+    subidasPorHoraCriaderoNuevo: numero(env.FOTOS_SUBIDAS_POR_HORA_CRIADERO_NUEVO, 120),
     almacenGlobalBytes: numero(env.FOTOS_ALMACEN_GLOBAL_BYTES, 10_000_000_000),
     frenoPorcentaje: numero(env.FOTOS_FRENO_PORCENTAJE, 80, 0, 100),
     subidasPorMes: numero(env.FOTOS_SUBIDAS_POR_MES, 900_000),

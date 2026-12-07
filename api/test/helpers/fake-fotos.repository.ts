@@ -30,6 +30,9 @@ export class FakeFotoRepository implements FotoRepository {
 
   meses = new Map<string, number>();
 
+  /** criaderoId -> created_at con el formato de D1; sin entrada = null. */
+  creados = new Map<string, string>();
+
 
   private sumar(criaderoId: string, bytes: number) {
     for (const ambito of [criaderoId, "global"]) {
@@ -41,6 +44,11 @@ export class FakeFotoRepository implements FotoRepository {
   async buscarPorId(fotoId: string) {
     const f = this.fotos.find(x => x.id === fotoId);
     return f ? { id: f.id, criaderoId: f.criaderoId, sizeBytes: f.sizeBytes, subidaAt: f.subidaAt } : null;
+  }
+
+
+  async obtenerFechaCreacionCriadero(criaderoId: string) {
+    return this.creados.get(criaderoId) ?? null;
   }
 
 

@@ -364,6 +364,127 @@ describe("FotoService.subir", () => {
 });
 
 
+describe("Tope de subidas por hora según la antigüedad del criadero", () => {
+
+  const CREADO = "2026-12-06 08:00:00";
+  const CREADO_MS = Date.parse("2026-12-06T08:00:00Z");
+  const HORA = 3_600_000;
+  const mensaje = (tope: number) =>
+    `Solo se permiten ${tope} fotos por hora. Espera un poco para subir la siguiente tanda.`;
+
+  let reloj: number;
+  let anterior: string;
+  let n: number;
+  let s: FotoService;
+
+  beforeEach(() => {
+    reloj = CREADO_MS + HORA;
+    anterior = "";
+    n = 0;
+    repository.creados.set(CRIADERO, CREADO);
+    s = new FotoService(repository, limites, bucket, configFotos(), () => reloj);
+  });
+
+
+  /** Reemplaza la foto del ave: cada llamada es un intento que cuenta. */
+  async function subirOtra() {
+    const i = ++n;
+    const r = await s.subir(entrada(i, { fotoAnterior: anterior }));
+    if (r.success) anterior = clave(i);
+    return r;
+  }
+
+
+  async function subirVarias(cuantas: number) {
+    for (let i = 0; i < cuantas; i++) {
+      expect((await subirOtra()).success).toBe(true);
+    }
+  }
+
+
+  const contados = () => limites.ventanas.get("fotos_subida:user-1")?.count;
+
+
+  it("debe permitir 120 en un criadero nuevo y rechazar la 121", async () => {
+
+    await subirVarias(120);
+
+    expect(await subirOtra()).toEqual({
+      success: false, error: "FOTO_LIMITE_HORA", message: mensaje(120), retryAfterSeconds: 3600
+    });
+    expect(bucket.puts).toHaveLength(120);
+
+  });
+
+
+  it("debe permitir 60 en un criadero de más de 24 h y rechazar la 61", async () => {
+
+    reloj = CREADO_MS + 25 * HORA;
+    await subirVarias(60);
+
+    expect(await subirOtra()).toMatchObject({ error: "FOTO_LIMITE_HORA", message: mensaje(60) });
+    expect(bucket.puts).toHaveLength(60);
+
+  });
+
+
+  it("debe bajar a 60 justo al cumplir las 24 h sin reiniciar el contador del usuario", async () => {
+
+    reloj = CREADO_MS + 24 * HORA - 1_000;
+    await subirVarias(61);
+
+    reloj = CREADO_MS + 24 * HORA;
+
+    expect(await subirOtra()).toMatchObject({
+      error: "FOTO_LIMITE_HORA", message: mensaje(60), retryAfterSeconds: 3599
+    });
+    expect(contados()).toBe(62);
+
+  });
+
+
+  it("debe seguir contando los intentos rechazados", async () => {
+
+    reloj = CREADO_MS + 25 * HORA;
+    await subirVarias(60);
+    await subirOtra();
+    await subirOtra();
+
+    expect(contados()).toBe(62);
+
+  });
+
+
+  it.each([
+    ["ausente", null],
+    ["ilegible", "ayer"],
+    ["imposible", "2026-99-99 99:99:99"],
+    ["con otro formato", "2026-12-06T08:00:00Z"]
+  ])("debe usar 60 si la fecha del criadero está %s", async (_caso, fecha) => {
+
+    if (fecha === null) repository.creados.delete(CRIADERO);
+    else repository.creados.set(CRIADERO, fecha);
+
+    await subirVarias(60);
+
+    expect(await subirOtra()).toMatchObject({ error: "FOTO_LIMITE_HORA", message: mensaje(60) });
+
+  });
+
+
+  it("debe usar 60 si falla la lectura de la fecha", async () => {
+
+    repository.obtenerFechaCreacionCriadero = async () => { throw new Error("D1"); };
+
+    await subirVarias(60);
+
+    expect(await subirOtra()).toMatchObject({ error: "FOTO_LIMITE_HORA", message: mensaje(60) });
+
+  });
+
+});
+
+
 /** Calculo independiente de SigV4 con node:crypto. */
 function firmaEsperada(url: URL, secreto: string): string {
 
@@ -463,6 +584,7 @@ describe("Configuración de fotos", () => {
         maxBytes: 1_048_576,
         cuotaCriaderoBytes: 104_857_600,
         subidasPorHora: 60,
+        subidasPorHoraCriaderoNuevo: 120,
         almacenGlobalBytes: 10_000_000_000,
         frenoPorcentaje: 80,
         subidasPorMes: 900_000,
@@ -471,6 +593,7 @@ describe("Configuración de fotos", () => {
       });
 
     expect(leerFotosConfig({ FOTOS_MAX_BYTES: "2048" }).maxBytes).toBe(2048);
+    expect(leerFotosConfig({ FOTOS_SUBIDAS_POR_HORA_CRIADERO_NUEVO: "7" }).subidasPorHoraCriaderoNuevo).toBe(7);
 
   });
 

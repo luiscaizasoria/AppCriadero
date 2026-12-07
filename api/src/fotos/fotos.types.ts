@@ -7,6 +7,7 @@ export type FotosEnv = {
   FOTOS_MAX_BYTES?: string;
   FOTOS_CUOTA_CRIADERO_BYTES?: string;
   FOTOS_SUBIDAS_POR_HORA?: string;
+  FOTOS_SUBIDAS_POR_HORA_CRIADERO_NUEVO?: string;
   FOTOS_ALMACEN_GLOBAL_BYTES?: string;
   FOTOS_FRENO_PORCENTAJE?: string;
   FOTOS_SUBIDAS_POR_MES?: string;
@@ -22,6 +23,8 @@ export interface FotosConfig {
   maxBytes: number;
   cuotaCriaderoBytes: number;
   subidasPorHora: number;
+  /** Tope por hora si el criadero de la subida tiene menos de 24 h. */
+  subidasPorHoraCriaderoNuevo: number;
   almacenGlobalBytes: number;
   frenoPorcentaje: number;
   subidasPorMes: number;

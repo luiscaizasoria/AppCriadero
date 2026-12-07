@@ -32,14 +32,37 @@ let criaderoB: string;
 let n = 0;
 
 
-function servicio(config: Partial<FotosConfig> = {}) {
+function servicio(config: Partial<FotosConfig> = {}, reloj: () => number = () => AHORA) {
   return new FotoService(
     new D1FotoRepository(db as any),
     new D1RateLimitRepository(db as any),
     bucket,
     configFotos(config),
-    () => AHORA
+    reloj
   );
+}
+
+
+/** created_at que puso D1 (CURRENT_TIMESTAMP, UTC) en el criadero A. */
+async function creadoMs() {
+  const [fila] = await filas("SELECT created_at FROM criaderos WHERE id = ?", criaderoA);
+  expect(fila.created_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  return Date.parse(`${fila.created_at.replace(" ", "T")}Z`);
+}
+
+
+/** Cada llamada reemplaza la foto del ave con un id nuevo. */
+function subidorEnCadena(aveId: string, reloj: number | (() => number)) {
+  const s = servicio({}, typeof reloj === "number" ? () => reloj : reloj);
+  let i = 0;
+  let anterior = "";
+
+  return async () => {
+    const id = ++i;
+    const r = await s.subir(entrada(id, aveId, { fotoAnterior: anterior }));
+    if (r.success) anterior = clave(id);
+    return r;
+  };
 }
 
 
@@ -146,7 +169,7 @@ describe("Fotos D1 local (SQLite en memoria)", () => {
     ["FOTO_CUOTA_CRIADERO", { cuotaCriaderoBytes: 399 }],
     ["FOTO_ALMACEN_LLENO", { almacenGlobalBytes: 498, frenoPorcentaje: 80 }],
     ["FOTO_LIMITE_MENSUAL", { subidasPorMes: 1 }],
-    ["FOTO_LIMITE_HORA", { subidasPorHora: 1 }]
+    ["FOTO_LIMITE_HORA", { subidasPorHora: 1, subidasPorHoraCriaderoNuevo: 1 }]
   ])("debe rechazar con %s sin mover ningún contador", async (error, config) => {
 
     const a = await crearAve(criaderoA);
@@ -161,6 +184,51 @@ describe("Fotos D1 local (SQLite en memoria)", () => {
     expect(r).toMatchObject({ success: false, error });
     expect(await contadores()).toEqual(antes);
     expect(bucket.puts).toHaveLength(1);
+
+  });
+
+
+  it.each([
+    ["nuevo (menos de 24 h)", 1, 120],
+    ["antiguo (más de 24 h)", 25, 60]
+  ])("debe aplicar el tope por hora de un criadero %s según su created_at", async (_caso, horas, tope) => {
+
+    const a = await crearAve(criaderoA);
+    const subir = subidorEnCadena(a.aveId, (await creadoMs()) + horas * 3_600_000);
+
+    for (let i = 0; i < tope; i++) {
+      expect((await subir()).success).toBe(true);
+    }
+
+    expect(await subir()).toMatchObject({
+      success: false,
+      error: "FOTO_LIMITE_HORA",
+      message: `Solo se permiten ${tope} fotos por hora. Espera un poco para subir la siguiente tanda.`,
+      retryAfterSeconds: 3600
+    });
+    expect(bucket.puts).toHaveLength(tope);
+
+  });
+
+
+  it("debe bajar el tope al cumplir las 24 h contando lo ya subido", async () => {
+
+    const a = await crearAve(criaderoA);
+    const limite = (await creadoMs()) + 24 * 3_600_000;
+    let reloj = limite - 1_000;
+    const subir = subidorEnCadena(a.aveId, () => reloj);
+
+    for (let i = 0; i < 61; i++) {
+      expect((await subir()).success).toBe(true);
+    }
+
+    reloj = limite;
+
+    expect(await subir()).toMatchObject({
+      error: "FOTO_LIMITE_HORA",
+      message: "Solo se permiten 60 fotos por hora. Espera un poco para subir la siguiente tanda."
+    });
+    expect((await filas("SELECT count FROM rate_limits WHERE bucket = 'fotos_subida'"))[0].count).toBe(62);
 
   });
 

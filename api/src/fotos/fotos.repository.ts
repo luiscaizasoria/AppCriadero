@@ -43,6 +43,8 @@ export interface VincularInput {
 
 export interface FotoRepository {
   buscarPorId(fotoId: string): Promise<FotoFila | null>;
+  /** created_at del criadero: 'AAAA-MM-DD HH:MM:SS' en UTC. */
+  obtenerFechaCreacionCriadero(criaderoId: string): Promise<string | null>;
   obtenerAve(criaderoId: string, aveId: string): Promise<{ foto: string | null } | null>;
   /** Solo las evoluciones indicadas que sean de esa ave y criadero. */
   obtenerEvoluciones(
@@ -80,6 +82,15 @@ export class D1FotoRepository implements FotoRepository {
       .first<FotoFila>();
 
     return fila ?? null;
+  }
+
+  async obtenerFechaCreacionCriadero(criaderoId: string): Promise<string | null> {
+    const fila = await this.db
+      .prepare('SELECT created_at AS creado FROM criaderos WHERE id = ?')
+      .bind(criaderoId)
+      .first<{ creado: string | null }>();
+
+    return fila?.creado ?? null;
   }
 
   async obtenerAve(criaderoId: string, aveId: string): Promise<{ foto: string | null } | null> {

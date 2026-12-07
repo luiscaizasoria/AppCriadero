@@ -77,6 +77,7 @@ export function configFotos(extra: Partial<FotosConfig> = {}): FotosConfig {
     maxBytes: 1_048_576,
     cuotaCriaderoBytes: 104_857_600,
     subidasPorHora: 60,
+    subidasPorHoraCriaderoNuevo: 120,
     almacenGlobalBytes: 10_000_000_000,
     frenoPorcentaje: 80,
     subidasPorMes: 900_000,

@@ -22,6 +22,9 @@ import type {
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HORA_MS = 3_600_000;
 const BUCKET_LIMITE_HORA = 'fotos_subida';
+const CRIADERO_NUEVO_MS = 24 * HORA_MS;
+/** Formato de CURRENT_TIMESTAMP en D1 (UTC, sin zona). */
+const FECHA_D1 = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/;
 
 function fallo(error: string, message: string): ErrorFotos {
   return { success: false, error, message };
@@ -116,7 +119,7 @@ export class FotoService {
       return subida(clave, false);
     }
 
-    const limiteHora = await this.comprobarLimiteHora(input.userId);
+    const limiteHora = await this.comprobarLimiteHora(input.userId, criaderoId);
     if (limiteHora) return limiteHora;
 
     let reservaNueva = false;
@@ -245,18 +248,39 @@ export class FotoService {
     return null;
   }
 
-  private async comprobarLimiteHora(userId: string): Promise<ErrorFotos | null> {
+  /** Tope mayor solo con menos de 24 h; si la fecha no se puede leer, el normal. */
+  private async topePorHora(criaderoId: string, ahora: number): Promise<number> {
+    let creado: string | null = null;
+
+    try {
+      creado = await this.repository.obtenerFechaCreacionCriadero(criaderoId);
+    } catch {
+      console.error('No se pudo leer la fecha del criadero; se usa el tope normal de fotos');
+    }
+
+    const partes = FECHA_D1.exec(creado ?? '');
+    // Una fecha ilegible da NaN y la comparacion es falsa.
+    const creadoMs = partes ? Date.parse(`${partes[1]}T${partes[2]}Z`) : NaN;
+
+    return ahora - creadoMs < CRIADERO_NUEVO_MS
+      ? this.config.subidasPorHoraCriaderoNuevo
+      : this.config.subidasPorHora;
+  }
+
+  /** El contador es por usuario; el tope depende del criadero de la subida. */
+  private async comprobarLimiteHora(userId: string, criaderoId: string): Promise<ErrorFotos | null> {
     const ahora = this.now();
+    const tope = await this.topePorHora(criaderoId, ahora);
     const golpe = await this.limits.hit(BUCKET_LIMITE_HORA, userId, ahora, HORA_MS);
 
-    if (golpe.count <= this.config.subidasPorHora) return null;
+    if (golpe.count <= tope) return null;
 
     const retryAfterSeconds = Math.max(1, Math.ceil((golpe.windowStart + HORA_MS - ahora) / 1000));
 
     return {
       success: false,
       error: 'FOTO_LIMITE_HORA',
-      message: `Alcanzaste el límite de ${this.config.subidasPorHora} fotos por hora. Intenta de nuevo en ${Math.ceil(retryAfterSeconds / 60)} minutos.`,
+      message: `Solo se permiten ${tope} fotos por hora. Espera un poco para subir la siguiente tanda.`,
       retryAfterSeconds,
     };
   }
