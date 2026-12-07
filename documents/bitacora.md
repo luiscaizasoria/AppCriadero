@@ -2,6 +2,24 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-07 sesión 1
+- Hecho: `3e74ad7` (pruebas de «Guardando» al editar y de la cola tras dos cierres bruscos; cada una falla sin su corrección), `76f8120` (tope por hora), `ae76735` (aviso en la app) y `a7f1d45` (prueba lenta de bytes). Worker de pruebas redesplegado; sin migración.
+- Decisiones (usuario): 120 subidas/h en criaderos de menos de 24 h y 60 en el resto; los rechazos siguen contando; Inicio puede esperar 8 s (sin tocar pantalla); con el build actual, avisar y guardar sin la foto grande; aprobados push y un build EAS development (sin ejecutar).
+- Puertas (Node 24.22.1): typecheck OK; unitarias 741/741 en la última pasada, inestables (2 de 3 pasadas fallaron por el límite de 5 s); integración 280/280; bundle OK; `/probar datos` 140/140 (2 omitidas sin secretos).
+- Revisión de las 4 correcciones: nada importante; menores sin corregir en `specs/fotos-r2.md`.
+- Pendiente: secretos de R2 (usuario), teléfono, emulador, flujos `106`-`110` y decidir los menores.
+- Próximo paso exacto: push, build EAS development, cargar secretos y probar en el teléfono (puntos 20-59; el 59 antes del build nuevo).
+
+## 2026-12-06 sesión 4
+- Hecho (cierre; comprobado con git): push hecho hasta `b711889`. Commits locales sin push: `7bd47a4`, `4e67b29`, `0af399a`, `f4542b0`, `530115b` y `dece6f2` (app de fotos en modo API).
+- Hecho: cuatro fallos de la revisión corregidos por el orquestador sin nueva revisión (turno por entrada al subir; recuperación de la cola desde el `.tmp`; dos sin prueba propia).
+- Decisiones: corregir sin nueva revisión para no perder fotos ni bloquear el guardado; sin secretos de R2, las fotos se suben pero no se descargan (se anota en la spec).
+- Puertas: typecheck OK, unitarias 728/728, integración 277/277, bundle de Android OK. Sin ejecutar: teléfono, emulador, flujos `106`-`110` y `/probar datos` con la app nueva.
+- Pendiente (respuesta del usuario): espera de hasta 8 s en Inicio con teléfono nuevo; seguir guardando sin foto con el build actual; intentos rechazados por cuota o freno que gastan el límite de 60/h (corregir en el servidor); aprobar push y un build de desarrollo (no lanzado).
+- Incidencia: la skill de posts de LinkedIn se invocó sin tema y se interrumpió; no es del proyecto y no se hizo nada.
+- Próximo paso exacto: responder esas cuatro preguntas, cargar los tres secretos de R2 y la prueba conjunta en el teléfono (puntos 20-58 de `documents/ux/pendiente-en-telefono.md`).
+- Servicios en marcha: Expo en el 8090 (no reiniciado tras instalar la dependencia).
+
 ## 2026-12-06 sesión 3
 - Hecho: app de fotos en modo API (`7bd47a4`, `4e67b29`, `0af399a`, `f4542b0`, `530115b`), sin push. Sin cambios en pantallas ni en el servidor.
 - Decisiones: borrar descargas solo al cerrar sesión a propósito o cambiar de cuenta (la sesión caduca cada hora); borrador huérfano conservado 30 días.

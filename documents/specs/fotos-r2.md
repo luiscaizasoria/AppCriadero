@@ -4,10 +4,9 @@
 
 ## Estado
 
-revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor desplegado en pruebas y app implementada (2026-12-06), sin probar en teléfono ni emulador.** **Fotos en pruebas:** la app nueva reduce y sube las fotos y las muestra desde el teléfono que las tomó; **descargarlas (otro teléfono, o tras cerrar sesión) no funciona hasta cargar los tres secretos de R2.**
+revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor desplegado en pruebas y app implementada (2026-12-06; tope por hora ampliado y redesplegado el 2026-12-07), sin probar en teléfono ni emulador.** **Fotos en pruebas:** la app nueva reduce y sube las fotos y las muestra desde el teléfono que las tomó; **descargarlas (otro teléfono, o tras cerrar sesión) no funciona hasta cargar los tres secretos de R2.**
 
-Según el usuario (no comprobado desde el repositorio): R2 está activado con tarjeta registrada, topes y una alerta de gasto de 1 USD, y el bucket privado `micriadero-fotos-test` (clase Standard, sin acceso público) ya existe en la cuenta. El repositorio aún no tiene binding ni código de R2.
-
+Según el usuario (no comprobado desde el repositorio): R2 está activado con tarjeta registrada, topes y una alerta de gasto de 1 USD, y el bucket privado `micriadero-fotos-test` (clase Standard, sin acceso público) ya existe en la cuenta.
 ## Resumen del diseño
 
 1. Solo **ave y evolución** tienen foto.
@@ -32,13 +31,21 @@ Según el usuario (no comprobado desde el repositorio): R2 está activado con ta
 | 7 | Aprobado tocar `src/services/ImageService.js` (área crítica) y añadir `src/api/fotosApi.js`. Sin excepciones nuevas a pantallas V1 |
 | 8 | Aprobado `expo-image-manipulator`; un solo build nativo junto con quitar `RECORD_AUDIO`, más adelante |
 | 9 | Las rutas locales antiguas en `foto_r2_key` se dejan; la API las trata como sin foto. No se escribe en la base remota |
-| 10 | Topes: 100 MB por criadero, 60 subidas por hora y usuario, freno global al 80 % de 10 GB y contador mensual de subidas para no pasar del millón gratis. Valores en configuración |
+| 10 | Topes: 100 MB por criadero, 60 subidas por hora y usuario (ampliado el 2026-12-07 a 120 en criaderos de menos de 24 h), freno global al 80 % de 10 GB y contador mensual de subidas para no pasar del millón gratis. Valores en configuración |
 | 11 | Al reemplazar una foto se borra la anterior en el mismo momento, con la condición de A; si el borrado falla queda huérfana. No se tocan las fotos de aves dadas de baja |
 | 12 | Plan escalonado: firmar solo lo visible y lo que falta, por tandas. Si no basta, detenerse, mostrar cifras y preguntar antes de servir las fotos por la API |
 | A | La anterior se borra de R2 **solo si ningún ave ni ninguna evolución la usa** (se conserva el historial de fotos del ciclo de vida) |
 | B | Primera carga en un teléfono nuevo: «Cargando» hasta unos 8 segundos y luego lo que haya; el resto al volver a entrar. Sin tocar pantallas (fase de la app) |
 | C | Si un tope rechaza una foto, `ImageService.js` avisa con el motivo y que la foto sigue en el teléfono (fase de la app). La API da un código distinto por tope |
 | Valores | Freno de 900.000 subidas al mes, tandas de 20 enlaces, enlaces de 10 minutos y solo JPEG |
+
+Decisiones del 2026-12-07 (usuario):
+
+- Tope por hora de 120 en criaderos nuevos y 60 en el resto (ver [Topes](#topes)); sin migración.
+- Los intentos rechazados siguen contando para el tope por hora.
+- Inicio puede esperar hasta 8 s en un teléfono nuevo; no se toca `InicioScreen`.
+- Con el development build actual una foto grande no se puede reducir: se avisa y se guarda el resto sin la foto; sin arreglo temporal.
+- Aprobados el push y un build EAS development (sin ejecutar al anotarlo).
 
 Descartado: subida directa a R2 con URL prefirmada (más pasos, claves para subir y el servidor no ve el contenido), URL firmadas dentro de las respuestas de listas (gastan CPU y cambian la URL de caché), bucket público (enlace permanente) y servir las fotos por la API (solo con nueva consulta, decisión 12).
 
@@ -115,20 +122,27 @@ Orden en `PUT /fotos/:fotoId`:
 
 ## Topes
 
-Se leen de variables del Worker (`env.test` en `api/wrangler.jsonc`): cambiarlos no toca código, pero requiere un despliegue autorizado. Nombres propuestos.
+Se leen de variables del Worker (`env.test` en `api/wrangler.jsonc`): cambiarlos no toca código, pero requiere un despliegue autorizado.
 
 | Variable | Valor inicial | Qué hace al superarse |
 |---|---|---|
 | `FOTOS_MAX_BYTES` | 1 MB | `400 VALIDATION_ERROR` |
 | `FOTOS_CUOTA_CRIADERO_BYTES` | 100 MB | `409 FOTO_CUOTA_CRIADERO` |
-| `FOTOS_SUBIDAS_POR_HORA` | 60 por usuario | `429 FOTO_LIMITE_HORA` |
+| `FOTOS_SUBIDAS_POR_HORA` | 60 por usuario | `429 FOTO_LIMITE_HORA` con `Retry-After` |
+| `FOTOS_SUBIDAS_POR_HORA_CRIADERO_NUEVO` | 120 por usuario (valor por defecto del código; no está en `wrangler.jsonc`) | Igual; aplica si el criadero de la subida tiene menos de 24 h |
 | `FOTOS_ALMACEN_GLOBAL_BYTES` y `FOTOS_FRENO_PORCENTAJE` | 10 GB y 80 | `503 FOTO_ALMACEN_LLENO` al llegar a 8 GB |
 | `FOTOS_SUBIDAS_POR_MES` | 900 000 | `503 FOTO_LIMITE_MENSUAL` hasta el mes siguiente |
 | `FOTOS_ENLACES_POR_TANDA` | 20 (propuesto, ajustar al medir) | `400 VALIDATION_ERROR` |
 | `FOTOS_ENLACE_SEGUNDOS` | 600 | Validez del enlace de lectura |
 | `R2_BUCKET_NAME` | `micriadero-fotos-test` | Bucket que se firma |
 
-La suma global y el contador solo ven la base del entorno; si más adelante pruebas y producción comparten cuenta, comparten la cuota gratis (a tener en cuenta en «ambientes»).
+Tope por hora:
+
+- La antigüedad sale de `criaderos.created_at` (UTC, lo pone D1). Con 24 h exactas o más, o si la fecha no se puede leer, el tope es 60.
+- El contador es uno por usuario, compartido entre sus criaderos; el tope lo decide el criadero de cada subida. Los intentos rechazados cuentan.
+- Mensaje del servidor: «Solo se permiten N fotos por hora. Espera un poco para subir la siguiente tanda.». La app lo muestra en el aviso «Foto sin subir», seguido de « La foto sigue en este teléfono.».
+
+La suma global y el contador mensual solo ven la base del entorno; si más adelante pruebas y producción comparten cuenta, comparten la cuota gratis (a tener en cuenta en «ambientes»).
 
 ## Teléfono: caché local, traducción y cola
 
@@ -191,11 +205,21 @@ Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra e
 ### Comportamiento implementado en la app (2026-12-06)
 
 - Rechazo por un tope: la foto queda en cola y se reintenta con espera de 1 a 24 h; un solo aviso por foto.
-- Cada subida toma su turno del ave: un guardado espera solo a la subida en curso.
+- Cada subida toma su turno del ave: un guardado sin foto nueva espera solo a la subida en curso; con foto nueva no devuelve hasta que se procesa la cola del ave (ver pendientes menores).
 - El servidor no vincula evoluciones nuevas al repetir una foto ya confirmada: la app lo comprueba y, si alguna quedó atrás, sube la misma imagen con un `fotoId` nuevo.
 - Sin el módulo nativo `expo-image-manipulator` (development build actual), una foto que no sea JPEG o supere 1 MB no se guarda y se avisa; el resto del guardado continúa.
 - `InicioScreen`, `SaludAve` y `RegistrarHuevo` leen aves con foto aunque no la muestren: en un teléfono nuevo pueden esperar hasta 8 s.
 - Sin conexión los datos no cargan (la app es online-first), así que la caché solo evita volver a descargar.
+
+### Pendientes menores (revisión del 2026-12-07; sin corregir, por decidir)
+
+1. Con foto nueva el guardado espera toda la cola del ave (más de 75 s con 3 pendientes lentas).
+2. Un segundo guardado reintenta enseguida la entrada que acaba de fallar.
+3. Si `moveAsync` falla sin cerrarse la app, la siguiente escritura pisa el único `.tmp`.
+4. Si la sesión expira o cambia el criadero durante una subida, la foto no se copia a la caché y desaparece de ese teléfono hasta descargarla.
+5. Una subida que termina tras el cierre explícito de sesión deja el original en `propias/`.
+6. Un cierre de sesión durante la copia puede rehacer la caché.
+7. Servidor: repetir una foto ya confirmada no la asocia a evoluciones nuevas (la app lo compensa subiendo con otro `fotoId`).
 
 ## Reemplazo y borrado
 

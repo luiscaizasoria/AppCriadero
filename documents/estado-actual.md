@@ -1,78 +1,59 @@
 # Estado actual (resumen de sesión)
 
-Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-12-06.
+Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-12-07.
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; remoto en `b711889` (push del servidor de fotos hecho 2026-12-06). Los commits de la app de fotos están en local, sin push. Sin PR ni fusión a `main`.
-- Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas ya lleva `b889c54` (desplegado 2026-12-05); dev y producción sin tocar.
-- En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y un Metro anterior en el 8091. Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
+- Rama `trabajo/migracion-nube`. Push aprobado el 2026-12-07 (comprobar con `git status` si ya está hecho); commits de hoy `3e74ad7`, `76f8120`, `ae76735`, `a7f1d45`. Sin PR ni fusión a `main`.
+- Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas lleva `0015` y las fotos (redesplegado el 2026-12-07); dev y producción sin tocar.
+- En marcha: Expo por túnel en el 8090 (no reiniciado tras instalar la dependencia). Emulador y `/probar smoke|completo` solo a petición.
 
-## Cambios recientes (en remoto, 2026-11-16 a 2026-11-27)
+## Cambios recientes (2026-11-16 a 2026-11-27, en remoto)
 
-- Verificación de cuenta por código (`0012`) y login con Google (`0013`; vincular anula la contraseña de cuentas con marcador NULL). Verificación: código 10 min, 5 intentos, reenvío 60 s, 5/h por correo y por IP, 80/día, `409` si ya verificado.
-- 2026-11-24: Expo SDK 57 (`84a945d`); correo por Gmail SMTP propio (`e223480`; llega a spam); plugin de Google fuera de `app.json` (`1857e6f`); renombrado a MiCriadero (`45ae343`…`65dda79`; slug, EAS, Workers, D1, carpeta, SQLite y claves sin cambios).
-- 2026-11-26 y 2026-11-27: `GOOGLE_CLIENT_IDS` en `env.test` (`3ea9f37`); login con Google en el teléfono; logs de Google solo en `__DEV__` (`62ecd58`). Cada criadero tiene un solo dueño (`user_id`).
+- Verificación por código (`0012`), login con Google (`0013`), Expo SDK 57, correo por Gmail SMTP (llega a spam) y renombrado a MiCriadero (slug, EAS, Workers, D1 y carpeta sin cambios). Cada criadero tiene un solo dueño (`user_id`).
+## Auth y introducción (2026-11-28 a 2026-12-05)
 
-## Recuperación de contraseña (2026-11-28)
+- Recuperación de contraseña (`0014`, spec `auth-recuperacion-contrasena.md`); CPU de `reset` 22–28 ms, riesgo aceptado.
+- Cuenta sin verificar (spec `auth-cuenta-sin-verificar.md`): la contraseña se fija al verificar; login sin verificar da `INVALID_CREDENTIALS`; `change-email` retirado (404). Sin emulador ni teléfono.
+- Introducción para usuarios nuevos (solo app, spec `introduccion-usuario-nuevo.md`; séptima excepción V1): smoke VERDE y flujos `94`, `100`, `86`, `103`-`105` PASO. `/probar completo` y teléfono sin ejecutar (puntos 35-50). Onboarding sin uso: limpiar antes de publicar.
 
-- Implementada (spec `documents/specs/auth-recuperacion-contrasena.md`); `0014` en integración y en la base remota de pruebas; incluye «Ya tengo un código» y la regla de migraciones a `0015`. Revisión: 1.ª RECHAZADA, 2.ª APROBADA. Sin emulador ni teléfono.
-- CPU (plan Free, límite 10 ms): registro 22–31 ms, login 15–32 ms, `reset` correcto 22–28 ms, `forgot` y `reset` erróneo 1–2 ms; sin 1102 ni 5xx. Riesgo aceptado con criterio «igual que un login de la misma sesión».
+## Fotos en R2 (2026-12-07; servidor y app hechos; sin probar en dispositivo)
 
-## Cuenta sin verificar (2026-12-05)
-
-- Implementada y desplegada en pruebas (spec `documents/specs/auth-cuenta-sin-verificar.md`; diseño A, decisiones del usuario recomendadas): la contraseña se fija al verificar (`register` sin hash; `verify` con contraseña y nombre), login sin verificar da `INVALID_CREDENTIALS` con enlace a recuperación, `change-email` retirado (404), «Usar otro correo». Sin migración. Cierra el hallazgo alto y el menor de `updateUnverifiedCredentials`.
-- Node 24: typecheck OK; unitarias y HTTP 539/539; integración 261/261; `/probar datos` 134/134 sin fugas; revisores APROBADO. Emulador y teléfono sin ejecutar.
-- CPU sin correos: registro 3–6 ms, verificación correcta 21–22 ms, login verificado 18–24 ms, sin verificar 0–2 ms; sin 1102 ni 5xx. Riesgos aceptados: ver la spec.
-
-## Introducción para usuarios nuevos (2026-12-05)
-
-- Implementada solo en la app (spec `documents/specs/introduccion-usuario-nuevo.md`; sin API ni migración): recorrido de 3 pantallas, tarjeta «Primeros pasos» en Inicio y fila en Más; séptima excepción V1 (solo modo API). Estado en SecureStore por cuenta y criadero.
-- Probado: typecheck OK; unitarias y HTTP 626/626; integración 261/261; bundle de Android 200; revisores APROBADO. Emulador (reinicio en frío autorizado, Metro en 8091): `/probar smoke` VERDE y flujos `94`, `100`, `86`, `103`, `104`, `105` PASO, 0 regresiones. **Sin ejecutar:** `/probar completo` entero y el teléfono (puntos 35-50).
-- Textos ajustados por el usuario (`988a688`): fila de Más «Tu guía para empezar con tu criadero» (fija; sin leer el estado) y recorrido 3 «con tu misma cuenta» con los seis datos del criadero.
-- Onboarding sin uso (3 endpoints y `criaderos.onboarding_completado`): se deja como está; **pendiente de limpieza antes de publicar**.
-
-## Fotos en R2 (2026-12-06, servidor y app hechos; sin probar en dispositivo)
-
-- Spec `documents/specs/fotos-r2.md`. Servidor en pruebas (`0015`, subida, enlaces, topes). App: `src/api/fotosApi.js`, `src/services/ImageService.js` y `src/services/fotos/`; sin cambios en pantallas; `expo-image-manipulator` y `RECORD_AUDIO` bloqueado.
-- Puertas (2026-12-06): typecheck OK, unitarias 728/728, integración 277/277, bundle de Android OK. **Sin ejecutar:** teléfono, emulador, flujos `106`-`110` (en `esperado-fallar/`) y `/probar datos` con la app nueva.
-- **Fotos en pruebas:** la app nueva reduce y sube las fotos y las muestra desde el teléfono que las tomó; **descargarlas (otro teléfono, o tras cerrar sesión) no funciona hasta cargar los tres secretos de R2.**
-- Faltan: secretos `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (usuario) y un build de desarrollo (por aprobar).
-- Decisiones por confirmar: espera de hasta 8 s en Inicio en un teléfono nuevo; con el build viejo, seguir guardando sin la foto cuando no se puede reducir.
+- Spec `documents/specs/fotos-r2.md`. Servidor en pruebas (`0015`): subida por el Worker, enlaces firmados, topes 100 MB por criadero y, por usuario, 120 subidas/h en criaderos de menos de 24 h y 60/h en el resto (los rechazos cuentan). App en modo API: `src/api/fotosApi.js`, `src/services/ImageService.js` y `src/services/fotos/` (1024 px JPEG, caché por cuenta, cola de subida y descarga); sin cambios en pantallas.
+- Puertas (Node 24): typecheck OK; unitarias 741/741 en la última pasada, **inestables** (2 de 3 pasadas con 2 y 1 fallos por el límite de 5 s); integración 280/280; bundle de Android OK; `/probar datos` 140/140 (2 omitidas sin secretos de R2). **Sin ejecutar:** teléfono, emulador y flujos `106`-`110` (en `esperado-fallar/`).
+- **Sin los tres secretos de R2** (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; los carga el usuario) las fotos se suben pero **no se descargan**. Un build EAS development aprobado, **sin ejecutar**.
+- Aceptado: Inicio espera hasta 8 s en teléfono nuevo; con el build actual una foto grande se avisa y se guarda el resto sin foto. Por decidir: los pendientes menores de la spec.
 
 ## Decisiones del usuario (vigentes)
 
-- **Todo gratis** (Workers Free; CPU de registro, login y `reset` como riesgo aceptado). **Sin dominio:** Gmail SMTP (spam; 80/día; la app avisa).
-- **Prueba cerrada de Play** al terminar el desarrollo (12 testers, 14 días).
-- **Orden:** 1) recuperación de contraseña; 2) introducción para usuarios nuevos; 3) fotos en R2 antes de producción; 4) ficha de Play en paralelo; 5) Google fuera del modo Testing; 6) ambientes y despliegue. R2 ya activado (tarjeta y alerta de gasto).
+- **Todo gratis** (Workers Free; CPU de registro, login y `reset` como riesgo aceptado). **Sin dominio:** Gmail SMTP (spam; 80/día; la app avisa). Prueba cerrada de Play al terminar (12 testers, 14 días).
+- **Orden:** 1) recuperación; 2) introducción; 3) fotos en R2 antes de producción (en curso); 4) ficha de Play en paralelo; 5) Google fuera de Testing; 6) ambientes y despliegue. R2 ya activado (tarjeta y alerta de gasto).
 
 ## Módulos hechos (migraciones `0001`–`0015`; siguiente `0016`)
 
 | Módulo | Cliente app | Probado (Worker de pruebas) | Teléfono |
 |---|---|---|---|
-| Auth, criaderos, onboarding (`0012`, `0013`, Google) | sí | sí (datos 122/122) | email, contraseña, Google y verificación sí; código erróneo y bloqueo pendientes |
-| Recuperación de contraseña (`0014`) | `RecuperarContrasena`, `NuevaContrasena` | sí (datos 132/132, caso `19`) | no |
-| Jaulas (`0005`) y catálogos | `JaulaRepository.api.js`, `ConfiguracionRepository.api.js` | sí | sí (jaulas sin historial) |
-| Aves, cuidados, salud, huevos (`0006`–`0009`) | repositorios y fachadas (sin `actualizarEstadoSaludAve`) | sí | no |
-| Genealogía, ciclo de vida (sin migración) | `GenealogiaRepository`, `CicloVidaRepository` | sí (`80`, `81`) | no |
-| Bajas (`0010`) y finanzas (`0011`) | `BajaAveRepository`, `FinanzasRepository` | sí (`90`, `91`, `95`, `96`) | no |
-| Clientes, Reportes, Alertas, Inicio (solo lectura) | repositorios `.api.js` | sí (`98`, `97`, `99`, `94`) | no |
-| Introducción para usuarios nuevos (solo app, sin API) | pantallas y almacén local | smoke VERDE; flujos `94`, `100`, `86`, `103`-`105` PASO | no (puntos 35-50) |
+| Auth, criaderos, onboarding, Google | sí | sí (datos 122/122) | email, contraseña, Google y verificación sí; código erróneo y bloqueo pendientes |
+| Recuperación (`0014`) | `RecuperarContrasena`, `NuevaContrasena` | sí (datos 132/132) | no |
+| Fotos (`0015`) | `fotosApi.js`, `ImageService` | sí (datos 140/140; descarga sin probar) | no |
+| Jaulas (`0005`) y catálogos | `JaulaRepository.api.js`, `ConfiguracionRepository.api.js` | sí | sí (sin historial) |
+| Aves, cuidados, salud, huevos (`0006`–`0009`) | repositorios y fachadas | sí | no |
+| Genealogía, ciclo de vida, bajas (`0010`), finanzas (`0011`) | repositorios `.api.js` | sí (`80`, `81`, `90`, `91`, `95`, `96`) | no |
+| Clientes, Reportes, Alertas, Inicio | repositorios `.api.js` (solo lectura) | sí (`94`, `97`, `98`, `99`) | no |
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** (1) aprobar el push; (2) aprobar un build de desarrollo; (3) cargar los tres secretos de R2; (4) prueba conjunta en el teléfono (puntos 20-58 de `documents/ux/pendiente-en-telefono.md`).
+**Siguiente paso exacto:** (1) push y build EAS development (aprobados); (2) el usuario carga los tres secretos de R2; (3) prueba conjunta en el teléfono (puntos 20-59 de `documents/ux/pendiente-en-telefono.md`; el 59, antes de instalar el build nuevo).
 
-1. Pendiente antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts` al crear el entorno de producción); limpiar el onboarding sin uso (endpoints y `onboarding_completado`).
-2. Flujo Maestro nuevo para la verificación (`102` está en `esperado-fallar/`); código erróneo y bloqueo; puntos 1-19 y fase 6.
-3. Después: `/probar datos` y `/probar completo` (sin ejecutar); auditoría de aislamiento; `RECORD_AUDIO`; EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
+1. Antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts`); limpiar el onboarding sin uso.
+2. Flujo Maestro de verificación (`102` en `esperado-fallar/`); código erróneo y bloqueo.
+3. `/probar completo` (sin ejecutar); auditoría de aislamiento; revisar `RECORD_AUDIO` en el build (bloqueado en `4e67b29`); EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
 
 ## Incidencias y limitaciones
 
-- Cloudflare 7403 en `--remote`: reintentar; si persiste, `wrangler logout` y `wrangler login`. `/probar completo` puede colgar emulador o `adb` (ver `pruebas/README.md`). Google `DEVELOPER_ERROR` (10): huella o paquete mal registrados en el cliente Android.
-- Dos `/probar datos` en una hora dan 429 (`register_ip` 5/h); Vitest con la unidad en minúscula falla (usar Node 22). Auth: `/auth/me` pendiente; token de 60 min sin refresh; `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo.
-- Emulador: `/probar completo` puede colgar el emulador; reinicio en frío solo con autorización (2026-12-05). Introducción: `/probar completo` entero y teléfono sin ejecutar.
-- Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran «Reintentar» ante fallo de red. Bajas: V1 no libera la jaula (replicado). Huevos: concurrencia sin probar. Salud: «Guardar diagnóstico» sin `disabled`. Fotos: sin descarga hasta cargar los secretos de R2.
+- Cloudflare 7403 en `--remote`: reintentar; si persiste, `wrangler logout` y `wrangler login`. `/probar completo` puede colgar emulador o `adb`. Google `DEVELOPER_ERROR` (10): huella o paquete mal registrados.
+- Dos `/probar datos` en una hora dan 429 (`register_ip` 5/h). Vitest con la unidad en minúscula falla; Node 22 no está instalado (se usa 24.22.1). Auth: `/auth/me` pendiente; token de 60 min sin refresh; `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo.
+- Fotos: sin descarga hasta cargar los secretos de R2. Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran «Reintentar» ante fallo de red.
 
 ## Excepciones aprobadas a pantallas V1 (siete)
 

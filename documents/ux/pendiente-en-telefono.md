@@ -201,15 +201,16 @@ Puntos añadidos el 2026-12-05 (introducción para usuarios nuevos; commits `86f
     Hacer: leer los textos del recorrido, la tarjeta y la fila de Más (lista en `inventario-cambios.md`).
     Esperado: aprobarlos o dictar el cambio.
 
-## Fotos (puntos 51-58)
+## Fotos (puntos 51-59)
 
-Requiere el build de desarrollo nuevo (o Expo Go, por comprobar) y, para descargar (52, 53, 55, 57), los tres secretos de R2 en el Worker de pruebas.
+Requiere el build de desarrollo nuevo (o Expo Go, por comprobar), salvo el 59, que se prueba con el actual antes de instalar el nuevo. Para descargar (52, 53, 55, 56, 57) hacen falta los tres secretos de R2 en el Worker de pruebas.
 
 51. Subir una foto: ave nueva con foto de cámara y otra de galería; se ven en ficha y lista, también tras cerrar y abrir la app.
 52. Verla desde otro teléfono con la misma cuenta; cambiarla en uno y comprobar la nueva en el otro al volver a entrar.
-53. Primera carga en un teléfono sin fotos (o tras cerrar sesión): «Cargando» hasta unos 8 s (también en Inicio) y el resto al volver a entrar.
-54. Aviso por tope: con un tope bajado a propósito (requiere aprobación de despliegue), el aviso dice el motivo y que la foto sigue en el teléfono; no se repite.
+53. Primera carga en un teléfono nuevo o sin fotos (o tras cerrar sesión): «Cargando» hasta unos 8 s y el resto al volver a entrar. Inicio también puede tardar hasta 8 s aunque no muestre fotos (aceptado).
+54. Tope de subidas por hora y usuario: 120 si el criadero de la subida tiene menos de 24 h; 60 en el resto. Aviso «Foto sin subir»: «Solo se permiten N fotos por hora. Espera un poco para subir la siguiente tanda. La foto sigue en este teléfono.» (N = 120 o 60), una vez por foto. Los intentos rechazados también cuentan. Para provocarlo sin tantas subidas hay que bajar `FOTOS_SUBIDAS_POR_HORA` o `FOTOS_SUBIDAS_POR_HORA_CRIADERO_NUEVO` en `env.test` (requiere aprobación de despliegue).
 55. Aislamiento: cerrar sesión y entrar con otra cuenta; no se ve ninguna foto de la primera. Volver a la primera y se descargan de nuevo.
-56. Fotos ya vistas: volver a entrar en las pantallas no descarga otra vez. Sin conexión los datos no cargan (aparece «Reintentar»); al volver la red las fotos salen sin descargarse de nuevo.
+56. Fotos ya vistas y sin conexión: sin red las listas **no cargan** (la app es online-first), así que tampoco se ven las fotos ya vistas. La caché solo evita descargarlas de nuevo: al volver la red y recargar, salen sin nueva descarga.
 57. Historial de evoluciones: evolución con foto nueva y sin ella; el ciclo de vida conserva las fotos anteriores.
-58. Subida que falla: cortar la red justo después de Guardar; la foto sigue en el teléfono y se sube al volver la red y recargar la lista (cerrar y abrir la app entretanto).
+58. Subida que falla: cortar la red justo después de Guardar y cerrar y abrir la app; al volver la red y recargar la lista, la foto sigue en el teléfono y se sube.
+59. Foto grande con el development build actual (sin el módulo de reducción): elegir una foto que no sea JPEG o que supere 1 MB y guardar. Aviso «Foto no preparada»: «No fue posible reducir la foto en este teléfono. Se guardará sin la foto nueva.»; el resto de los datos se guarda. Sin arreglo temporal (decisión del usuario).
