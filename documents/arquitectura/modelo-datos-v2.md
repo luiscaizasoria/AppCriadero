@@ -4,7 +4,7 @@
 
 Este documento registra el modelo de datos de V2 en tres niveles, de mayor a menor autoridad:
 
-1. **Estado real de D1** (migraciones `0001`–`0014`): lo que existe hoy. Si algo no coincide con una decisión posterior, el esquema real y el código prevalecen.
+1. **Estado real de D1** (migraciones `0001`–`0015`): lo que existe hoy. Si algo no coincide con una decisión posterior, el esquema real y el código prevalecen.
 2. **Decisiones y modelos aprobados**: reglas de diseño tomadas de forma incremental.
 3. **Modelo futuro de negocio**: borrador **no aprobado** (sección final), que debe validarse contra el código real de V1 antes de crear migraciones.
 
@@ -20,7 +20,7 @@ Este documento registra el modelo de datos de V2 en tres niveles, de mayor a men
 
 > **Nota sobre la numeración.** Las decisiones #1–#11 se redactaron cuando la arquitectura todavía era offline-first. Se conservan con su numeración porque el código las cita (por ejemplo, `api/src/catalogs/defaultCatalogItems.ts` cita el "Modelo aprobado #11"). Lo que dependía de sincronización fue **reemplazado por online-first** y así se indica en cada caso.
 
-## Estado real de D1 (migraciones 0001–0014)
+## Estado real de D1 (migraciones 0001–0015)
 
 Migraciones aplicadas, en `api/migrations/`:
 
@@ -39,7 +39,8 @@ Migraciones aplicadas, en `api/migrations/`:
 | `0011_finanzas_historial.sql` | `movimientos_financieros_historial` (auditoría de correcciones; 15 columnas de datos de V1 con su nulabilidad; `accion` sin `CHECK`; `origen_id` sin FK; `id`, `movimiento_id` y `origen_id` `TEXT`; `criadero_id` con FK; FK `RESTRICT` a criaderos y movimientos; sin `fecha_creacion`, `version` ni `deleted_at`; índice `ix_movimientos_historial_movimiento (movimiento_id)`; aplicada en local, integración y base remota de pruebas) |
 | `0012_verificacion_cuenta.sql` | Marca como verificadas (`users.email_verified_at`, columna ya existente desde `0001`) las cuentas existentes; crea `email_verification_codes` (un código activo por cuenta, `UNIQUE(user_id)`, hash con sal, intentos y vigencia; FK `ON DELETE CASCADE` a `users`) y `rate_limits` (ventana fija por `bucket` y `key`, `WITHOUT ROWID`). Aplicada en local, integración y base remota de pruebas. Contrato y DDL en `documents/specs/auth-verificacion-google.md`; el archivo `api/migrations/0012_verificacion_cuenta.sql` prevalece sobre el borrador de la spec |
 | `0013_email_verified_via.sql` | `ALTER TABLE users ADD COLUMN email_verified_via TEXT` (marcador de cómo se probó el correo: `NULL` = correo nunca probado; `'CODE'` = verificación por código; `'GOOGLE'` = verificado por Google; las filas existentes quedan `NULL`). Lo usa `linkGoogle` para anular `password_hash` si el marcador es `NULL` y escribir `COALESCE(email_verified_via,'GOOGLE')`; `register` con la bandera apagada deja `NULL`. Aplicada en local, integración y base remota de pruebas; Contrato en `documents/specs/auth-verificacion-google.md`; el archivo `api/migrations/0013_email_verified_via.sql` prevalece |
-| `0014_recuperacion_contrasena.sql` | `password_reset_codes` (un código activo por cuenta, `user_id UNIQUE`; `code_hash`, `salt`, `expires_at`, `attempts`, `sent_at`, `created_at`, `updated_at`; sin `deleted_at` ni `version`; FK a `users` `ON DELETE CASCADE ON UPDATE RESTRICT`; índice `ix_password_reset_codes_expires_at`). Solo aditiva; reutiliza `rate_limits`. Aplicada en integración y en la base remota de pruebas; `criadero-kikirikis-dev` y producción sin tocar; siguiente migración `0015`. Contrato en `documents/specs/auth-recuperacion-contrasena.md` |
+| `0014_recuperacion_contrasena.sql` | `password_reset_codes` (un código activo por cuenta, `user_id UNIQUE`; `code_hash`, `salt`, `expires_at`, `attempts`, `sent_at`, `created_at`, `updated_at`; sin `deleted_at` ni `version`; FK a `users` `ON DELETE CASCADE ON UPDATE RESTRICT`; índice `ix_password_reset_codes_expires_at`). Solo aditiva; reutiliza `rate_limits`. Aplicada en integración y en la base remota de pruebas; `criadero-kikirikis-dev` y producción sin tocar. Contrato en `documents/specs/auth-recuperacion-contrasena.md` |
+| `0015_fotos.sql` | `fotos` (un registro por objeto de R2; `subida_at` NULL = reservado), `fotos_uso` (bytes por criadero y `global`), `fotos_subidas_mensuales`, e índices sobre `foto_r2_key` de `aves` y `ave_evolucion`. Solo `CREATE TABLE` y `CREATE INDEX`; contadores mantenidos por el repositorio. Aplicada en integración y en la base remota de pruebas; dev y producción sin tocar; siguiente migración `0016`. Contrato en `documents/specs/fotos-r2.md` |
 
 DDL real de `0011` (`api/migrations/0011_finanzas_historial.sql`, sin los comentarios):
 

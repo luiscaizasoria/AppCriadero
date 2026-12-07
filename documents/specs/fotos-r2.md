@@ -4,7 +4,7 @@
 
 ## Estado
 
-revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **En implementación: primero el servidor**; la app (decisiones B y C, caché y colas) queda para la fase siguiente.
+revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor implementado y desplegado en pruebas (2026-12-06); falta la app** (caché, colas, decisiones B y C). **Restricción temporal:** desde el despliegue del 2026-12-06, contra el Worker de pruebas la app actual **no guarda ni muestra fotos** (solo envía la ruta local) hasta la fase de la app (Prompt 2).
 
 Según el usuario (no comprobado desde el repositorio): R2 está activado con tarjeta registrada, topes y una alerta de gasto de 1 USD, y el bucket privado `micriadero-fotos-test` (clase Standard, sin acceso público) ya existe en la cuenta. El repositorio aún no tiene binding ni código de R2.
 
@@ -81,7 +81,8 @@ Sin `EXPO_PUBLIC_DATA_SOURCE=api`, `ImageService.js` y los repositorios se compo
 - **Clave:** `criaderos/<criaderoId>/fotos/<fotoId>.jpg`. Sin código de ave ni datos personales.
 - **`fotoId`:** formato UUID v7, lo genera la app al reducir la foto y es el mismo en todos los reintentos (así la subida es idempotente). Se prevé una función propia, sin dependencia nueva (por comprobar).
 - **Migración `0015` (aditiva):**
-  - `fotos`: `id TEXT` (= `fotoId`), `criadero_id` (FK), `r2_object_key` (único), `content_type`, `size_bytes`, `created_at`. Sin `user_id`. La fila se elimina solo si el objeto se borró de R2; así la suma de `size_bytes` refleja lo que ocupa el bucket.
+  - `fotos`: `id TEXT` (= `fotoId`), `criadero_id` (FK), `r2_object_key` (único), `content_type`, `size_bytes`, `created_at` y `subida_at` (NULL = cuota reservada, objeto sin confirmar). Sin `user_id`. La fila se elimina solo si el objeto se borró de R2.
+  - `fotos_uso`: `ambito` (criadero o `global`) y `bytes`. La mantiene el repositorio en el mismo `batch` que la fila (sin triggers).
   - `fotos_subidas_mensuales`: `mes TEXT` (`AAAA-MM`, UTC) y `subidas INTEGER`. No puede ir en `rate_limits`: esa tabla se purga a las 24 horas (`verification.service.ts:75`).
 - `aves.foto_r2_key` y `ave_evolucion.foto_r2_key` guardan la clave (o `NULL`). No se renombran.
 - **Rutas locales antiguas y valores ajenos:** al leer, si el valor no empieza por `criaderos/<criaderoId>/fotos/`, la API devuelve `fotoUri: null`. No se actualiza la base. No se firman ni se borran.
@@ -239,6 +240,21 @@ Prototipo de usar y tirar (sin commit, ya retirado). **Medido** en el Worker de 
 - Con archivos locales, la foto de 1024 px cuesta unos 3 MiB más que la de 256 px en 50 aves: **no se justifican miniaturas por memoria** (decisión 5). A 64 dp se decodifica a 128 px para un hueco de 168 px: la nitidez se comprueba en el teléfono.
 - Sin medir: teléfono físico, pantallas sin virtualización (genealogía, seleccionar ave), más de 50 fotos y la descarga con fotos reales.
 
+## Mediciones del servidor real (2026-12-06, Worker de pruebas)
+
+| Milisegundos (mínimo / mediana / máximo) | CPU | Muestras |
+|---|---|---|
+| Subir 1 MB, leyendo por trozos (antes) | 7 / 7 / 9 | 6 |
+| Subir 250 KB, leyendo de una vez | 3 / 3 / 4 | 6 |
+| Subir 1 MB, leyendo de una vez | 3 / 4 / 5 | 6 |
+| Firmar 1 enlace (credenciales falsas) | 1 / 1 / 1 | 7 |
+| Firmar 20 enlaces (credenciales falsas) | 1 / 2 / 3 | 7 |
+
+- Antes de la corrección, subir 250 KB costaba 2 / 4 / 4. El tope sigue en 1 MB.
+- Sin probar: enlaces con credenciales reales (descarga).
+- Riesgos aceptados tras la revisión: una reserva sin confirmar sigue contando cuota si la app no reintenta; existe una carrera teórica de borrado con tres peticiones cruzadas sobre el mismo `fotoId`; un reintento de una foto ya confirmada no vincula `evolucionId` nuevos (contemplarlo en la app).
+- Reintento de una reserva con otro tamaño: `400 VALIDATION_ERROR`.
+
 ## Presupuesto del plan gratis (estimado)
 
 Supuestos: 250 KB por foto; 50 aves y unas 100 fotos por criadero (unos 25 MB).
@@ -323,6 +339,6 @@ Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre
 
 ## Dudas técnicas
 
-- CPU del endpoint real, memoria en teléfono físico y tiempos de descarga: sin medir (ver Mediciones).
+- Memoria en teléfono físico, tiempos de descarga y firma con credenciales reales: sin medir.
 - Límite de cuerpo por petición de Workers Free y qué operaciones de R2 (por ejemplo, borrar) cuentan en la cuota gratis: sin verificar en esta sesión.
 - Si una subida pendiente termina después de dar de baja el ave, el diseño la vincula igualmente (completa un guardado ya hecho y no borra fotos del ave de baja); confirmar al implementar que no choca con la decisión 11.

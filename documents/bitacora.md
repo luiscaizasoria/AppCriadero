@@ -2,6 +2,14 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-06 sesión 2
+- Hecho: servidor de fotos (`815147b`, `440382a`, `837f410`, `90eb3a4`, `ae890a0`, `a01c935`, `9a83891`); `0015` aplicada en la base de pruebas y Worker de pruebas desplegado. Smoke correcto; bucket vacío al terminar.
+- Decisiones (usuario): A, B y C; desplegar sin esperar a la app; leer la foto de una vez (1 MB bajó de 7/7/9 a 3/4/5 ms de CPU); límite de 30 s en integración.
+- Pruebas: typecheck OK; unitarias 674/674; integración 277/277; `/probar datos` 140/140 (2 comprobaciones omitidas sin secretos de R2).
+- Incidencia: un subagente corrió la integración con `npx vitest` al bloquearle el guardia `npm run test:integration`; no se contó.
+- **Restricción temporal:** desde el despliegue del 2026-12-06, contra el Worker de pruebas la app actual **no guarda ni muestra fotos** (solo envía la ruta local) hasta la fase de la app (Prompt 2). Casos de datos `14` y `20`; ningún flujo Maestro.
+- Próximo paso exacto: Prompt 2 (fase de la app, restaura las fotos) y crear los tres secretos de R2.
+
 ## 2026-12-06 sesión 1
 - Hecho: push aprobado de `988a688`, `619d3e1` y `1a38416` (local = remoto, sin secretos). Spec de fotos con las 12 decisiones cerradas (`4b7cbb0`).
 - Decisiones (usuario): R2 con tarjeta y alerta de 1 USD; subida por el Worker; enlace firmado más caché local; 1024 px JPEG 0,7; sin miniaturas salvo que la medición salga mal; topes 100 MB por criadero y 60/h. Detalle en la spec.
