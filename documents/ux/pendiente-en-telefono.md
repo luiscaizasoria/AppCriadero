@@ -200,3 +200,16 @@ Puntos añadidos el 2026-12-05 (introducción para usuarios nuevos; commits `86f
 50. Revisión de los textos nuevos (aprobados en principio).
     Hacer: leer los textos del recorrido, la tarjeta y la fila de Más (lista en `inventario-cambios.md`).
     Esperado: aprobarlos o dictar el cambio.
+
+## Fotos (puntos 51-58)
+
+Requiere el build de desarrollo nuevo (o Expo Go, por comprobar) y, para descargar (52, 53, 55, 57), los tres secretos de R2 en el Worker de pruebas.
+
+51. Subir una foto: ave nueva con foto de cámara y otra de galería; se ven en ficha y lista, también tras cerrar y abrir la app.
+52. Verla desde otro teléfono con la misma cuenta; cambiarla en uno y comprobar la nueva en el otro al volver a entrar.
+53. Primera carga en un teléfono sin fotos (o tras cerrar sesión): «Cargando» hasta unos 8 s (también en Inicio) y el resto al volver a entrar.
+54. Aviso por tope: con un tope bajado a propósito (requiere aprobación de despliegue), el aviso dice el motivo y que la foto sigue en el teléfono; no se repite.
+55. Aislamiento: cerrar sesión y entrar con otra cuenta; no se ve ninguna foto de la primera. Volver a la primera y se descargan de nuevo.
+56. Fotos ya vistas: volver a entrar en las pantallas no descarga otra vez. Sin conexión los datos no cargan (aparece «Reintentar»); al volver la red las fotos salen sin descargarse de nuevo.
+57. Historial de evoluciones: evolución con foto nueva y sin ella; el ciclo de vida conserva las fotos anteriores.
+58. Subida que falla: cortar la red justo después de Guardar; la foto sigue en el teléfono y se sube al volver la red y recargar la lista (cerrar y abrir la app entretanto).

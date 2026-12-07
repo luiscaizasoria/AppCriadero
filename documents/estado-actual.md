@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`. Push aprobado de la tarea de fotos del servidor si todo queda en verde (2026-12-06); comprobar con `git status -sb`. Sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; remoto en `b711889` (push del servidor de fotos hecho 2026-12-06). Los commits de la app de fotos están en local, sin push. Sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas ya lleva `b889c54` (desplegado 2026-12-05); dev y producción sin tocar.
 - En marcha: Expo por túnel (puerto 8090; URL solo en sesión) y un Metro anterior en el 8091. Emulador y `/probar smoke|completo` solo a petición; typecheck, unitarias y `/probar datos` si se toca API o dinero.
 
@@ -32,12 +32,13 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Textos ajustados por el usuario (`988a688`): fila de Más «Tu guía para empezar con tu criadero» (fija; sin leer el estado) y recorrido 3 «con tu misma cuenta» con los seis datos del criadero.
 - Onboarding sin uso (3 endpoints y `criaderos.onboarding_completado`): se deja como está; **pendiente de limpieza antes de publicar**.
 
-## Fotos en R2 (2026-12-06, servidor en pruebas; falta la app)
+## Fotos en R2 (2026-12-06, servidor y app hechos; sin probar en dispositivo)
 
-- Spec `documents/specs/fotos-r2.md`: 12 decisiones más A (borrar solo si nada la usa), B (esperar unos 8 s) y C (avisar el tope).
-- Servidor: `0015`, `PUT /fotos/:fotoId`, `POST /fotos/enlaces`, bucket `micriadero-fotos-test`; typecheck OK, unitarias 674/674, integración 277/277, `/probar datos` 140/140 (la descarga por enlace y la comprobación de borrado, OMITIDAS sin secretos). CPU medida: subir 1 MB 3/4/5 ms; 20 enlaces 1/2/3 ms.
-- **Restricción temporal:** desde el despliegue del 2026-12-06, contra el Worker de pruebas la app actual **no guarda ni muestra fotos** (solo envía la ruta local) hasta la fase de la app (Prompt 2). Afectados: `/probar datos` casos `14` (la foto del ave vendida es `null`) y `20` (2 comprobaciones omitidas); ningún flujo Maestro usa fotos.
-- Faltan los secretos `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` (token de solo lectura del bucket; los crea el usuario).
+- Spec `documents/specs/fotos-r2.md`. Servidor en pruebas (`0015`, subida, enlaces, topes). App: `src/api/fotosApi.js`, `src/services/ImageService.js` y `src/services/fotos/`; sin cambios en pantallas; `expo-image-manipulator` y `RECORD_AUDIO` bloqueado.
+- Puertas (2026-12-06): typecheck OK, unitarias 728/728, integración 277/277, bundle de Android OK. **Sin ejecutar:** teléfono, emulador, flujos `106`-`110` (en `esperado-fallar/`) y `/probar datos` con la app nueva.
+- **Fotos en pruebas:** la app nueva reduce y sube las fotos y las muestra desde el teléfono que las tomó; **descargarlas (otro teléfono, o tras cerrar sesión) no funciona hasta cargar los tres secretos de R2.**
+- Faltan: secretos `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (usuario) y un build de desarrollo (por aprobar).
+- Decisiones por confirmar: espera de hasta 8 s en Inicio en un teléfono nuevo; con el build viejo, seguir guardando sin la foto cuando no se puede reducir.
 
 ## Decisiones del usuario (vigentes)
 
@@ -60,7 +61,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** (1) Prompt 2, fase de la app de fotos (**restaura guardar y ver fotos**); (2) el usuario crea los tres secretos de R2; (3) prueba conjunta en el teléfono (puntos 20-50 de `documents/ux/pendiente-en-telefono.md` y casos de fotos de la spec).
+**Siguiente paso exacto:** (1) aprobar el push; (2) aprobar un build de desarrollo; (3) cargar los tres secretos de R2; (4) prueba conjunta en el teléfono (puntos 20-58 de `documents/ux/pendiente-en-telefono.md`).
 
 1. Pendiente antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts` al crear el entorno de producción); limpiar el onboarding sin uso (endpoints y `onboarding_completado`).
 2. Flujo Maestro nuevo para la verificación (`102` está en `esperado-fallar/`); código erróneo y bloqueo; puntos 1-19 y fase 6.
@@ -71,7 +72,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - Cloudflare 7403 en `--remote`: reintentar; si persiste, `wrangler logout` y `wrangler login`. `/probar completo` puede colgar emulador o `adb` (ver `pruebas/README.md`). Google `DEVELOPER_ERROR` (10): huella o paquete mal registrados en el cliente Android.
 - Dos `/probar datos` en una hora dan 429 (`register_ip` 5/h); Vitest con la unidad en minúscula falla (usar Node 22). Auth: `/auth/me` pendiente; token de 60 min sin refresh; `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo.
 - Emulador: `/probar completo` puede colgar el emulador; reinicio en frío solo con autorización (2026-12-05). Introducción: `/probar completo` entero y teléfono sin ejecutar.
-- Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran «Reintentar» ante fallo de red. Bajas: V1 no libera la jaula (replicado). Huevos: concurrencia sin probar. Salud: «Guardar diagnóstico» sin `disabled`. Fotos: sin guardar ni verse contra pruebas hasta la fase de la app.
+- Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran «Reintentar» ante fallo de red. Bajas: V1 no libera la jaula (replicado). Huevos: concurrencia sin probar. Salud: «Guardar diagnóstico» sin `disabled`. Fotos: sin descarga hasta cargar los secretos de R2.
 
 ## Excepciones aprobadas a pantallas V1 (siete)
 

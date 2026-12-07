@@ -4,7 +4,7 @@
 
 ## Estado
 
-revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor implementado y desplegado en pruebas (2026-12-06); falta la app** (caché, colas, decisiones B y C). **Restricción temporal:** desde el despliegue del 2026-12-06, contra el Worker de pruebas la app actual **no guarda ni muestra fotos** (solo envía la ruta local) hasta la fase de la app (Prompt 2).
+revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor desplegado en pruebas y app implementada (2026-12-06), sin probar en teléfono ni emulador.** **Fotos en pruebas:** la app nueva reduce y sube las fotos y las muestra desde el teléfono que las tomó; **descargarlas (otro teléfono, o tras cerrar sesión) no funciona hasta cargar los tres secretos de R2.**
 
 Según el usuario (no comprobado desde el repositorio): R2 está activado con tarjeta registrada, topes y una alerta de gasto de 1 USD, y el bucket privado `micriadero-fotos-test` (clase Standard, sin acceso público) ya existe en la cuenta. El repositorio aún no tiene binding ni código de R2.
 
@@ -142,7 +142,7 @@ La suma global y el contador solo ven la base del entorno; si más adelante prue
 
 ### Traducción clave → archivo
 
-La ruta es determinista: `documentDirectory/micriadero/fotos/<criaderoId>/<fotoId>.jpg`. Traducen: `AveRepository.api.js` (listas y detalle), `JaulaRepository.api.js` (`:162`), `ClientesRepository.api.js` (compras), `CicloVidaRepository.api.js` y `GenealogiaRepository.api.js`.
+La ruta es determinista: `documentDirectory/micriadero/fotos/<cuenta>/<criaderoId>/{descargas,propias}/<fotoId>.jpg` (cuenta = `sub` del token). Traducen: `AveRepository.api.js` (listas y detalle), `JaulaRepository.api.js` (`:162`), `ClientesRepository.api.js` (compras), `CicloVidaRepository.api.js` y `GenealogiaRepository.api.js`.
 
 - `CicloVidaRepository.api.js` compara la foto entre evoluciones (`:411-425`): debe comparar **claves** y traducir después; si no, dos fotos sin descargar parecerían iguales.
 - `GenealogiaRepository.api.js` descarga las aves de los tres estados: solo traduce los nodos que devuelve en el árbol (`:808`).
@@ -165,9 +165,9 @@ La ruta es determinista: `documentDirectory/micriadero/fotos/<criaderoId>/<fotoI
 
 ### Aislamiento por cuenta
 
-- La carpeta, la cola y el índice se separan por `criaderoId`. Cada criadero tiene un solo dueño (`user_id`), así que separar por criadero separa por cuenta, sin guardar datos nuevos en la sesión.
-- Las rutas solo salen de filas que la API entrega para el criadero propio.
-- Al cerrar sesión o cambiar de cuenta o criadero se cancela la cola en memoria; **no se borran archivos**, porque el token dura 60 minutos y se perderían las fotos pendientes. Las pendientes solo se suben con la sesión y el criadero a los que pertenecen.
+- La carpeta y la cola se separan por **cuenta y criadero**.
+- Al **cerrar sesión** (explícito) o entrar con **otra cuenta** se borran las fotos descargadas y las ya subidas. Las **pendientes de subir nunca se borran** y solo se suben con su cuenta y criadero.
+- La caducidad automática de la sesión (cada hora, o un `401`) **no borra nada**: `sesion.js` la separa del cierre explícito.
 - Los archivos quedan en el almacenamiento privado de la app; desinstalar los elimina, incluidas las pendientes.
 
 ## Flujo de subida con reintento
@@ -179,14 +179,23 @@ La ruta es determinista: `documentDirectory/micriadero/fotos/<criaderoId>/<fotoI
 5. Si la subida falla, el repositorio **no lanza error**: el ave ya está guardada y la pantalla muestra su aviso de éxito. La foto se ve en ese teléfono.
 6. Se reintenta, sin bloquear, en la siguiente lectura de aves con fotos y tras iniciar sesión, con espera creciente entre intentos. No se añaden dependencias de detección de red ni temporizadores en pantallas.
 
-Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra el error de siempre y el borrador se descarta en el siguiente arranque; no se sube nada.
+Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra el error de siempre y no se sube nada. El archivo del borrador **se conserva 30 días** (el guardado pudo llegar al servidor), pero no se sube solo: hay que volver a elegir la foto.
 
-**Persistencia de la cola:** un archivo JSON por criadero (`…/fotos/<criaderoId>/pendientes.json`), reescrito vía archivo temporal. Cada entrada: `fotoId`, `estado` (borrador, pendiente, rechazada), `aveId`, `evolucionIds`, `fotoAnterior`, intentos y fecha.
+**Persistencia de la cola:** un archivo JSON por criadero (`…/fotos/<cuenta>/<criaderoId>/pendientes.json`), reescrito vía archivo temporal. Cada entrada: `fotoId`, `estado` (borrador, pendiente, rechazada), `aveId`, `evolucionIds`, `fotoAnterior`, intentos y fecha.
 
 - Las entradas de una misma ave se suben en orden; la `fotoAnterior` de la segunda es la clave de la primera.
 - Una evolución registrada **sin cambiar** la foto mientras hay una pendiente añade su `evolucionId` a esa entrada, para que herede la foto.
 - Si la app se cierra entre la respuesta del guardado y la anotación, la foto queda solo en el teléfono como borrador y se pierde la asociación (riesgo menor aceptable; por comprobar al implementar).
 - Rechazo por un tope (decisión C): `ImageService.js` avisa con el motivo y que la foto sigue en el teléfono. El límite por hora y los errores de red se reintentan.
+
+### Comportamiento implementado en la app (2026-12-06)
+
+- Rechazo por un tope: la foto queda en cola y se reintenta con espera de 1 a 24 h; un solo aviso por foto.
+- Cada subida toma su turno del ave: un guardado espera solo a la subida en curso.
+- El servidor no vincula evoluciones nuevas al repetir una foto ya confirmada: la app lo comprueba y, si alguna quedó atrás, sube la misma imagen con un `fotoId` nuevo.
+- Sin el módulo nativo `expo-image-manipulator` (development build actual), una foto que no sea JPEG o supere 1 MB no se guarda y se avisa; el resto del guardado continúa.
+- `InicioScreen`, `SaludAve` y `RegistrarHuevo` leen aves con foto aunque no la muestren: en un teléfono nuevo pueden esperar hasta 8 s.
+- Sin conexión los datos no cargan (la app es online-first), así que la caché solo evita volver a descargar.
 
 ## Reemplazo y borrado
 

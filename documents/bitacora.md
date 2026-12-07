@@ -2,6 +2,13 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-06 sesión 3
+- Hecho: app de fotos en modo API (`7bd47a4`, `4e67b29`, `0af399a`, `f4542b0`, `530115b`), sin push. Sin cambios en pantallas ni en el servidor.
+- Decisiones: borrar descargas solo al cerrar sesión a propósito o cambiar de cuenta (la sesión caduca cada hora); borrador huérfano conservado 30 días.
+- Revisión: arquitectura APROBADO; dos fallos importantes y dos menores corregidos. Puertas: typecheck OK, unitarias 728/728, integración 277/277, bundle OK.
+- Sin ejecutar: teléfono, emulador, flujos `106`-`110`, `/probar datos`. Sin secretos de R2 no hay descarga.
+- Próximo paso exacto: push, build de desarrollo, secretos de R2 y prueba en el teléfono.
+
 ## 2026-12-06 sesión 2
 - Hecho: servidor de fotos (`815147b`, `440382a`, `837f410`, `90eb3a4`, `ae890a0`, `a01c935`, `9a83891`); `0015` aplicada en la base de pruebas y Worker de pruebas desplegado. Smoke correcto; bucket vacío al terminar.
 - Decisiones (usuario): A, B y C; desplegar sin esperar a la app; leer la foto de una vez (1 MB bajó de 7/7/9 a 3/4/5 ms de CPU); límite de 30 s en integración.
