@@ -203,7 +203,7 @@ Puntos añadidos el 2026-12-05 (introducción para usuarios nuevos; commits `86f
 
 ## Fotos (puntos 51-59)
 
-Requiere el build de desarrollo nuevo (o Expo Go, por comprobar), salvo el 59, que se prueba con el actual antes de instalar el nuevo. Para descargar (52, 53, 55, 56, 57) hacen falta los tres secretos de R2 en el Worker de pruebas.
+Requiere el APK 1.0.3 del build de desarrollo nuevo (o Expo Go, por comprobar; el 59, con ese APK). Para descargar (52, 53, 55, 56, 57) hacen falta los tres secretos de R2 en el Worker de pruebas.
 
 51. Subir una foto: ave nueva con foto de cámara y otra de galería; se ven en ficha y lista, también tras cerrar y abrir la app.
 52. Verla desde otro teléfono con la misma cuenta; cambiarla en uno y comprobar la nueva en el otro al volver a entrar.
@@ -213,4 +213,17 @@ Requiere el build de desarrollo nuevo (o Expo Go, por comprobar), salvo el 59, q
 56. Fotos ya vistas y sin conexión: sin red las listas **no cargan** (la app es online-first), así que tampoco se ven las fotos ya vistas. La caché solo evita descargarlas de nuevo: al volver la red y recargar, salen sin nueva descarga.
 57. Historial de evoluciones: evolución con foto nueva y sin ella; el ciclo de vida conserva las fotos anteriores.
 58. Subida que falla: cortar la red justo después de Guardar y cerrar y abrir la app; al volver la red y recargar la lista, la foto sigue en el teléfono y se sube.
-59. Foto grande con el development build actual (sin el módulo de reducción): elegir una foto que no sea JPEG o que supere 1 MB y guardar. Aviso «Foto no preparada»: «No fue posible reducir la foto en este teléfono. Se guardará sin la foto nueva.»; el resto de los datos se guarda. Sin arreglo temporal (decisión del usuario).
+59. Foto grande con el APK 1.0.3 (incluye el módulo de reducción): elegir una foto que no sea JPEG o que supere 1 MB y guardar. Esperado: se reduce a 1024 px (JPEG, calidad 0,7), se guarda y **no** aparece ningún aviso por tamaño. Si sale «Foto no preparada», anotarlo como fallo.
+
+Nota sobre el 54: el tope de 120 por hora está solo en el valor por defecto del código, no en `api/wrangler.jsonc` (ahí solo figura `FOTOS_SUBIDAS_POR_HORA`); para bajarlo hay que añadir la variable en `env.test`.
+
+## Menores conocidos de la revisión B
+
+Sin corregir; vigilarlos durante la prueba y anotar si se ven.
+
+1. Al guardar con foto nueva se espera a toda la cola del ave (puede tardar mucho con varias subidas lentas).
+2. La foto que acaba de fallar se reintenta de inmediato en el siguiente guardado.
+3. Si falla el renombrado del archivo de la cola sin cerrarse la app y esta se cierra en la siguiente escritura, se puede perder la cola (el único `.tmp` se pisa).
+4. Sesión caducada o cambio de criadero durante una subida: la foto no se ve en el teléfono hasta poder descargarla.
+5. Una subida que termina tras cerrar sesión deja el original en el teléfono.
+6. Cerrar sesión durante la copia puede dejar la foto en la caché.

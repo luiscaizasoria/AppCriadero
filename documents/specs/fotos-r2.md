@@ -114,8 +114,8 @@ Cambios en endpoints existentes:
 Orden en `PUT /fotos/:fotoId`:
 
 1. JWT, propiedad, tipo y tamaño (cabecera y bytes leídos).
-2. Si `fotoId` ya existe en `fotos` para ese criadero, responder éxito (reintento de una respuesta perdida).
-3. Comprobar que el ave es del criadero y los [topes](#topes).
+2. Comprobar que el ave es del criadero y que las evoluciones indicadas son de esa ave. Si `fotoId` ya existe **confirmada** (reintento o repetición), no hay `put` ni se suman bytes ni contador mensual, y no cuenta para el tope por hora: si alguien usa la foto, se asocia a las filas indicadas que sigan en `fotoAnterior` (la anterior se borra solo si nadie la usa) y responde `vinculada: true`; si nadie la usa, responde `vinculada: false` sin vincular. Aquí termina la repetición.
+3. Comprobar los [topes](#topes).
 4. Si ni el ave ni las evoluciones indicadas tienen todavía `fotoAnterior` (otra foto más nueva ganó), responder `vinculada: false` sin guardar nada.
 5. `bucket.put`; después, en un `batch`, insertar en `fotos` y actualizar el ave y las evoluciones indicadas solo donde la clave siga siendo `fotoAnterior`.
 6. Borrar la foto anterior según la regla de [reemplazo](#reemplazo-y-borrado).
@@ -139,7 +139,7 @@ Se leen de variables del Worker (`env.test` en `api/wrangler.jsonc`): cambiarlos
 Tope por hora:
 
 - La antigüedad sale de `criaderos.created_at` (UTC, lo pone D1). Con 24 h exactas o más, o si la fecha no se puede leer, el tope es 60.
-- El contador es uno por usuario, compartido entre sus criaderos; el tope lo decide el criadero de cada subida. Los intentos rechazados cuentan.
+- El contador es uno por usuario, compartido entre sus criaderos; el tope lo decide el criadero de cada subida. Los intentos rechazados cuentan; repetir una foto ya confirmada no cuenta.
 - Mensaje del servidor: «Solo se permiten N fotos por hora. Espera un poco para subir la siguiente tanda.». La app lo muestra en el aviso «Foto sin subir», seguido de « La foto sigue en este teléfono.».
 
 La suma global y el contador mensual solo ven la base del entorno; si más adelante pruebas y producción comparten cuenta, comparten la cuota gratis (a tener en cuenta en «ambientes»).
@@ -206,7 +206,7 @@ Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra e
 
 - Rechazo por un tope: la foto queda en cola y se reintenta con espera de 1 a 24 h; un solo aviso por foto.
 - Cada subida toma su turno del ave: un guardado sin foto nueva espera solo a la subida en curso; con foto nueva no devuelve hasta que se procesa la cola del ave (ver pendientes menores).
-- El servidor no vincula evoluciones nuevas al repetir una foto ya confirmada: la app lo comprueba y, si alguna quedó atrás, sube la misma imagen con un `fotoId` nuevo.
+- Desde el 2026-12-07 (`34f1420`) el servidor asocia las evoluciones nuevas al repetir una foto ya confirmada (paso 2 de [Endpoints](#endpoints)). La app no cambió: conserva su comprobación y, si alguna evolución quedara atrás, sube la misma imagen con un `fotoId` nuevo.
 - Sin el módulo nativo `expo-image-manipulator` (development build actual), una foto que no sea JPEG o supere 1 MB no se guarda y se avisa; el resto del guardado continúa.
 - `InicioScreen`, `SaludAve` y `RegistrarHuevo` leen aves con foto aunque no la muestren: en un teléfono nuevo pueden esperar hasta 8 s.
 - Sin conexión los datos no cargan (la app es online-first), así que la caché solo evita volver a descargar.
@@ -219,7 +219,8 @@ Si el guardado del ave falla (sin red, código duplicado), la pantalla muestra e
 4. Si la sesión expira o cambia el criadero durante una subida, la foto no se copia a la caché y desaparece de ese teléfono hasta descargarla.
 5. Una subida que termina tras el cierre explícito de sesión deja el original en `propias/`.
 6. Un cierre de sesión durante la copia puede rehacer la caché.
-7. Servidor: repetir una foto ya confirmada no la asocia a evoluciones nuevas (la app lo compensa subiendo con otro `fotoId`).
+
+Riesgo menor del servidor (`34f1420`): carrera teórica si otro dispositivo deja la clave sin uso justo entre la comprobación y la vinculación de una repetición. La vinculación en una repetición no se ha probado contra el Worker ni en teléfono.
 
 ## Reemplazo y borrado
 
@@ -285,7 +286,7 @@ Prototipo de usar y tirar (sin commit, ya retirado). **Medido** en el Worker de 
 
 - Antes de la corrección, subir 250 KB costaba 2 / 4 / 4. El tope sigue en 1 MB.
 - Sin probar: enlaces con credenciales reales (descarga).
-- Riesgos aceptados tras la revisión: una reserva sin confirmar sigue contando cuota si la app no reintenta; existe una carrera teórica de borrado con tres peticiones cruzadas sobre el mismo `fotoId`; un reintento de una foto ya confirmada no vincula `evolucionId` nuevos (contemplarlo en la app).
+- Riesgos aceptados tras la revisión: una reserva sin confirmar sigue contando cuota si la app no reintenta; existe una carrera teórica de borrado con tres peticiones cruzadas sobre el mismo `fotoId`. (La falta de vinculación de `evolucionId` nuevos en un reintento, anotada entonces, se corrigió el 2026-12-07.)
 - Reintento de una reserva con otro tamaño: `400 VALIDATION_ERROR`.
 
 ## Presupuesto del plan gratis (estimado)

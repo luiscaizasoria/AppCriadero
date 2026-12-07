@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`. Push hecho el 2026-12-07 (`b711889..7f88464`; remoto y local en `7f88464`). La actualización de estado y bitácora de hoy queda como commit local, sin push. Sin PR ni fusión a `main`.
+- Rama `trabajo/migracion-nube`; push de la rama en esta sesión (2026-12-07; ver git). Sin PR ni fusión a `main`.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas lleva `0015` y las fotos (redesplegado el 2026-12-07); dev y producción sin tocar.
 - En marcha: Expo por túnel en el 8090 (no reiniciado tras instalar la dependencia). Emulador y `/probar smoke|completo` solo a petición.
 
@@ -19,10 +19,10 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Fotos en R2 (2026-12-07; servidor y app hechos; sin probar en dispositivo)
 
-- Spec `documents/specs/fotos-r2.md`. Servidor en pruebas (`0015`): subida por el Worker, enlaces firmados, topes 100 MB por criadero y, por usuario, 120 subidas/h en criaderos de menos de 24 h y 60/h en el resto (los rechazos cuentan). App en modo API: `src/api/fotosApi.js`, `src/services/ImageService.js` y `src/services/fotos/` (1024 px JPEG, caché por cuenta, cola de subida y descarga); sin cambios en pantallas.
-- Puertas (Node 24): typecheck OK; unitarias 741/741 en la última pasada, **inestables** (2 de 3 pasadas con 2 y 1 fallos por el límite de 5 s); integración 280/280; bundle de Android OK; `/probar datos` 140/140 (2 omitidas sin secretos de R2). **Sin ejecutar:** teléfono, emulador y flujos `106`-`110` (en `esperado-fallar/`).
+- Spec `documents/specs/fotos-r2.md`. Servidor en pruebas (`0015`): subida por el Worker, enlaces firmados, topes 100 MB por criadero y, por usuario, 120 subidas/h en criaderos de menos de 24 h y 60/h en el resto (los rechazos cuentan; repetir una foto confirmada no, y desde `34f1420` asocia las evoluciones nuevas). App en modo API: `src/api/fotosApi.js`, `src/services/ImageService.js` y `src/services/fotos/` (1024 px JPEG, caché por cuenta, cola de subida y descarga); sin cambios en pantallas.
+- Puertas (Node 24): typecheck OK; unitarias 748/748 en 3 pasadas seguidas (límite de 30 s, `adf8a9d`; equipo poco cargado, sin probar bajo carga); integración 283/283; `/probar datos` 140/140 (2 omitidas sin secretos de R2); revisión APROBADA. **Sin ejecutar:** teléfono, emulador, flujos `106`-`110` (en `esperado-fallar/`) y una repetición real contra el Worker.
 - **Sin los tres secretos de R2** (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; los carga el usuario) las fotos se suben pero **no se descargan**. Build EAS development de Android desde `7f88464` (versión 1.0.3) terminado bien; `RECORD_AUDIO` no aparece en el APK (aapt2); incluye expo-image-manipulator. **Pendiente de instalar y probar en el teléfono.**
-- Aceptado: Inicio espera hasta 8 s en teléfono nuevo. Con el APK de `7f88464` una foto grande se reduce (expo-image-manipulator); el aviso «Foto no preparada» solo sale con el development build anterior. Por decidir: los 6 menores de la revisión (`documents/specs/fotos-r2.md`).
+- Aceptado: Inicio espera hasta 8 s en teléfono nuevo. Con el APK de `7f88464` una foto grande se reduce (expo-image-manipulator); el aviso «Foto no preparada» solo sale con el development build anterior. 6 menores de la revisión sin corregir, a vigilar en el teléfono (`documents/ux/pendiente-en-telefono.md`).
 
 ## Decisiones del usuario (vigentes)
 
@@ -43,7 +43,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** (1) el usuario instala el APK del build EAS de `7f88464`; (2) carga los tres secretos de R2; (3) prueba conjunta en el teléfono (puntos 20-59 de `documents/ux/pendiente-en-telefono.md`); (4) decidir los 6 menores de la revisión y la vinculación de evoluciones en el servidor.
+**Siguiente paso exacto:** (1) el usuario instala el APK del build EAS de `7f88464`; (2) carga los tres secretos de R2; (3) prueba conjunta en el teléfono (puntos 20-59 y menores de la revisión B de `documents/ux/pendiente-en-telefono.md`).
 
 1. Antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts`); limpiar el onboarding sin uso.
 2. Flujo Maestro de verificación (`102` en `esperado-fallar/`); código erróneo y bloqueo.

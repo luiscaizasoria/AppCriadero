@@ -2,6 +2,15 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-07 sesión 3
+- Hecho: `34f1420` (repetir una foto confirmada asocia las evoluciones nuevas, sin `put` ni contadores dobles ni tope por hora; sin migración) y `adf8a9d` (límite de 30 s en unitarias). Worker de pruebas redesplegado; sin build ni cambios de app; push de la rama en esta sesión.
+- Puertas (Node 24.22.1): typecheck OK; unitarias 748/748 en 3 pasadas (equipo poco cargado: no prueba la carga); integración 283/283; `/probar datos` 140/140 (2 omitidas sin secretos); revisión APROBADA.
+- Compatibilidad con el APK 1.0.3: misma forma de respuesta y código de app idéntico (git y revisión); sin probar en teléfono ni con una repetición real contra el Worker.
+- Riesgo menor: carrera teórica si otro dispositivo deja la clave sin uso entre la comprobación y la vinculación.
+- Propuestas sin aplicar: `cargarPantalla` (`app-verificar-correo.test.ts`) reempaqueta con esbuild en cada prueba; en aves-bajas, `app` y `service` compartidos pueden arrastrar un tiempo agotado a la siguiente.
+- Pendiente: instalar el APK, secretos de R2 (usuario), prueba en el teléfono y vigilar los 6 menores de la revisión B.
+- Próximo paso exacto: instalar el APK, cargar los secretos de R2 y probar desde el punto 20 de `documents/ux/pendiente-en-telefono.md`.
+
 ## 2026-12-07 sesión 2
 - Hecho (comprobado con git): push hecho `b711889..7f88464` en `trabajo/migracion-nube`; local y remoto en `7f88464`.
 - Hecho: build EAS development de Android desde `7f88464` (versión 1.0.3) terminado bien; aapt2 sobre el APK no muestra `RECORD_AUDIO`; incluye expo-image-manipulator. No probado en el teléfono.
