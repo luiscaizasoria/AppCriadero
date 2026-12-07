@@ -42,7 +42,7 @@ Según el usuario (no comprobado desde el repositorio): R2 está activado con ta
 Decisiones del 2026-12-07 (usuario):
 
 - Tope por hora de 120 en criaderos nuevos y 60 en el resto (ver [Topes](#topes)); sin migración.
-- Los intentos rechazados siguen contando para el tope por hora.
+- La política de qué cuenta para el tope por hora se queda como está (decisión cerrada; detalle en [Topes](#topes)).
 - Inicio puede esperar hasta 8 s en un teléfono nuevo; no se toca `InicioScreen`.
 - Con el development build actual una foto grande no se puede reducir: se avisa y se guarda el resto sin la foto; sin arreglo temporal.
 - Aprobados el push y un build EAS development (sin ejecutar al anotarlo).
@@ -115,9 +115,9 @@ Orden en `PUT /fotos/:fotoId`:
 
 1. JWT, propiedad, tipo y tamaño (cabecera y bytes leídos).
 2. Comprobar que el ave es del criadero y que las evoluciones indicadas son de esa ave. Si `fotoId` ya existe **confirmada** (reintento o repetición), no hay `put` ni se suman bytes ni contador mensual, y no cuenta para el tope por hora: si alguien usa la foto, se asocia a las filas indicadas que sigan en `fotoAnterior` (la anterior se borra solo si nadie la usa) y responde `vinculada: true`; si nadie la usa, responde `vinculada: false` sin vincular. Aquí termina la repetición.
-3. Comprobar los [topes](#topes).
-4. Si ni el ave ni las evoluciones indicadas tienen todavía `fotoAnterior` (otra foto más nueva ganó), responder `vinculada: false` sin guardar nada.
-5. `bucket.put`; después, en un `batch`, insertar en `fotos` y actualizar el ave y las evoluciones indicadas solo donde la clave siga siendo `fotoAnterior`.
+3. Si ni el ave ni las evoluciones indicadas tienen todavía `fotoAnterior` (otra foto más nueva ganó), no guardar nada y responder `vinculada: false` (`true` si esa clave ya está en uso).
+4. Comprobar los [topes](#topes): primero el de la hora y después, si el `fotoId` es nuevo, reservar en `fotos` dentro de la cuota del criadero, el almacén global y el límite mensual.
+5. `bucket.put`; después, en un `batch`, confirmar la fila de `fotos` y actualizar el ave y las evoluciones indicadas solo donde la clave siga siendo `fotoAnterior`.
 6. Borrar la foto anterior según la regla de [reemplazo](#reemplazo-y-borrado).
 
 ## Topes
@@ -139,7 +139,10 @@ Se leen de variables del Worker (`env.test` en `api/wrangler.jsonc`): cambiarlos
 Tope por hora:
 
 - La antigüedad sale de `criaderos.created_at` (UTC, lo pone D1). Con 24 h exactas o más, o si la fecha no se puede leer, el tope es 60.
-- El contador es uno por usuario, compartido entre sus criaderos; el tope lo decide el criadero de cada subida. Los intentos rechazados cuentan; repetir una foto ya confirmada no cuenta.
+- El contador es uno por usuario, compartido entre sus criaderos; el tope lo decide el criadero de cada subida.
+- **Cuentan** las subidas que llegan a la comprobación del tope: las correctas, los reintentos de reservas sin confirmar, los rechazos por hora, por cuota del criadero, por almacén global o por límite mensual, y los fallos al guardar en R2.
+- **No cuentan** los rechazos por formato, tamaño, ave o evolución inválidos, la repetición de una foto ya confirmada ni la foto descartada porque otra más nueva ganó.
+- Matices del código (`fotos.service.ts`, `subir`): también cuenta el rechazo por reutilizar con otro tamaño el `fotoId` de una reserva sin confirmar. Y la exención por foto más nueva (o ya confirmada) vale cuando se detecta antes de comprobar el tope; si ocurre mientras la subida está en curso, esa subida ya contó.
 - Mensaje del servidor: «Solo se permiten N fotos por hora. Espera un poco para subir la siguiente tanda.». La app lo muestra en el aviso «Foto sin subir», seguido de « La foto sigue en este teléfono.».
 
 La suma global y el contador mensual solo ven la base del entorno; si más adelante pruebas y producción comparten cuenta, comparten la cuota gratis (a tener en cuenta en «ambientes»).

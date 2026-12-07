@@ -2,6 +2,14 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-07 sesión 4
+- Hecho: `6eed6a0` (`app-verificar-correo` empaqueta una vez por pantalla; `aves-bajas` sin estado compartido); sin cambios de app ni servidor, sin despliegue ni build. Push de la rama en esta sesión.
+- Comprobación: 24 mutaciones en una copia, mismos fallos antes y después; las 29 pruebas fallan al menos una vez; revisión independiente APROBADA.
+- Puertas (Node 24.22.1): typecheck OK; unitarias 748/748 en 3 pasadas (3,74, 3,76 y 3,78 s) y una con carga provocada 748/748 en 41,75 s (a la vez, integración 283/283 y bundle OK).
+- Decisión (usuario): la política del tope por hora de fotos se queda como está (detalle en `specs/fotos-r2.md`).
+- Pendiente (Luis): limpieza de los endpoints de onboarding (por decidir), secretos de R2 y prueba en el teléfono.
+- Próximo paso exacto: instalar el APK, cargar los secretos de R2 y probar desde el punto 20 de `documents/ux/pendiente-en-telefono.md`.
+
 ## 2026-12-07 sesión 3
 - Hecho: `34f1420` (repetir una foto confirmada asocia las evoluciones nuevas, sin `put` ni contadores dobles ni tope por hora; sin migración) y `adf8a9d` (límite de 30 s en unitarias). Worker de pruebas redesplegado; sin build ni cambios de app; push de la rama en esta sesión.
 - Puertas (Node 24.22.1): typecheck OK; unitarias 748/748 en 3 pasadas (equipo poco cargado: no prueba la carga); integración 283/283; `/probar datos` 140/140 (2 omitidas sin secretos); revisión APROBADA.
