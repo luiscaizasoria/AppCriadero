@@ -161,6 +161,119 @@ describe("FotoService.subir", () => {
   });
 
 
+  const golpes = () => limites.ventanas.get("fotos_subida:user-1")?.count;
+
+
+  it("debe vincular la evolución nueva al repetir una foto confirmada sin duplicar objeto ni contadores", async () => {
+
+    await servicio().subir(entrada(1));
+    const r = await servicio().subir(entrada(1, { evolucionIds: ["evo-1"] }));
+
+    expect(r).toEqual({ success: true, data: { fotoKey: clave(1), vinculada: true } });
+    expect(repository.evoluciones[0].foto).toBe(clave(1));
+    expect(bucket.puts).toHaveLength(1);
+    expect(repository.fotos).toHaveLength(1);
+    expect(repository.uso.get(CRIADERO)).toBe(200);
+    expect(repository.uso.get("global")).toBe(200);
+    expect(repository.meses.get(MES)).toBe(1);
+    expect(golpes()).toBe(1);
+
+  });
+
+
+  it("debe borrar la anterior cuando la repetición vincula la última evolución que la usaba", async () => {
+
+    await servicio().subir(entrada(1));
+    repository.evoluciones[0].foto = clave(1);
+    await servicio().subir(entrada(2, { fotoAnterior: clave(1) }));
+
+    const r = await servicio().subir(entrada(2, { fotoAnterior: clave(1), evolucionIds: ["evo-1"] }));
+
+    expect(r.success && r.data.vinculada).toBe(true);
+    expect(repository.evoluciones[0].foto).toBe(clave(2));
+    expect(bucket.deletes).toEqual([clave(1)]);
+    expect(repository.uso.get(CRIADERO)).toBe(200);
+    expect(repository.meses.get(MES)).toBe(2);
+
+  });
+
+
+  it("debe vincular al repetir una foto confirmada aunque el tope por hora esté agotado, sin contar", async () => {
+
+    const s = servicio({ subidasPorHora: 1 });
+    await s.subir(entrada(1));
+
+    const r = await s.subir(entrada(1, { evolucionIds: ["evo-1"] }));
+
+    expect(r.success).toBe(true);
+    expect(repository.evoluciones[0].foto).toBe(clave(1));
+    expect(golpes()).toBe(1);
+
+  });
+
+
+  it("debe vincular la evolución si otra petición confirmó la foto antes de reservar", async () => {
+
+    repository.reservar = async () => {
+      repository.fotos.push({ id: fotoId(1), criaderoId: CRIADERO, clave: clave(1), sizeBytes: 200, subidaAt: "x" });
+      repository.aves[0].foto = clave(1);
+      return false;
+    };
+
+    const r = await servicio().subir(entrada(1, { evolucionIds: ["evo-1"] }));
+
+    expect(r.success && r.data.vinculada).toBe(true);
+    expect(repository.evoluciones[0].foto).toBe(clave(1));
+    expect(bucket.puts).toEqual([]);
+
+  });
+
+
+  it("no debe cambiar al repetir una evolución que ya tiene otra foto", async () => {
+
+    await servicio().subir(entrada(1));
+    repository.evoluciones[0].foto = clave(9);
+
+    const r = await servicio().subir(entrada(1, { evolucionIds: ["evo-1"] }));
+
+    expect(r.success && r.data.vinculada).toBe(true);
+    expect(repository.evoluciones[0].foto).toBe(clave(9));
+    expect(bucket.deletes).toEqual([]);
+
+  });
+
+
+  it("no debe vincular al repetir una foto confirmada que ya nadie usa", async () => {
+
+    // Fila huerfana: su objeto pudo borrarse y quedar la fila.
+    repository.fotos.push({ id: fotoId(1), criaderoId: CRIADERO, clave: clave(1), sizeBytes: 200, subidaAt: "x" });
+
+    const r = await servicio().subir(entrada(1, { evolucionIds: ["evo-1"] }));
+
+    expect(r).toEqual({ success: true, data: { fotoKey: clave(1), vinculada: false } });
+    expect(repository.aves[0].foto).toBeNull();
+    expect(repository.evoluciones[0].foto).toBeNull();
+    expect(bucket.puts).toEqual([]);
+    expect(golpes()).toBeUndefined();
+
+  });
+
+
+  it("debe validar ave y evoluciones del criadero al repetir una foto confirmada", async () => {
+
+    repository.evoluciones.push({ id: "evo-ajena", aveId: "ave-ajena", criaderoId: OTRO, foto: null });
+    await servicio().subir(entrada(1));
+
+    expect(await codigo(servicio().subir(entrada(1, { aveId: "ave-ajena" })))).toBe("AVE_NO_ENCONTRADA");
+    expect(await codigo(servicio().subir(entrada(1, { evolucionIds: ["evo-ajena"] })))).toBe("VALIDATION_ERROR");
+    expect(await codigo(servicio().subir(entrada(1, { criaderoId: OTRO, aveId: "ave-ajena" }))))
+      .toBe("VALIDATION_ERROR");
+    expect(repository.aves[2].foto).toBeNull();
+    expect(repository.evoluciones[1].foto).toBeNull();
+
+  });
+
+
   it("debe repetir el put sobre una reserva sin confirmar sin sumar de nuevo", async () => {
 
     const bytes = jpeg(200);

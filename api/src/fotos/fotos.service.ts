@@ -8,7 +8,7 @@ import type { RateLimitRepository } from '../auth/rate-limit.repository';
 import { claveFoto, fotoPropia, prefijoFotos } from '../shared/fotos';
 import { firmarEnlacesLectura } from './fotos.firma';
 import { esJpeg } from './fotos.jpeg';
-import type { FotoFila, FotoRepository } from './fotos.repository';
+import type { FotoRepository, VincularInput } from './fotos.repository';
 import type {
   BucketFotos,
   EnlaceFoto,
@@ -48,6 +48,11 @@ function sinConfiguracion(): ErrorFotos {
 
 function subida(fotoKey: string, vinculada: boolean): ResultadoFotos<FotoSubida> {
   return { success: true, data: { fotoKey, vinculada } };
+}
+
+/** El id ya esta registrado en otro criadero: no se revela nada de el. */
+function idNoValido(): ErrorFotos {
+  return validacion('El identificador de la foto no es válido');
 }
 
 /** El mismo fotoId debe llevar los mismos bytes: si no, la reserva no cubre el tope. */
@@ -90,10 +95,7 @@ export class FotoService {
 
     const existente = await this.repository.buscarPorId(fotoId);
 
-    if (existente) {
-      const resuelta = await this.resolverExistente(existente, criaderoId, clave);
-      if (resuelta) return resuelta;
-    }
+    if (existente && existente.criaderoId !== criaderoId) return idNoValido();
 
     const ave = await this.repository.obtenerAve(criaderoId, input.aveId);
     if (!ave) return fallo('AVE_NO_ENCONTRADA', 'AVE_NO_ENCONTRADA');
@@ -108,6 +110,18 @@ export class FotoService {
     }
 
     const anterior = fotoPropia(criaderoId, input.fotoAnterior);
+    const vinculacion: VincularInput = {
+      criaderoId,
+      fotoId,
+      clave,
+      aveId: input.aveId,
+      evolucionIds,
+      fotoAnterior: anterior,
+    };
+
+    // Repeticion de una foto confirmada: ni put, ni contadores, ni tope por hora.
+    if (existente?.subidaAt) return this.vincularConfirmada(bucket, vinculacion);
+
     const sigueAnterior = [ave, ...evoluciones].some(
       (fila) => fotoPropia(criaderoId, fila.foto) === anterior
     );
@@ -149,8 +163,8 @@ export class FotoService {
         const otra = await this.repository.buscarPorId(fotoId);
         if (!otra) return this.topeSuperado(criaderoId, mes, bytes.length, topeGlobalBytes);
 
-        const resuelta = await this.resolverExistente(otra, criaderoId, clave);
-        if (resuelta) return resuelta;
+        if (otra.criaderoId !== criaderoId) return idNoValido();
+        if (otra.subidaAt) return this.vincularConfirmada(bucket, vinculacion);
         if (otra.sizeBytes !== bytes.length) return otroContenido();
       }
     }
@@ -164,14 +178,7 @@ export class FotoService {
       return fallo('INTERNAL_ERROR', 'No fue posible guardar la foto. Intenta de nuevo.');
     }
 
-    const resultado = await this.repository.confirmarYVincular({
-      criaderoId,
-      fotoId,
-      clave,
-      aveId: input.aveId,
-      evolucionIds,
-      fotoAnterior: anterior,
-    });
+    const resultado = await this.repository.confirmarYVincular(vinculacion);
 
     if (resultado.vinculadas === 0) {
       // Carrera: otra peticion con la misma clave pudo vincularla.
@@ -184,9 +191,7 @@ export class FotoService {
         : fallo('INTERNAL_ERROR', 'No fue posible guardar la foto. Intenta de nuevo.');
     }
 
-    if (anterior && anterior !== clave) {
-      await this.borrarSiNadieLaUsa(bucket, criaderoId, anterior);
-    }
+    await this.borrarAnterior(bucket, vinculacion);
 
     return subida(clave, true);
   }
@@ -237,15 +242,30 @@ export class FotoService {
     };
   }
 
-  /** Respuesta para un id ya registrado; null si hay que repetir la subida. */
-  private async resolverExistente(
-    fila: FotoFila,
-    criaderoId: string,
-    clave: string
-  ): Promise<ResultadoFotos<FotoSubida> | null> {
-    if (fila.criaderoId !== criaderoId) return validacion('El identificador de la foto no es válido');
-    if (fila.subidaAt) return subida(clave, await this.repository.claveEnUso(clave));
-    return null;
+  /**
+   * Asocia una foto ya confirmada a las filas que sigan en fotoAnterior. Solo si
+   * algo la usa: sin referencias su objeto pudo borrarse (borrarSiNadieLaUsa) y
+   * no se vincula una clave sin objeto.
+   */
+  private async vincularConfirmada(
+    bucket: BucketFotos,
+    vinculacion: VincularInput
+  ): Promise<ResultadoFotos<FotoSubida>> {
+    const { clave } = vinculacion;
+    if (!(await this.repository.claveEnUso(clave))) return subida(clave, false);
+
+    const { vinculadas } = await this.repository.confirmarYVincular(vinculacion);
+    if (vinculadas > 0) await this.borrarAnterior(bucket, vinculacion);
+
+    return subida(clave, true);
+  }
+
+  private async borrarAnterior(bucket: BucketFotos, vinculacion: VincularInput): Promise<void> {
+    const { criaderoId, clave, fotoAnterior } = vinculacion;
+
+    if (fotoAnterior && fotoAnterior !== clave) {
+      await this.borrarSiNadieLaUsa(bucket, criaderoId, fotoAnterior);
+    }
   }
 
   /** Tope mayor solo con menos de 24 h; si la fecha no se puede leer, el normal. */

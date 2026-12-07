@@ -165,6 +165,70 @@ describe("Fotos D1 local (SQLite en memoria)", () => {
   });
 
 
+  const golpes = async () =>
+    (await filas("SELECT count FROM rate_limits WHERE bucket = 'fotos_subida'"))[0].count;
+
+
+  it("debe vincular la evolución nueva al repetir una foto confirmada sin duplicar objeto ni contadores", async () => {
+
+    const a = await crearAve(criaderoA);
+    await servicio().subir(entrada(1, a.aveId));
+    const antes = await contadores();
+
+    const r = await servicio({ subidasPorHora: 1, subidasPorHoraCriaderoNuevo: 1 })
+      .subir(entrada(1, a.aveId, { evolucionIds: [a.evolucionId] }));
+
+    expect(r).toEqual({ success: true, data: { fotoKey: clave(1), vinculada: true } });
+    expect(await foto("ave_evolucion", a.evolucionId)).toBe(clave(1));
+    expect(bucket.puts).toHaveLength(1);
+    expect(await contadores()).toEqual(antes);
+    expect(await golpes()).toBe(1);
+
+  });
+
+
+  it("debe borrar la anterior cuando la repetición vincula la última evolución que la usaba", async () => {
+
+    const a = await crearAve(criaderoA);
+    await servicio().subir(entrada(1, a.aveId));
+    const evolucion = await aves.registrarEvolucion(criaderoA, a.aveId, {});
+    if (!evolucion.success) throw new Error(evolucion.error);
+    const { evolucionId } = evolucion.data;
+
+    await servicio().subir(entrada(2, a.aveId, { fotoAnterior: clave(1) }));
+    expect(await foto("ave_evolucion", evolucionId)).toBe(clave(1));
+
+    const r = await servicio().subir(entrada(2, a.aveId, { fotoAnterior: clave(1), evolucionIds: [evolucionId] }));
+
+    expect(r.success && r.data.vinculada).toBe(true);
+    expect(await foto("ave_evolucion", evolucionId)).toBe(clave(2));
+    expect(await foto("ave_evolucion", a.evolucionId)).toBeNull();
+    expect(bucket.deletes).toEqual([clave(1)]);
+    expect(await contadores()).toEqual({
+      uso: { [criaderoA]: 200, global: 200 }, meses: { "2026-12": 2 }, fotos: 1
+    });
+    expect(await golpes()).toBe(2);
+
+  });
+
+
+  it("debe aislar entre criaderos al repetir una foto confirmada", async () => {
+
+    const a = await crearAve(criaderoA);
+    const b = await crearAve(criaderoB);
+    await servicio().subir(entrada(1, a.aveId));
+
+    expect(await servicio().subir(entrada(1, b.aveId))).toMatchObject({ error: "AVE_NO_ENCONTRADA" });
+    expect(await servicio().subir(entrada(1, a.aveId, { evolucionIds: [b.evolucionId] })))
+      .toMatchObject({ error: "VALIDATION_ERROR" });
+    expect(await servicio().subir(entrada(1, b.aveId, { criaderoId: criaderoB, evolucionIds: [b.evolucionId] })))
+      .toMatchObject({ error: "VALIDATION_ERROR" });
+    expect(await foto("aves", b.aveId)).toBeNull();
+    expect(await foto("ave_evolucion", b.evolucionId)).toBeNull();
+
+  });
+
+
   it.each([
     ["FOTO_CUOTA_CRIADERO", { cuotaCriaderoBytes: 399 }],
     ["FOTO_ALMACEN_LLENO", { almacenGlobalBytes: 498, frenoPorcentaje: 80 }],
