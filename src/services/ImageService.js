@@ -409,11 +409,16 @@ async function esJpeg(uri) {
 }
 
 
-function avisarFotoSinSubir(codigo) {
+function avisarFotoSinSubir(codigo, mensaje) {
+
+    // El tope por hora cambia con el criadero: manda el texto del servidor.
+    const motivo =
+        (codigo === 'FOTO_LIMITE_HORA' && mensaje?.trim()) ||
+        fotosApi.MOTIVOS_FOTO[codigo];
 
     Alert.alert(
         'Foto sin subir',
-        `${fotosApi.MOTIVOS_FOTO[codigo]} La foto sigue en este teléfono.`
+        `${motivo} La foto sigue en este teléfono.`
     );
 
 }

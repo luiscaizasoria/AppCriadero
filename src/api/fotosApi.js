@@ -35,7 +35,7 @@ export const MOTIVOS_FOTO = {
     FOTO_CUOTA_CRIADERO:
         'El criadero alcanzó su espacio máximo para fotos.',
     FOTO_LIMITE_HORA:
-        'Alcanzaste el límite de fotos por hora. Se subirá más tarde.',
+        'Solo se permiten 60 fotos por hora. Espera un poco para subir la siguiente tanda.',
     FOTO_ALMACEN_LLENO:
         'El almacenamiento de fotos del servicio está lleno.',
     FOTO_LIMITE_MENSUAL:

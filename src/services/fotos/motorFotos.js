@@ -6,7 +6,7 @@
  * Entrada de la cola:
  *   { fotoId, estado: borrador|pendiente|rechazada, aveId, evolucionIds,
  *     fotoAnterior ('' = sin foto), intentos, proximoIntento, noAntes,
- *     enviada, porVerificar, motivo, avisado, reparacion, instancia }
+ *     enviada, porVerificar, motivo, mensaje, avisado, reparacion, instancia }
  *
  * El orden de la lista es el orden de subida de cada ave. Un cerrojo por ave
  * impide que una subida y un guardado de esa ave se crucen.
@@ -473,7 +473,7 @@ export function crearMotorFotos({
             pendientes.some(e => e.fotoId === borradorId)
         ) {
 
-            avisar(pendientes[0].motivo);
+            avisar(pendientes[0].motivo, pendientes[0].mensaje);
 
         }
 
@@ -717,6 +717,9 @@ export function crearMotorFotos({
 
         const avisa = tope && entrada.avisado !== error.code;
 
+        // El del cuerpo: `error.message` trae un generico si el servidor no envia.
+        const mensaje = tope ? error.data?.message || null : null;
+
         await modificar(
             contexto,
             entrada.fotoId,
@@ -730,6 +733,8 @@ export function crearMotorFotos({
 
                 actual.motivo = tope ? error.code : null;
 
+                actual.mensaje = mensaje;
+
                 actual.avisado = tope ? error.code : actual.avisado;
 
             }
@@ -742,7 +747,7 @@ export function crearMotorFotos({
 
         if (avisa) {
 
-            avisar(error.code);
+            avisar(error.code, mensaje);
 
             opciones.avisado = true;
 

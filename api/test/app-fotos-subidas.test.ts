@@ -275,21 +275,38 @@ describe("app fotos: reintentos", () => {
   });
 });
 
+const TEXTO_LIMITE_HORA =
+  "Solo se permiten 60 fotos por hora. Espera un poco para subir la siguiente tanda.";
+
+/** El tope por hora con el texto del servidor, distinto del de respaldo. */
+const MENSAJE_SERVIDOR =
+  "Solo se permiten 120 fotos por hora. Espera un poco para subir la siguiente tanda.";
+
+const topeHoraDelServidor = (headers: Record<string, string> = {}) => ({
+  status: 429,
+  body: { success: false, error: "FOTO_LIMITE_HORA", message: MENSAJE_SERVIDOR },
+  headers,
+});
+
+const avisoDe = (texto: string) => ["Foto sin subir", `${texto} La foto sigue en este teléfono.`];
+
 describe("app fotos: topes y rechazos", () => {
   it.each([
     [409, "FOTO_CUOTA_CRIADERO", "El criadero alcanzó su espacio máximo para fotos."],
-    [429, "FOTO_LIMITE_HORA", "Alcanzaste el límite de fotos por hora. Se subirá más tarde."],
+    [429, "FOTO_LIMITE_HORA", TEXTO_LIMITE_HORA],
     [503, "FOTO_ALMACEN_LLENO", "El almacenamiento de fotos del servicio está lleno."],
     [503, "FOTO_LIMITE_MENSUAL", "El servicio alcanzó su límite de fotos de este mes."],
   ])("debe avisar una sola vez del tope %s %s y conservar la foto", async (status, codigo, texto) => {
     const { telefono, servidor, app } = await preparar();
-    servidor.alSubir = () => subidaFallida(status, codigo);
+    // El tope por hora va sin `message`: cubre el texto de respaldo de la app.
+    servidor.alSubir = () =>
+      codigo === "FOTO_LIMITE_HORA"
+        ? { status, body: { success: false, error: codigo }, headers: {} }
+        : subidaFallida(status, codigo);
 
     const id = await altaConFoto(app, telefono);
 
-    expect(app.alerta.mock.calls).toEqual([
-      ["Foto sin subir", `${texto} La foto sigue en este teléfono.`],
-    ]);
+    expect(app.alerta.mock.calls).toEqual([avisoDe(texto)]);
 
     // Pasada la espera (y la sesión de 1 h), se vuelve a entrar y se reintenta.
     await avanzar(3_601_000);
@@ -300,6 +317,34 @@ describe("app fotos: topes y rechazos", () => {
     expect(app.alerta).toHaveBeenCalledTimes(1);
     expect(telefono.archivos.get(propias.propia(id))).toEqual(jpeg("alta"));
     expect(leerCola(telefono).entradas).toMatchObject([{ fotoId: id, estado: "pendiente" }]);
+  });
+
+  it("debe avisar del tope por hora con el mensaje del servidor", async () => {
+    const { telefono, servidor, app } = await preparar();
+    servidor.alSubir = () => topeHoraDelServidor();
+
+    await altaConFoto(app, telefono);
+
+    expect(app.alerta.mock.calls).toEqual([avisoDe(MENSAJE_SERVIDOR)]);
+  });
+
+  it("debe repetir el mensaje del servidor cuando una foto nueva espera detrás de la rechazada", async () => {
+    const { telefono, servidor, app } = await preparar();
+    servidor.alSubir = () => topeHoraDelServidor({ "retry-after": "600" });
+    const primera = await altaConFoto(app, telefono, "primera");
+
+    responderAve(servidor, null);
+    const ruta = await prepararFoto(app, telefono, "segunda");
+    await app.aves.actualizarAve({ id: "ave-1", codigo: "A-1", fotoUri: ruta });
+    await reposar();
+
+    // Sin otra subida (Retry-After): el segundo aviso solo puede salir de lo anotado en la cola.
+    expect(servidor.subidas).toHaveLength(1);
+    expect(leerCola(telefono).entradas).toMatchObject([
+      { fotoId: primera, estado: "pendiente", motivo: "FOTO_LIMITE_HORA" },
+      { fotoId: idDeRuta(ruta), estado: "pendiente", intentos: 0 },
+    ]);
+    expect(app.alerta.mock.calls).toEqual([avisoDe(MENSAJE_SERVIDOR), avisoDe(MENSAJE_SERVIDOR)]);
   });
 
   it("debe avisar de VALIDATION_ERROR, no reintentar y seguir mostrando la foto", async () => {
