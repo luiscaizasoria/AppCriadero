@@ -4,25 +4,27 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; push de la rama en esta sesión (2026-12-07; ver git). Sin PR ni fusión a `main`.
-- Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas lleva `0015` y las fotos (redesplegado el 2026-12-07); dev y producción sin tocar.
-- En marcha: Expo por túnel en el 8090 (no reiniciado tras instalar la dependencia). Emulador y `/probar smoke|completo` solo a petición.
+- Rama `trabajo/migracion-nube`; local y remoto iguales en `c1ba5f0`, todo subido y árbol limpio (comprobado el 2026-12-07, 16:26). Un solo worktree. Sin PR ni fusión a `main`.
+- Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas lleva `0015` y las fotos, incluido `34f1420` (redesplegado el 2026-12-07); dev y producción sin tocar.
+- Expo por túnel en el 8090: último dato del 2026-12-06 (sin reiniciar tras instalar la dependencia); no se ha comprobado si sigue en marcha. Emulador y `/probar smoke|completo` solo a petición.
 
 ## Cambios recientes (2026-11-16 a 2026-11-27, en remoto)
 
 - Verificación por código (`0012`), login con Google (`0013`), Expo SDK 57, correo por Gmail SMTP (llega a spam) y renombrado a MiCriadero (slug, EAS, Workers, D1 y carpeta sin cambios). Cada criadero tiene un solo dueño (`user_id`).
+
 ## Auth y introducción (2026-11-28 a 2026-12-05)
 
 - Recuperación de contraseña (`0014`, spec `auth-recuperacion-contrasena.md`); CPU de `reset` 22–28 ms, riesgo aceptado.
 - Cuenta sin verificar (spec `auth-cuenta-sin-verificar.md`): la contraseña se fija al verificar; login sin verificar da `INVALID_CREDENTIALS`; `change-email` retirado (404). Sin emulador ni teléfono.
-- Introducción para usuarios nuevos (solo app, spec `introduccion-usuario-nuevo.md`; séptima excepción V1): smoke VERDE y flujos `94`, `100`, `86`, `103`-`105` PASO. `/probar completo` y teléfono sin ejecutar (puntos 35-50). Onboarding sin uso: limpiar antes de publicar.
+- Introducción para usuarios nuevos (solo app, spec `introduccion-usuario-nuevo.md`; séptima excepción V1): smoke VERDE y flujos `94`, `100`, `86`, `103`-`105` PASO. `/probar completo` y teléfono sin ejecutar (puntos 35-50).
+- Onboarding sin uso (decisión del usuario, 2026-12-07): se quitan los endpoints (**en curso, aún sin hacer**); la columna `criaderos.onboarding_completado` se queda.
 
 ## Fotos en R2 (2026-12-07; servidor y app hechos; sin probar en dispositivo)
 
 - Spec `documents/specs/fotos-r2.md`. Servidor en pruebas (`0015`): subida por el Worker, enlaces firmados, topes 100 MB por criadero y, por usuario, 120 subidas/h en criaderos de menos de 24 h y 60/h en el resto. Tope por hora (decisión del usuario, 2026-12-07: se queda como está): **cuentan** los intentos que llegan a comprobarlo, incluidos los rechazados por hora, cuota, almacén o mes y los fallos al guardar en R2; **no cuentan** los rechazos por formato, tamaño, ave o evolución inválidos, la repetición de una foto confirmada ni la descartada porque otra más nueva ganó (salvo si eso ocurre con la subida ya en curso; ver la spec). Desde `34f1420` repetir una foto confirmada asocia las evoluciones nuevas. App en modo API: `src/api/fotosApi.js`, `src/services/ImageService.js` y `src/services/fotos/` (1024 px JPEG, caché por cuenta, cola de subida y descarga); sin cambios en pantallas.
-- Puertas (Node 24): typecheck OK; unitarias 748/748 en 3 pasadas (4,05–4,30 s) y bajo carga provocada (23,46 s); integración simultánea 283/283 (pruebas de `6eed6a0`, revisión APTO; límite de 30 s, `adf8a9d`); `/probar datos` 140/140 (2 omitidas sin secretos de R2); revisión APROBADA. **Sin ejecutar:** teléfono, emulador, flujos `106`-`110` (en `esperado-fallar/`) y una repetición real contra el Worker.
+- Puertas (Node 24): typecheck OK; unitarias 748/748 e integración 283/283. Unitarias estabilizadas (`adf8a9d`, límite de 30 s; `6eed6a0`), comprobadas en dos ejecuciones distintas (ver bitácora, 2026-12-07 sesión 4); 2 menores de pruebas sin aplicar. `/probar datos` 140/140 (2 omitidas sin secretos de R2); revisión de `34f1420` APROBADA. **Sin ejecutar:** teléfono, emulador, flujos `106`-`110` (en `esperado-fallar/`) y una repetición real contra el Worker.
 - **Sin los tres secretos de R2** (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; los carga el usuario) las fotos se suben pero **no se descargan**. Build EAS development de Android desde `7f88464` (versión 1.0.3) terminado bien; `RECORD_AUDIO` no aparece en el APK (aapt2); incluye expo-image-manipulator. **Pendiente de instalar y probar en el teléfono.**
-- Aceptado: Inicio espera hasta 8 s en teléfono nuevo. Con el APK de `7f88464` una foto grande se reduce (expo-image-manipulator); el aviso «Foto no preparada» solo sale con el development build anterior. 6 menores de la revisión sin corregir, a vigilar en el teléfono (`documents/ux/pendiente-en-telefono.md`).
+- Aceptado por el usuario: Inicio espera hasta 8 s en teléfono nuevo; con el build antiguo, una foto grande avisa («Foto no preparada») y se guarda sin la foto. Con el APK de `7f88464` la foto grande se reduce (expo-image-manipulator). 6 menores de la revisión sin corregir, a vigilar en el teléfono (`documents/ux/pendiente-en-telefono.md`).
 
 ## Decisiones del usuario (vigentes)
 
@@ -33,8 +35,8 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 | Módulo | Cliente app | Probado (Worker de pruebas) | Teléfono |
 |---|---|---|---|
-| Auth, criaderos, onboarding, Google | sí | sí (datos 122/122) | email, contraseña, Google y verificación sí; código erróneo y bloqueo pendientes |
-| Recuperación (`0014`) | `RecuperarContrasena`, `NuevaContrasena` | sí (datos 132/132) | no |
+| Auth, criaderos, onboarding (endpoints por quitar), Google | sí | sí | email, contraseña, Google y verificación sí (antes del cambio de cuenta sin verificar); código erróneo y bloqueo pendientes |
+| Recuperación (`0014`) | `RecuperarContrasena`, `NuevaContrasena` | sí | no |
 | Fotos (`0015`) | `fotosApi.js`, `ImageService` | sí (datos 140/140; descarga sin probar) | no |
 | Jaulas (`0005`) y catálogos | `JaulaRepository.api.js`, `ConfiguracionRepository.api.js` | sí | sí (sin historial) |
 | Aves, cuidados, salud, huevos (`0006`–`0009`) | repositorios y fachadas | sí | no |
@@ -45,7 +47,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 **Siguiente paso exacto:** (1) el usuario instala el APK del build EAS de `7f88464`; (2) carga los tres secretos de R2; (3) prueba conjunta en el teléfono (puntos 20-59 y menores de la revisión B de `documents/ux/pendiente-en-telefono.md`).
 
-1. Antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts`); limpieza de los endpoints de onboarding sin uso (por decidir).
+1. En curso: quitar los endpoints de onboarding (la columna se queda). Antes de publicar: `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts`).
 2. Flujo Maestro de verificación (`102` en `esperado-fallar/`); código erróneo y bloqueo.
 3. `/probar completo` (sin ejecutar); auditoría de aislamiento; `RECORD_AUDIO` ya no aparece en el APK de `7f88464` (confirmar en el teléfono); EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
 
