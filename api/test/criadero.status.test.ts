@@ -25,6 +25,7 @@ describe("Estado de onboarding retirado",()=>{
     const db = {
       prepare: () => ({
         bind: () => ({
+          first: async() => ({ existe: 1 }),
           all: async() => ({
             results: [
               { id: "c1", nombre: "Uno", onboardingCompletado: 1 },

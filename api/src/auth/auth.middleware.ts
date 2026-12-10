@@ -16,6 +16,16 @@ export type AuthVariables = {
   user: AuthUser;
 };
 
+/** Solo existencia: no mira active ni deleted_at. */
+async function usuarioExiste(db: D1Database, userId: string): Promise<boolean> {
+  const fila = await db
+    .prepare('SELECT 1 AS existe FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ existe: number }>();
+
+  return fila !== null && fila !== undefined;
+}
+
 export async function jwtMiddleware(c: Context<{ Bindings: { DB: D1Database; JWT_SECRET: string }, Variables: AuthVariables }>, next: Next) {
   const authHeader = c.req.header('Authorization');
 
@@ -75,6 +85,34 @@ export async function jwtMiddleware(c: Context<{ Bindings: { DB: D1Database; JWT
       id: payload.sub as string,
       email: payload.email as string,
     };
+
+    // Un token de una cuenta eliminada deja de valer en todas las rutas
+    // protegidas. Sin binding DB (pruebas HTTP sin base) no hay nada que leer.
+    if (c.env.DB) {
+      let existe: boolean;
+      try {
+        existe = await usuarioExiste(c.env.DB, user.id);
+      } catch {
+        return c.json(
+          {
+            success: false,
+            error: 'INTERNAL_ERROR',
+            message: 'Error interno del servidor',
+          },
+          500
+        );
+      }
+      if (!existe) {
+        return c.json(
+          {
+            success: false,
+            error: 'INVALID_TOKEN',
+            message: 'Token inválido',
+          },
+          401
+        );
+      }
+    }
 
     c.set('user', user);
     await next();

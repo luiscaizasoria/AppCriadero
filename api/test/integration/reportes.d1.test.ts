@@ -106,7 +106,8 @@ describe("Reportes D1 local (SQLite en memoria)", () => {
     const r = await app.request(
       `/api/v1/criaderos/${criaderoId}/reportes${ruta}`,
       { headers },
-      { JWT_SECRET: jwtSecret, DB: contador }
+      // El middleware JWT lee users en la base sin contador: no cuenta en las llamadas del endpoint.
+      { JWT_SECRET: jwtSecret, DB: db }
     );
     const texto = await r.text();
     return { status: r.status, texto, body: JSON.parse(texto) as any, llamadas: contador.llamadas - antes, ms: performance.now() - t0 };

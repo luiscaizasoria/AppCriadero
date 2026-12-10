@@ -281,6 +281,19 @@ export default function MasMenuScreen({
                     />
                 }
 
+                {
+                    /* Solo en modo API (octava excepcion aprobada a la regla de no tocar V1). */
+                    USAR_API &&
+                    <MasFila
+                        icono="trash-outline"
+                        color={colors.danger}
+                        titulo="Eliminar mi cuenta"
+                        descripcion="Borrar tu cuenta y todos tus datos"
+                        testID="mas-eliminar-cuenta"
+                        onPress={() => navigation.navigate('EliminarCuenta')}
+                    />
+                }
+
             </ScrollView>
 
         </FondoPantalla>

@@ -12,6 +12,9 @@ import {
   EnvioCorreoNoConfigurado,
 } from "./correo/envio-correo-http";
 import { EnvioCorreoSmtp } from "./correo/envio-correo-smtp";
+import { D1AccountRepository } from "./account.repository";
+import { AccountService } from "./account.service";
+import type { BucketCuenta } from "./auth.types";
 import type { JWTVerifyGetKey } from "jose";
 import { getGoogleJwks, parseClientIds } from "./google-token";
 
@@ -102,6 +105,34 @@ export function createPasswordResetService(
     },
     jwtSecret
   );
+
+}
+
+export interface AccountFactoryOptions {
+  /** GOOGLE_CLIENT_IDS (lista separada por comas); ausente = Google no configurado. */
+  googleClientIds?: string;
+  /** Inyeccion para tests; por defecto el JWKS remoto de Google. */
+  googleJwks?: JWTVerifyGetKey;
+  /** Binding FOTOS (solo existe en algunos entornos). */
+  bucket?: BucketCuenta;
+  now?: () => number;
+}
+
+export function createAccountService(db: D1Database, options: AccountFactoryOptions = {}) {
+
+  const clientIds = parseClientIds(options.googleClientIds);
+
+  return new AccountService({
+    accounts: new D1AccountRepository(db),
+    limits: new D1RateLimitRepository(db),
+    bucket: options.bucket,
+    google: {
+      clientIds,
+      jwks: options.googleJwks ?? (clientIds.length > 0 ? getGoogleJwks() : noJwks),
+      now: options.now
+    },
+    now: options.now
+  });
 
 }
 

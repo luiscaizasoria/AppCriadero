@@ -88,6 +88,33 @@ export interface ForgotPasswordResponse {
   };
 }
 
+// --- Eliminar cuenta ---
+
+/** Exactamente uno de los dos campos. El userId sale siempre del JWT. */
+export interface DeleteAccountRequest {
+  password?: string;
+  idToken?: string;
+}
+
+export interface DeleteAccountResponse {
+  success: true;
+  data: {
+    eliminada: true;
+    criaderoIds: string[];
+    fotosEliminadas: number;
+  };
+}
+
+/** Lo que se usa del binding de R2 para vaciar los objetos de la cuenta (R2Bucket lo cumple). */
+export interface BucketCuenta {
+  list(options: { prefix: string; cursor?: string; limit: number }): Promise<{
+    objects: Array<{ key: string }>;
+    truncated: boolean;
+    cursor?: string;
+  }>;
+  delete(keys: string[]): Promise<void>;
+}
+
 /** Modo de omision de pruebas, ya validado por la ruta contra VERIFICATION_BYPASS_SECRET. */
 export type VerificationBypass = 'verified' | 'test-code';
 

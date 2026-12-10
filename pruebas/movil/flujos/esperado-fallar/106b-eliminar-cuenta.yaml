@@ -1,0 +1,86 @@
+# SEMILLA: --jaulas=JX-1 --aves=AV-P:MACHO:JX-1
+# ELIMINAR CUENTA: Mas > "Eliminar mi cuenta" > escribir ELIMINAR > contrasena > confirmar en el Alert > vuelve al acceso.
+# Se prueba antes una contrasena incorrecta (error, sigue dentro) y al final que la cuenta ya no entra.
+# Esta en esperado-fallar porque nunca se ha ejecutado (ids y Alert sin verificar en el emulador); si pasa,
+# el informe dice "migrado, quitar etiqueta" y se mueve a completo/. Google no se prueba (solo telefono).
+appId: host.exp.exponent
+tags:
+  - esperado-fallar
+  - eliminar-cuenta
+---
+- runFlow:
+    file: ../lib/entrar.yaml
+    env:
+      PUERTO_METRO: ${PUERTO_METRO}
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+      CRIADERO: ${CRIADERO}
+- tapOn:
+    id: "tab-mas"
+- scrollUntilVisible:
+    element:
+      id: "mas-eliminar-cuenta"
+- tapOn:
+    id: "mas-eliminar-cuenta"
+- extendedWaitUntil:
+    visible: ".*Se eliminará tu cuenta y todos tus datos.*"
+    timeout: 15000
+- takeScreenshot: eliminar-cuenta-pantalla
+# Sin la palabra el boton esta deshabilitado: tocarlo no abre ningun Alert.
+- tapOn:
+    id: "eliminar-cuenta-password"
+- inputText: "no-es-la-clave"
+- hideKeyboard
+- tapOn:
+    id: "eliminar-cuenta-confirmar"
+- assertNotVisible: "Se borrarán tu cuenta y todos tus datos de inmediato.*"
+# Palabra correcta + contrasena incorrecta: el servidor rechaza y la sesion sigue.
+- tapOn:
+    id: "eliminar-cuenta-confirmacion"
+- inputText: "ELIMINAR"
+- hideKeyboard
+- tapOn:
+    id: "eliminar-cuenta-confirmar"
+- extendedWaitUntil:
+    visible: "Se borrarán tu cuenta y todos tus datos de inmediato.*"
+    timeout: 10000
+- tapOn:
+    text: "Eliminar"
+    index: 1
+- extendedWaitUntil:
+    visible: "No se pudo eliminar la cuenta"
+    timeout: 30000
+- tapOn: "OK"
+- assertVisible: "Eliminar mi cuenta"
+# Contrasena correcta.
+- tapOn:
+    id: "eliminar-cuenta-password"
+- eraseText: 30
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "eliminar-cuenta-confirmar"
+- extendedWaitUntil:
+    visible: "Se borrarán tu cuenta y todos tus datos de inmediato.*"
+    timeout: 10000
+- tapOn:
+    text: "Eliminar"
+    index: 1
+- extendedWaitUntil:
+    visible: "Iniciar sesi.n"
+    timeout: 60000
+- takeScreenshot: eliminar-cuenta-acceso
+# La cuenta ya no existe: el login no entra.
+- tapOn: "correo@ejemplo.com"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn:
+    text: "Contraseña"
+    index: 1
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Ingresar"
+- extendedWaitUntil:
+    visible: ".*incorrectos.*"
+    timeout: 20000
+- assertVisible: "Iniciar sesi.n"

@@ -6,9 +6,13 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { D1Database } from '@cloudflare/workers-types';
 import type { JWTVerifyGetKey } from 'jose';
-import { createAuthService, createPasswordResetService } from './auth.factory';
+import { createAccountService, createAuthService, createPasswordResetService } from './auth.factory';
+import { jwtMiddleware, type AuthVariables } from './auth.middleware';
+import type { AccountService } from './account.service';
 import type { PasswordResetService, ProgramarTarea } from './password-reset.service';
 import type {
+  BucketCuenta,
+  DeleteAccountRequest,
   RegisterRequest,
   LoginRequest,
   VerifyRequest,
@@ -38,6 +42,8 @@ type Env = {
   VERIFICATION_BYPASS_SECRET?: string;
   /** IDs de cliente OAuth de Google admitidos como `aud`, separados por comas. */
   GOOGLE_CLIENT_IDS?: string;
+  /** Binding de R2 (solo en algunos entornos). */
+  FOTOS?: BucketCuenta;
 };
 
 type AuthContext = Context<{ Bindings: Env }>;
@@ -54,6 +60,7 @@ function statusFor(error: string): ErrorStatus {
     case 'VALIDATION_ERROR':
     case 'INVALID_VERIFICATION_CODE':
       return 400;
+    case 'UNAUTHORIZED':
     case 'INVALID_CREDENTIALS':
     case 'INVALID_GOOGLE_TOKEN':
     case 'GOOGLE_EMAIL_NOT_VERIFIED':
@@ -338,15 +345,89 @@ function resetHandler(build: PasswordResetBuilder) {
 authRouter.post('/password/forgot', forgotHandler(buildPasswordReset));
 authRouter.post('/password/reset', resetHandler(buildPasswordReset));
 
-/** Router con JWKS de Google y servicio de recuperacion inyectables (tests). */
+type AccountContext = Context<{ Bindings: Env; Variables: AuthVariables }>;
+
+type AccountBuilder = (c: AccountContext) => AccountService;
+
+/** Credencial incorrecta = 403 (un 401 haria que la app cerrara la sesion sin borrar nada). */
+function accountStatus(error: string): ErrorStatus {
+  return error === 'INVALID_CREDENTIALS' || error === 'INVALID_GOOGLE_TOKEN'
+    ? 403
+    : statusFor(error);
+}
+
+function buildAccount(googleJwks?: JWTVerifyGetKey): AccountBuilder {
+  return (c) =>
+    createAccountService(c.env.DB, {
+      googleClientIds: c.env.GOOGLE_CLIENT_IDS,
+      googleJwks,
+      bucket: c.env.FOTOS,
+    });
+}
+
+/** POST /api/v1/auth/account/delete (con JWT; el userId sale solo del token). */
+function createAccountRouter(build: AccountBuilder) {
+  const router = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
+
+  router.post('/account/delete', jwtMiddleware, async (c) => {
+    if (!c.env.JWT_SECRET) {
+      return c.json(
+        { success: false, error: 'CONFIGURATION_ERROR', message: 'JWT_SECRET no configurado' },
+        500
+      );
+    }
+
+    try {
+      let body: DeleteAccountRequest;
+      try {
+        const leido: unknown = await c.req.json();
+        body =
+          typeof leido === 'object' && leido !== null && !Array.isArray(leido)
+            ? (leido as DeleteAccountRequest)
+            : {};
+      } catch {
+        // Cuerpo ausente o no JSON: el servicio responde VALIDATION_ERROR.
+        body = {};
+      }
+
+      // Solo se toman las dos credenciales: un userId en el cuerpo se ignora.
+      const result = await build(c).eliminar(c.get('user').id, {
+        password: body.password,
+        idToken: body.idToken,
+      });
+
+      if (result.success) {
+        return c.json(result, 200);
+      }
+      if (result.error === 'RATE_LIMITED' && result.retryAfterSeconds) {
+        c.header('Retry-After', String(result.retryAfterSeconds));
+      }
+      return c.json(result, accountStatus(result.error));
+    } catch (error) {
+      console.error('Error en endpoint POST /auth/account/delete:', error instanceof Error ? error.name : 'desconocido');
+      return c.json(
+        { success: false, error: 'INTERNAL_ERROR', message: 'Error interno del servidor' },
+        500
+      );
+    }
+  });
+
+  return router;
+}
+
+authRouter.route('/', createAccountRouter(buildAccount()));
+
+/** Router con JWKS de Google y servicios de recuperacion y de cuenta inyectables (tests). */
 export function createAuthRouter(
   options: {
     googleJwks?: JWTVerifyGetKey;
     passwordReset?: PasswordResetBuilder;
+    account?: AccountBuilder;
   } = {}
 ) {
   const router = new Hono<{ Bindings: Env }>();
   router.post('/google', googleHandler(options.googleJwks));
+  router.route('/', createAccountRouter(options.account ?? buildAccount(options.googleJwks)));
   if (options.passwordReset) {
     router.post('/password/forgot', forgotHandler(options.passwordReset));
     router.post('/password/reset', resetHandler(options.passwordReset));

@@ -14,10 +14,16 @@ export const crearToken = (userId = "user-123") =>
     .sign(new TextEncoder().encode(JWT_SECRET_PRUEBA));
 
 
-/** DB que falla si se consulta: una ruta inexistente no debe llegar a la base. */
+/**
+ * DB que falla si se consulta: una ruta inexistente no debe llegar a la base.
+ * Solo admite la lectura de existencia del usuario que hace el middleware JWT.
+ */
 export const DB_PROHIBIDA = {
-  prepare(): never {
-    throw new Error("No se debe consultar la base de datos");
+  prepare(sql: string) {
+    if (!/^SELECT 1 AS existe FROM users WHERE id = \?$/.test(sql)) {
+      throw new Error("No se debe consultar la base de datos");
+    }
+    return { bind: () => ({ first: async () => ({ existe: 1 }) }) };
   }
 };
 

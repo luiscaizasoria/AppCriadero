@@ -4,6 +4,11 @@
  * claves ajenas) cuenta como "sin foto". La base no se limpia.
  */
 
+/** Prefijo de todos los objetos del criadero en R2 (termina en "/"). */
+export function prefijoCriadero(criaderoId: string): string {
+  return `criaderos/${criaderoId}/`;
+}
+
 export function prefijoFotos(criaderoId: string): string {
   return `criaderos/${criaderoId}/fotos/`;
 }

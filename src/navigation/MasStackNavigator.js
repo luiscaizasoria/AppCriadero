@@ -138,6 +138,18 @@ export default function MasStackNavigator(){
                 />
             }
 
+            {
+                /* Solo modo API (octava excepcion aprobada a la regla de no tocar V1). */
+                USAR_API &&
+                <Stack.Screen
+                    name="EliminarCuenta"
+                    component={
+                        require('../screens/acceso/EliminarCuentaScreen').default
+                    }
+                    options={{ title: 'Eliminar mi cuenta' }}
+                />
+            }
+
 
             {pantallasAve(Stack)}
 
