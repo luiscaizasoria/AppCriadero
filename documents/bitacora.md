@@ -2,6 +2,22 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-09 sesión 8
+- Hecho (solo documentación; sin cambios de código, app ni build): verificación real de R2 de punta a punta en el Worker de pruebas, VERDE tras recargar `R2_ACCOUNT_ID` y `R2_ACCESS_KEY_ID`.
+- Causa del 400: el Access Key ID tenía 64 caracteres; debe ser el de 32 hexadecimales. El token de R2 es de solo lectura a propósito (la subida va por el binding `FOTOS`).
+- Resultados: descarga idéntica por hash; enlace alterado y caducado rechazados; aislamiento entre cuentas; PUT y DELETE con el enlace dan 403; reemplazo da 404; CPU de 1 a 3 ms por petición. Marca FALLO solo del método de medición del lote de 40 (sin eventos de `tail`), no funcional.
+- `/probar datos` 140/140, sin fuga, 280,8 s. Limpieza: 40 objetos borrados por clave exacta; script eliminado.
+- Pendiente (Luis): instalar el APK 1.0.3 y la prueba conjunta en el teléfono.
+- Próximo paso exacto: prueba en el teléfono, puntos 20-59 de `documents/ux/pendiente-en-telefono.md`.
+
+## 2026-12-07 sesión 7
+- Hecho (cierre; comprobado con git): push hecho; local y remoto en `6ddc998`. Árbol limpio salvo `api/test/_r2_tmp/verificar-r2.mjs`, sin commit a propósito (script de la verificación de R2; se borra al terminar).
+- Secretos de R2 (por nombre): `R2_ACCOUNT_ID` no corresponde a la cuenta (recarga pendiente); `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` sin validar.
+- Decisión (usuario): conservar las credenciales actuales; no se rotan.
+- Pendiente (Luis): recargar `R2_ACCOUNT_ID` en el Worker de pruebas; repetir la verificación (unos 15 min) y `/probar datos` respetando 1 hora entre pasadas; prueba conjunta en el teléfono con el APK 1.0.3.
+- Servicios: Expo sigue en el 8090.
+- Próximo paso exacto: `wrangler secret put R2_ACCOUNT_ID --env test` desde `api/`; después repetir `api/test/_r2_tmp/verificar-r2.mjs` y borrarlo.
+
 ## 2026-12-07 sesión 6
 - Hecho: `18d26d1` quita `CriaderoResponse`, `missingFields` y las menciones a `version` en criaderos; JavaScript emitido idéntico, sin redespliegue; revisión sin nada importante; typecheck OK, unitarias 742/742. Push de la rama en esta sesión.
 - Primera verificación real de R2: secretos presentes (por nombre); subida de un JPEG de 1024x1024 (204 707 bytes) y enlace firmado correctos (200); la descarga falla en TLS: el valor de `R2_ACCOUNT_ID` no corresponde a la cuenta.

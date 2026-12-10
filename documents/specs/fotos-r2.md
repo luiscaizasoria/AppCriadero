@@ -4,7 +4,7 @@
 
 ## Estado
 
-revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor desplegado en pruebas y app implementada (2026-12-06; tope por hora ampliado y redesplegado el 2026-12-07), sin probar en teléfono ni emulador.** **Fotos en pruebas:** la app nueva reduce y sube las fotos y las muestra desde el teléfono que las tomó; **descargarlas (otro teléfono, o tras cerrar sesión) todavía no funciona:** los tres secretos de R2 están cargados, pero el valor de `R2_ACCOUNT_ID` no corresponde a la cuenta (2026-12-07; ver «Resultado de la primera ejecución»). Las fotos **no están verificadas de punta a punta**.
+revisada. 12 decisiones cerradas más A, B y C (usuario, 2026-12-06). **Servidor desplegado en pruebas y app implementada (2026-12-06; tope por hora ampliado y redesplegado el 2026-12-07), sin probar en teléfono ni emulador.** **Fotos en pruebas:** **servidor verificado de punta a punta en el Worker de pruebas (2026-12-09)**: subida, enlace firmado y descarga real funcionan tras recargar `R2_ACCOUNT_ID` y `R2_ACCESS_KEY_ID` (ver «Verificación de punta a punta»). Sin probar en teléfono ni emulador (APK 1.0.3 pendiente de instalar).
 
 Según el usuario (no comprobado desde el repositorio): R2 está activado con tarjeta registrada, topes y una alerta de gasto de 1 USD, y el bucket privado `micriadero-fotos-test` (clase Standard, sin acceso público) ya existe en la cuenta.
 ## Resumen del diseño
@@ -394,7 +394,7 @@ Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre
 5. **No imprimir secretos.** Ningún script ni log imprime valores ni URL firmadas completas (llevan el identificador de clave, la firma y el identificador de cuenta): solo estado, tamaño y hash. La salida de `tail` se filtra en memoria. Antes de dar por buena la tarea se busca `X-Amz-` en los informes locales y en el diff.
 6. **Después:** prueba conjunta en el teléfono.
 
-### Resultado de la primera ejecución (2026-12-07): incompleta, la descarga falla
+### Resultado de la primera ejecución (2026-12-07): incompleta, la descarga falla (superada por la verificación del 2026-12-09, más abajo)
 
 - **Presencia:** los tres secretos están en el Worker de pruebas (comprobado solo por nombre).
 - **Subida:** un JPEG de 1024x1024 (204 707 bytes) se subió a R2 y quedó vinculado (200).
@@ -406,8 +406,26 @@ Cada comando `--remote`, `deploy` o `secret` requiere orden individual y siempre
 - **Para repetirlo:** el script quedó sin commit en `api/test/_r2_tmp/verificar-r2.mjs`; ejecutarlo tras recargar el secreto y borrarlo después.
 - **Limpieza:** la sesión creó 4 objetos de prueba y borró los 4 por clave exacta; el bucket muestra 0 objetos (los 4 huérfanos antiguos ya no aparecen; esta sesión no los borró). `api/.env` tenía tres líneas `R2_*` añadidas a mano: se comprobó que está ignorado y que nunca entró en un commit, y se quitaron esas líneas.
 
+### Verificación de punta a punta (2026-12-09, Worker de pruebas): VERDE
+
+Tras recargar `R2_ACCOUNT_ID` (identificador de cuenta, 32 caracteres) y `R2_ACCESS_KEY_ID`. Script temporal ya borrado; sin cambios de código ni de la app, sin build.
+
+- **Lección del Access Key ID:** debe ser el **Access Key ID de 32 hexadecimales**, no el valor del token ni el secreto de 64 caracteres. Con 64 caracteres R2 respondía `400 InvalidArgument` («Credential access key has length 64, should be 32»).
+- **Token de solo lectura a propósito:** basta para descargar; la subida y el borrado van por el binding `FOTOS` del Worker, no por S3.
+- **Descarga real:** 200 con bytes idénticos (sha256 igual, 204 847 bytes, `image/jpeg`).
+- **Enlace alterado:** firma, clave y fecha cambiadas y expiración alterada dan `403 SignatureDoesNotMatch`; sin query, `400 InvalidArgument`.
+- **Aislamiento entre cuentas:** la cuenta B no obtiene enlaces de la clave de A (0 enlaces); pedir en el criadero de A da 403; subir al criadero de A da 403.
+- **Solo lectura:** `PUT` y `DELETE` con el enlace dan `403 AccessDenied`; la foto sigue idéntica.
+- **Reemplazo:** el enlace antiguo da `404 NoSuchKey`.
+- **Caducado:** `403 ExpiredRequest`; un enlace nuevo de la misma clave descarga 200.
+- **CPU del Worker con claves reales:** 1 clave 1 / 1 / 1 ms (mín / med / máx); 20 claves med 2, máx 2 ms; lote de 40 claves (2 x 20) 2 a 3 ms por petición. Todo muy por debajo de 10 ms (objetivo de 8 ms cumplido).
+- **Única marca FALLO del script:** la medición agregada del lote de 40 claves no encontró eventos de `wrangler tail` (n = 0): fallo del método de medición, no funcional; los 2 a 3 ms por petición sí se midieron.
+- **`/probar datos` completo:** VERDE 140/140, sin fuga, limpieza ok, 280,8 s, con la descarga real incluida.
+- **Limpieza:** 40 objetos de prueba borrados por su clave exacta del bucket de pruebas; script y lista de claves eliminados.
+- **Sigue sin verificar:** teléfono físico (descarga, memoria, tiempos), emulador y flujos `106`-`110`.
+
 ## Dudas técnicas
 
-- Memoria en teléfono físico, tiempos de descarga y firma con credenciales reales: sin medir.
+- Memoria en teléfono físico y tiempos de descarga: sin medir (la firma con credenciales reales sí se midió, ver arriba).
 - Límite de cuerpo por petición de Workers Free y qué operaciones de R2 (por ejemplo, borrar) cuentan en la cuota gratis: sin verificar en esta sesión.
 - Si una subida pendiente termina después de dar de baja el ave, el diseño la vincula igualmente (completa un guardado ya hecho y no borra fotos del ave de baja); confirmar al implementar que no choca con la decisión 11.
