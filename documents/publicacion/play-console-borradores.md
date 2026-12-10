@@ -4,13 +4,13 @@ Fecha: 2026-12-09. Borradores a revisar por Luis Caiza Soria antes de enviarlos.
 
 ## 1. Seguridad de los datos
 
-Criterio de «compartir» en Play: transferir datos a un tercero que los usa para sus propios fines. Enviar datos a un proveedor que los trata solo en nombre del desarrollador (procesador) no cuenta como «compartir». Propuesta: Cloudflare (servidor, D1, R2) y Gmail (envío de correos de la app) se declaran como procesadores, no compartir. Google Sign-In: el usuario elige entrar con Google; el servidor solo verifica su identidad. Se propone tratarlo como procesador, pero es una interpretación **sin verificar**: revisar la guía de Play al rellenar.
+**CAMBIA (2026-12-09), decisión 5 del dueño:** «no vendemos ni cedemos tus datos» (confirmado por Luis). Google, Cloudflare y Gmail son **proveedores de servicio que procesan datos por cuenta del desarrollador** y **no cuentan como «compartir»** en Play. Criterio de «compartir» en Play: transferir datos a un tercero que los usa para sus propios fines; enviar datos a un proveedor que los trata solo en nombre del desarrollador no lo es. Por tanto: Cloudflare (servidor, D1, R2), Gmail (envío de correos) y Google Sign-In (verifica la identidad) se declaran como proveedores de servicio, no compartir. La equivalencia exacta con la guía de Play no está verificada: revisar la guía al rellenar.
 
-Comunes a todas las categorías: datos cifrados en tránsito (HTTPS al servidor; TLS en el correo); el usuario puede solicitar su eliminación (por correo, ver `eliminar-cuenta`); sin analítica, publicidad ni rastreadores.
+Comunes a todas las categorías: datos cifrados en tránsito (HTTPS al servidor; TLS en el correo); el usuario puede eliminar su cuenta y sus datos **desde la app** (Más → Eliminar mi cuenta; **CAMBIA**, ver sección 3) y por la URL web; sin analítica, publicidad ni rastreadores.
 
 | Categoría / tipo | Se recoge | Se comparte | Obligatorio u opcional | Finalidad |
 |---|---|---|---|---|
-| Información personal: nombre | Sí | No (procesadores) | Obligatorio (cuenta) | Funcionalidad de la app; gestión de la cuenta |
+| Información personal: nombre | Sí | No (proveedores de servicio) | Obligatorio (cuenta) | Funcionalidad de la app; gestión de la cuenta |
 | Información personal: correo | Sí | No (procesadores: Cloudflare, Gmail) | Obligatorio | Gestión de la cuenta, verificación y recuperación; funcionalidad |
 | Información personal: otros datos (comprador: nombre, celular, ciudad, cooperativa; texto libre) | Sí, lo escribe el usuario sobre terceros | No (procesadores) | Opcional | Funcionalidad de la app (registro de ventas) |
 | Identificadores de usuario (id de cuenta, `sub` de Google) | Sí | No | Obligatorio | Gestión de la cuenta; seguridad |
@@ -27,8 +27,8 @@ Notas:
 - Códigos de verificación y recuperación: hash, caducan a 10 min, se borran al usarse.
 - Contadores de límite de peticiones: hash de correo o de IP; la IP en claro no se guarda en la base.
 - Duda técnica: si Cloudflare conserva registros propios con IP no está comprobado; declararlo en la política como «puede registrar datos técnicos».
-- Duda técnica: metadatos EXIF de las fotos no comprobados; no afirmar que se eliminan.
-- Eliminación: hoy solo por correo; Play también pregunta si hay mecanismo en la app (ver sección 3).
+- EXIF (2026-12-09): no afirmar que se eliminan. La app re-codifica la foto con `expo-image-manipulator` (Android: `Bitmap.compress`, sin código que copie EXIF), pero si el módulo no está o falla se sube el JPEG original sin cambios (`src/services/ImageService.js:313`); la política dice que no se puede garantizar. Sin comprobación en dispositivo.
+- Eliminación (**CAMBIA**): existe en la app (Más → Eliminar mi cuenta, borrado inmediato e irreversible) y por la URL web; el correo es solo alternativa. Pendiente de probar en teléfono con Google.
 
 ## 2. Cuestionario de clasificación de contenido (IARC), sugerido
 
@@ -49,7 +49,7 @@ Categoría sugerida: «Utilidad, productividad, comunicación u otra». Respuest
 - Política de privacidad: https://luiscaizasoria.github.io/AppCriadero/privacidad/
 - Eliminación de cuenta (URL para Play): https://luiscaizasoria.github.io/AppCriadero/eliminar-cuenta/
 
-**ALERTA:** Play exige que, si la app permite crear cuentas, el usuario pueda solicitar la eliminación de la cuenta y sus datos desde la app **y** desde un enlace web. Hoy la app **no** tiene función de eliminar cuenta (solo el procedimiento por correo, publicado en la URL web). Decisión pendiente de Luis: implementar la función en la app antes de publicar, o asumir el riesgo de rechazo/aviso.
+**Eliminación de cuenta (CAMBIA 2026-12-09; se retira la ALERTA anterior):** Play exige eliminación desde la app y desde un enlace web. Ya existe en la app (solo modo nube): Más → «Eliminar mi cuenta» (escribir ELIMINAR, reautenticar con contraseña o «Confirmar con Google», aviso final; borrado inmediato e irreversible, sin periodo de gracia). Enlace web: la URL de arriba. Spec: `documents/specs/auth-eliminar-cuenta.md`. **Pendiente:** probarla en el teléfono con Google y ejecutar el flujo Maestro `106b`.
 
 ## 4. Ficha de la tienda (solo texto)
 
@@ -128,9 +128,11 @@ Usar datos de ejemplo, sin datos reales de personas ni marcas ajenas. No incluir
 - Capturas de pantalla.
 - Cuenta de desarrollador y ficha en Play Console.
 - Activar GitHub Pages sobre `docs/` y publicar `docs/privacidad/index.html` y `docs/eliminar-cuenta/index.html` (copias de estos HTML); URLs esperadas: https://luiscaizasoria.github.io/AppCriadero/privacidad/ y https://luiscaizasoria.github.io/AppCriadero/eliminar-cuenta/
-- Decisión sobre implementar «Eliminar cuenta» en la app (ver ALERTA).
-- ANTES de publicar: fijar `EXPO_PUBLIC_DATA_SOURCE=api` en el perfil `production` de `eas.json` (hoy el código usa SQLite local por defecto y la política describe el modo nube; si no se fija, la política sería falsa).
+- (Hecho) «Eliminar cuenta» ya existe en la app; falta probarla en el teléfono con Google.
+- (Hecho) El perfil `production` de `eas.json` ya lleva `EXPO_PUBLIC_DATA_SOURCE=api`.
+- **PENDIENTE:** al construir, fijar `EXPO_PUBLIC_API_URL` (URL del Worker de producción, que aún no existe) como variable de EAS, no en archivos; sin ella la app no conecta.
+- **PENDIENTE:** probar «Eliminar mi cuenta» y el acceso con Google en el teléfono.
 - ANTES de publicar: activar `EMAIL_VERIFICATION_REQUIRED` en producción.
-- Verificar el manifiesto final del AAB (permisos).
-- Procedimiento interno para eliminar cuentas a mano: `procedimiento-eliminacion-manual.md` (no se publica).
+- **PENDIENTE:** verificar el manifiesto final del AAB (permisos).
+- Procedimiento interno de respaldo (solo si falla la función de la app): `procedimiento-eliminacion-manual.md` (no se publica).
 - Revisar que los textos del cuestionario coinciden con el comportamiento real al enviar.

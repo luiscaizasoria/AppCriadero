@@ -26,15 +26,15 @@ a{color:#0b5cad}
 <li><strong>Cuenta:</strong> correo electrónico, nombre y contraseña. La contraseña no se guarda en claro: se guarda una versión cifrada irreversible (hash con sal). Si entras con Google, se guardan el identificador de Google, tu correo y tu nombre; no se guarda tu foto de perfil. Sirven para crear tu cuenta e iniciar sesión.</li>
 <li><strong>Datos de tu criadero:</strong> tu criadero, con su nombre y los datos que tú registras: jaulas, aves (código, origen, fechas, raza, características, sexo, peso, medidas, estado de salud, padres, jaula y foto), historial y evolución, diagnósticos y tratamientos, alimentación, bebida, sanidad, huevos, bajas de aves y movimientos financieros (ingresos y gastos). Sirven para ofrecerte las funciones de la aplicación.</li>
 <li><strong>Datos de terceros que tú escribes:</strong> al registrar una venta puedes anotar datos del comprador (nombre, celular, ciudad de destino, cooperativa de envío). Los textos libres también pueden contener datos personales de otras personas si tú los escribes. Escribe solo lo que tengas derecho a registrar.</li>
-<li><strong>Fotos de aves:</strong> la app reduce la foto (JPEG de 1024 px) y la guarda en la nube. Para verlas se usan enlaces de descarga firmados que caducan en pocos minutos.</li>
+<li><strong>Fotos de aves:</strong> la app reduce la foto (JPEG de 1024 px) y la guarda en la nube. Para verlas se usan enlaces de descarga firmados que caducan en pocos minutos, y el teléfono guarda una copia de las fotos descargadas para mostrarlas. No podemos garantizar que se eliminen todos los metadatos de la imagen (por ejemplo, la ubicación donde se tomó); si te preocupa, evita fotografiar con la ubicación activada en la cámara de tu teléfono.</li>
 <li><strong>Códigos por correo:</strong> para verificar la cuenta y recuperar la contraseña se envía un código de 6 dígitos. El código se guarda cifrado (hash), caduca a los 10 minutos, admite como máximo 5 intentos y se borra al usarse.</li>
 <li><strong>Control de abusos:</strong> para limitar peticiones se guardan contadores asociados a una huella cifrada (hash) de tu correo o de tu IP, nunca la IP en claro en nuestra base de datos. Se eliminan de forma periódica, normalmente pasadas 24 horas; puede tardar más.</li>
-<li><strong>Respaldos y exportaciones:</strong> la app permite crear un respaldo y exportar datos y fotos a archivos. Esos archivos los creas tú en tu teléfono y lo que hagas con ellos queda fuera del control del servicio.</li>
+<li><strong>Archivos de respaldo o exportación:</strong> si creas un respaldo o exportas datos o fotos a un archivo, ese archivo lo guardas tú fuera de la app. No lo borramos al eliminar tu cuenta y lo que hagas con él queda fuera del control del servicio.</li>
 </ul>
 <p>La aplicación no usa analítica, publicidad, rastreadores, notificaciones push ni servicios de reporte de errores de terceros. No pide tu ubicación ni tus contactos.</p>
 
 <h2>3. Con quién se comparten los datos</h2>
-<p>No vendemos tus datos. Usamos estos proveedores para que la aplicación funcione:</p>
+<p>No vendemos ni cedemos tus datos. Usamos estos proveedores de servicio, que procesan datos por cuenta del responsable únicamente para que la aplicación funcione:</p>
 <ul>
 <li><strong>Cloudflare</strong> (Workers, D1 y R2): aloja el servidor, la base de datos y las fotos. Cloudflare puede registrar datos técnicos de conexión según sus propias políticas.</li>
 <li><strong>Google:</strong> si eliges «Continuar con Google», Google verifica tu identidad y el servidor recibe tu identificador, correo y nombre.</li>
@@ -42,7 +42,7 @@ a{color:#0b5cad}
 </ul>
 
 <h2>4. Conservación</h2>
-<p>Tus datos se conservan mientras tu cuenta exista. Una cuenta que no se verifica (sin criadero) se elimina de forma periódica, normalmente pasadas 24 horas; puede tardar más. Dar de baja un ave o una jaula en la app no borra sus datos ni su foto; para borrarlo todo, solicita la eliminación de la cuenta.</p>
+<p>Tus datos se conservan mientras tu cuenta exista. Una cuenta que no se verifica (sin criadero) se elimina de forma periódica, normalmente pasadas 24 horas; puede tardar más. Dar de baja un ave o una jaula en la app no borra sus datos ni su foto; para borrarlo todo, elimina tu cuenta desde la aplicación (Más &rarr; Eliminar mi cuenta). El borrado es inmediato e irreversible.</p>
 
 <h2>5. Seguridad</h2>
 <ul>
@@ -62,10 +62,10 @@ a{color:#0b5cad}
 <p>La aplicación no usa el micrófono.</p>
 
 <h2>7. Tus derechos y cómo ejercerlos</h2>
-<p>Puedes pedir acceso a tus datos, su corrección o su eliminación escribiendo desde el correo de tu cuenta a <a href="mailto:luis.caiza.soria@gmail.com">luis.caiza.soria@gmail.com</a>. Responderemos lo antes posible.</p>
+<p>Puedes eliminar tu cuenta y tus datos tú mismo desde la aplicación (Más &rarr; Eliminar mi cuenta). Para pedir acceso a tus datos o su corrección, o si no puedes eliminar la cuenta desde la aplicación, escribe desde el correo de tu cuenta a <a href="mailto:luis.caiza.soria@gmail.com">luis.caiza.soria@gmail.com</a>. Responderemos lo antes posible.</p>
 
 <h2>8. Eliminación de la cuenta</h2>
-<p>El procedimiento y lo que se borra están en <a href="../eliminar-cuenta/">Eliminar cuenta</a>.</p>
+<p>El procedimiento, lo que se borra y lo que no están en <a href="../eliminar-cuenta/">Eliminar cuenta</a>.</p>
 
 <h2>9. Menores</h2>
 <p>La aplicación no está dirigida a menores de 13 años y no recopilamos conscientemente datos de ellos. Si crees que un menor ha creado una cuenta, escríbenos para eliminarla.</p>
@@ -89,15 +89,15 @@ a{color:#0b5cad}
 <li><strong>Account:</strong> email address, name and password. The password is not stored in plain text: only an irreversible salted hash is stored. If you sign in with Google, your Google identifier, email and name are stored; your profile picture is not. This is used to create your account and sign you in.</li>
 <li><strong>Your farm data:</strong> your farm, with its name and the data you enter: cages, birds (code, origin, dates, breed, traits, sex, weight, measurements, health status, parents, cage and photo), history and growth, diagnoses and treatments, feeding, water, sanitation, eggs, bird removals and financial movements (income and expenses). This is used to provide the app's features.</li>
 <li><strong>Third-party data you type:</strong> when recording a sale you may enter buyer details (name, mobile number, destination city, shipping cooperative). Free-text fields may also contain other people's personal data if you type it. Only enter what you are entitled to record.</li>
-<li><strong>Bird photos:</strong> the app shrinks the photo (1024 px JPEG) and stores it in the cloud. To display photos, signed download links that expire within a few minutes are used.</li>
+<li><strong>Bird photos:</strong> the app shrinks the photo (1024 px JPEG) and stores it in the cloud. To display photos, signed download links that expire within a few minutes are used, and the phone keeps a copy of the downloaded photos to show them. We cannot guarantee that all image metadata (for example, the location where it was taken) is removed; if this worries you, avoid taking photos with location enabled in your phone's camera.</li>
 <li><strong>Email codes:</strong> to verify your account and recover your password, a 6-digit code is emailed. The code is stored hashed, expires after 10 minutes, allows at most 5 attempts and is deleted once used.</li>
 <li><strong>Abuse control:</strong> to limit requests, counters tied to a hash of your email or of your IP are stored, never the plain IP in our database. They are removed periodically, normally after 24 hours; it may take longer.</li>
-<li><strong>Backups and exports:</strong> the app lets you create a backup and export data and photos to files. You create those files on your phone and what you do with them is outside the service's control.</li>
+<li><strong>Backup or export files:</strong> if you create a backup or export data or photos to a file, you keep that file outside the app. We do not delete it when you delete your account and what you do with it is outside the service's control.</li>
 </ul>
 <p>The app uses no analytics, advertising, trackers, push notifications or third-party error reporting. It does not ask for your location or contacts.</p>
 
 <h2>3. Who the data is shared with</h2>
-<p>We do not sell your data. We use these providers so the app works:</p>
+<p>We do not sell or hand over your data. We use these service providers, which process data on the controller's behalf only so the app works:</p>
 <ul>
 <li><strong>Cloudflare</strong> (Workers, D1 and R2): hosts the server, the database and the photos. Cloudflare may log technical connection data under its own policies.</li>
 <li><strong>Google:</strong> if you choose "Continue with Google", Google verifies your identity and the server receives your identifier, email and name.</li>
@@ -105,7 +105,7 @@ a{color:#0b5cad}
 </ul>
 
 <h2>4. Retention</h2>
-<p>Your data is kept while your account exists. An unverified account (with no farm) is removed periodically, normally after 24 hours; it may take longer. Deactivating a bird or a cage in the app does not delete its data or photo; to delete everything, request account deletion.</p>
+<p>Your data is kept while your account exists. An unverified account (with no farm) is removed periodically, normally after 24 hours; it may take longer. Deactivating a bird or a cage in the app does not delete its data or photo; to delete everything, delete your account from the app (More &rarr; Eliminar mi cuenta). Deletion is immediate and irreversible.</p>
 
 <h2>5. Security</h2>
 <ul>
@@ -125,10 +125,10 @@ a{color:#0b5cad}
 <p>The app does not use the microphone.</p>
 
 <h2>7. Your rights and how to exercise them</h2>
-<p>You can ask for access to, correction of or deletion of your data by writing from your account's email to <a href="mailto:luis.caiza.soria@gmail.com">luis.caiza.soria@gmail.com</a>. We will reply as soon as possible.</p>
+<p>You can delete your account and data yourself from the app (More &rarr; Eliminar mi cuenta). To ask for access to or correction of your data, or if you cannot delete the account from the app, write from your account's email to <a href="mailto:luis.caiza.soria@gmail.com">luis.caiza.soria@gmail.com</a>. We will reply as soon as possible.</p>
 
 <h2>8. Account deletion</h2>
-<p>The procedure and what is deleted are on the <a href="../eliminar-cuenta/">Delete account</a> page.</p>
+<p>The procedure, what is deleted and what is not are on the <a href="../eliminar-cuenta/">Delete account</a> page.</p>
 
 <h2>9. Children</h2>
 <p>The app is not directed at children under 13 and we do not knowingly collect their data. If you believe a child has created an account, write to us so we can delete it.</p>

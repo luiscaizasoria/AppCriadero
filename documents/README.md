@@ -35,6 +35,7 @@ Ante una contradicción prevalece, de mayor a menor:
 | `documents/specs/auth-recuperacion-contrasena.md` | Recuperar o crear contraseña con código por correo (implementada el 2026-11-28, decisiones D1–D8; pendiente la prueba en el teléfono) |
 | `documents/specs/auth-cuenta-sin-verificar.md` | Propuesta sin implementar: impedir que un tercero deje su contraseña en una cuenta sin verificar (decisiones abiertas) |
 | `documents/specs/introduccion-usuario-nuevo.md` | Implementada (solo app); probada en emulador, pendiente el teléfono: recorrido de 3 pantallas y tarjeta «Primeros pasos» para usuarios nuevos |
+| `documents/specs/auth-eliminar-cuenta.md` | Eliminar cuenta (`POST /auth/account/delete`, pantalla «Eliminar mi cuenta»): implementada y probada en el Worker de pruebas; sin probar en teléfono ni CPU medida |
 | `documents/specs/fotos-r2.md` | Fotos en R2: servidor en pruebas y app implementada; sin probar en dispositivo |
 | `documents/historico/bitacora-2026-11.md` | Entradas antiguas de la bitácora (hasta el 2026-11-17) |
 | `documents/ux/inicio-navegable.md` | Fase UX: Inicio navegable, cada tarjeta o métrica abre su destino dentro de la pila de Inicio (2026-11-16) |
@@ -59,7 +60,7 @@ Ante una contradicción prevalece, de mayor a menor:
 | `documents/ux/muestrario-visual.html` | Fase UX: muestrario visual  |
 | `documents/ux/propuesta-visual-v2.md` y `muestrario-visual-v2.html` | Fase UX: propuesta visual v2 (tres variantes vivas: Pajarera tropical, Atardecer andino y Fiesta de colores; fuentes, componentes, rendimiento y flujos afectados) y su muestrario HTML (abre en el navegador; las fuentes vienen de Google Fonts solo ahí). Sustituye a la v1 descartada por el usuario. Validaciones: `validacion-propuesta-visual-v2.md` |
 | `documents/historico/` | Documentos antiguos (contexto V1 y V2 previo a online-first, estado de V1) y la copia de las reglas antiguas de la app móvil; no se edita |
-| `documents/publicacion/` | Publicación en Play: `privacidad.html` y `eliminar-cuenta.html` (ES/EN, se publicarán en `docs/` con GitHub Pages) y `play-console-borradores.md` (seguridad de los datos, IARC, declaraciones, ficha ES/EN); borradores a revisar por el usuario (2026-12-09) |
+| `documents/publicacion/` | Publicación en Play: `privacidad.html` y `eliminar-cuenta.html` (ES/EN, se publicarán en `docs/` con GitHub Pages) `play-console-borradores.md` (seguridad de los datos, IARC, declaraciones, ficha ES/EN; borradores a revisar por el usuario) y `procedimiento-eliminacion-manual.md` (interno, respaldo solo si falla la función de la app) (2026-12-09) |
 | `pruebas/README.md` | Pruebas automáticas (`/probar datos`, `smoke`, `completo`): capa de datos contra el Worker de pruebas y flujos Maestro en el emulador |
 | `documents/traspaso/` | Handoff, cierre y respuestas del traspaso: solo local, ignorado por Git |
 

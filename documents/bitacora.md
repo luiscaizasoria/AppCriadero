@@ -2,6 +2,16 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-09 sesión 10
+- Hecho: `3bf8170` (privacidad, eliminar cuenta y borradores de Play; local, sin push). «Eliminar mi cuenta» implementado sin commit (ver `git status`): `POST /api/v1/auth/account/delete` (contraseña o ID token de Google; 403 si es incorrecta; 5 intentos por 10 min); R2 primero, luego un `db.batch` de 23 sentencias de hijos a padres y `users` al final; sin migración (sigue `0016`).
+- Hecho: `jwtMiddleware` comprueba que el usuario existe (401 `INVALID_TOKEN`; sin binding DB omite la comprobación). App: `EliminarCuentaScreen`, `cuentaApi` y limpieza local. Octava excepción a pantallas V1 (fila en `MasMenuScreen`, ruta en `MasStackNavigator`, solo modo API; aplicada por el orquestador). `eas.json` perfil production con `EXPO_PUBLIC_DATA_SOURCE=api`.
+- Puertas: typecheck OK; unitarias 778/778 (2 pasadas); integración 295/295; `expo export` Android OK. Worker de pruebas desplegado con `--env test`.
+- Verificado: `/probar datos` 149/149 (9 casos nuevos: aislamiento, token viejo 401, objeto de R2 inexistente, cuenta B intacta, 429 al sexto intento). Borrado de 40 aves, 15 fotos y 20 movimientos: 200, `fotosEliminadas=15`.
+- Revisión independiente APROBADO. Menores: lectura D1 extra por petición; fail-open sin DB; un 401 por token vencido limpia la cola local de fotos.
+- Decisiones: no se venden datos (Luis); Google, Cloudflare y Gmail como proveedores de servicio; EXIF: `expo-image-manipulator` no copia metadatos al recodificar (`ImageService.js` 287-294), pero sin el módulo nativo sube el JPEG original; la política no promete borrarlos.
+- Pendiente: `EXPO_PUBLIC_API_URL` de producción (el Worker de producción no existe); CPU del borrado sin medir (`wrangler tail` no capturó eventos); flujo `106b-eliminar-cuenta.yaml` en `esperado-fallar/` sin ejecutar; Google y la función en el teléfono; GitHub Pages sin activar; commits sin push.
+- Próximo paso exacto: Luis hace push cuando lo apruebe y activa GitHub Pages (`docs/`); después prueba eliminar cuenta y Google en el teléfono con el build nuevo.
+
 ## 2026-12-09 sesión 9
 - Hecho (solo documentación, sin código ni build): `CLAUDE.md` línea 10 corregida (fotos en R2 verificadas de punta a punta, sin líneas nuevas). Redactados en `documents/publicacion/` la política de privacidad y la página de eliminar cuenta (ES y EN; copias en `docs/`), y borradores de Play Console y procedimiento manual interno; revisión independiente sin bloqueantes. GitHub Pages sin activar.
 - Inventario de datos: NO existe eliminar cuenta ni baja de criadero (app, API y D1 con FK RESTRICT; en R2 solo se borra al reemplazar una foto). Es requisito de Play.
