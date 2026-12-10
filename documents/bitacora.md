@@ -2,6 +2,14 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-09 sesión 9
+- Hecho (solo documentación, sin código ni build): `CLAUDE.md` línea 10 corregida (fotos en R2 verificadas de punta a punta, sin líneas nuevas). Redactados en `documents/publicacion/` la política de privacidad y la página de eliminar cuenta (ES y EN; copias en `docs/`), y borradores de Play Console y procedimiento manual interno; revisión independiente sin bloqueantes. GitHub Pages sin activar.
+- Inventario de datos: NO existe eliminar cuenta ni baja de criadero (app, API y D1 con FK RESTRICT; en R2 solo se borra al reemplazar una foto). Es requisito de Play.
+- Decisión pendiente (usuario): diseño propuesto `DELETE /auth/account` con reautenticación por contraseña o Google; R2 por prefijo del criadero antes que D1, de hijos a padres; sin migración o con tabla de pendientes; pantalla en Más = octava excepción a V1; riesgo: CPU del PBKDF2 en Workers Free.
+- Pendiente antes de publicar: fijar `EXPO_PUBLIC_DATA_SOURCE=api` en el perfil production de `eas.json` (si no, la política es falsa); limpieza de cuentas sin verificar solo con verificación obligatoria en producción; manifiesto del AAB y EXIF sin comprobar; «No vendemos tus datos» lo confirma Luis.
+- Commit: no lo hace este agente; queda para el orquestador. Por confirmar: `documents/README.md` aparece modificado en el árbol y no lo toqué en esta sesión.
+- Próximo paso exacto: decisión del usuario sobre eliminar cuenta en la app; después, commit local y activar GitHub Pages tras el push.
+
 ## 2026-12-09 sesión 8
 - Hecho (solo documentación; sin cambios de código, app ni build): verificación real de R2 de punta a punta en el Worker de pruebas, VERDE tras recargar `R2_ACCOUNT_ID` y `R2_ACCESS_KEY_ID`.
 - Causa del 400: el Access Key ID tenía 64 caracteres; debe ser el de 32 hexadecimales. El token de R2 es de solo lectura a propósito (la subida va por el binding `FOTOS`).
