@@ -2,6 +2,12 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-10 sesión 13
+- Hecho: GitHub Pages ACTIVADO con `gh` (POST a la API de Pages, autorizado por Luis); fuente rama `trabajo/migracion-nube`, carpeta `/docs`; despliegue «built» en `6efeff7`. Páginas de privacidad y de eliminar cuenta con 200, contenido idéntico a `docs/privacidad/index.html` y `docs/eliminar-cuenta/index.html`, un solo correo de contacto, sin scripts ni recursos externos, en español e inglés.
+- Decisión: la dirección no depende de la rama; al fusionar a `main` se cambia la fuente a `main` y `/docs` con `gh api -X PUT` sobre Pages, sin cambiar la dirección. Si se borra o renombra la rama, Pages deja de publicar.
+- Pendiente: poner las dos direcciones en la ficha de Play Console (están en `docs/`).
+- Próximo paso exacto: Luis prueba en el teléfono eliminar cuenta (también desde otro dispositivo), Google y fotos con un build nuevo.
+
 ## 2026-12-10 sesión 12
 - Decisión (Luis): ante 401 `ACCOUNT_DELETED` en CUALQUIER petición la app limpia los datos locales de esa cuenta (fotos, cola `pendientes.json`, originales sin subir, claves de introducción) y cierra sesión; cubre borrar la cuenta desde otro teléfono. Con `INVALID_TOKEN`, `UNAUTHORIZED`, token vencido, otro error o sin conexión no se borra nada (solo se expira la sesión; la cola se reanuda con la misma cuenta). Resuelve la limitación «fotos huérfanas» de la sesión 11.
 - Hecho (solo app; sin cambios de servidor ni contrato; sin redespliegue): `errorDeRespuesta` (`apiClient.js`, también `fotosApi.subirFoto`) → `procesarCuentaEliminada` (`cuentaEliminada.js`, nuevo). Si la sesión ya es otra, limpia solo la cuenta vieja. Marca en memoria contra carreras en `almacenFotos.js` y `motorFotos.js`. Commits `5b1b572`, `b61e068` y el nuevo de esta tarea (locales; push lo hace el orquestador, aprobado por Luis).

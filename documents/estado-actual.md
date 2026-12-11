@@ -21,7 +21,8 @@ Se carga solo desde `CLAUDE.md` (import). Historial completo: `documents/bitacor
 
 ## Publicación: ficha de Play y privacidad (EN CURSO)
 
-- Redactados sin publicar: privacidad y eliminar cuenta (ES y EN) en `documents/publicacion/`, copias en `docs/`, y borradores de Play Console. GitHub Pages **sin activar** (tras el push).
+- Privacidad y eliminar cuenta (ES y EN) en `documents/publicacion/`, copias en `docs/`, y borradores de Play Console. **GitHub Pages ACTIVADO (2026-12-10)** con `gh`: repo `luiscaizasoria/AppCriadero` (público), rama `trabajo/migracion-nube`, carpeta `/docs`; despliegue «built» en `6efeff7`. URLs (200, idénticas a `docs/`, un solo correo de contacto, sin scripts ni recursos externos): https://luiscaizasoria.github.io/AppCriadero/privacidad/ y https://luiscaizasoria.github.io/AppCriadero/eliminar-cuenta/.
+- Pages no depende de la rama en la URL: al fusionar a `main`, cambiar la fuente a `main` y `/docs` sin cambiar la dirección (`gh api -X PUT repos/luiscaizasoria/AppCriadero/pages`). Si se borra o renombra la rama, Pages deja de publicar. Pendiente: poner ambas URLs en la ficha de Play Console.
 - `eas.json` perfil production con `EXPO_PUBLIC_DATA_SOURCE=api` (sin commit). Pendiente: `EXPO_PUBLIC_API_URL` de producción (el Worker de producción no existe).
 - EXIF: la política no promete borrarlos; sin el módulo nativo de recodificación se sube el JPEG original. Manifiesto del AAB sin comprobar.
 - Decisiones del usuario: no se venden datos; Google, Cloudflare y Gmail son proveedores de servicio.
@@ -52,7 +53,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial completo: `documents/bitacor
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** Luis activa GitHub Pages (`docs/`) y prueba en el teléfono eliminar cuenta (también borrándola desde otro dispositivo), Google y fotos con un build nuevo.
+**Siguiente paso exacto:** Luis prueba en el teléfono eliminar cuenta (también borrándola desde otro dispositivo), Google y fotos con un build nuevo; después pone las URLs de Pages en la ficha de Play Console.
 
 1. (CPU del borrado: riesgo aceptado, ya no es pendiente.)
 2. Antes de publicar: `EXPO_PUBLIC_API_URL` de producción en `eas.json`; `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts`).
