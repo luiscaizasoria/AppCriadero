@@ -106,8 +106,8 @@ export async function jwtMiddleware(c: Context<{ Bindings: { DB: D1Database; JWT
         return c.json(
           {
             success: false,
-            error: 'INVALID_TOKEN',
-            message: 'Token inválido',
+            error: 'ACCOUNT_DELETED',
+            message: 'La cuenta ya no existe.',
           },
           401
         );

@@ -33,6 +33,7 @@ import {
 } from '../../services/introduccion/introduccionLogica';
 
 import {
+    debeLimpiarPorError,
     limpiarDatosLocalesDeLaApp
 } from '../../services/cuenta/limpiezaCuenta';
 
@@ -263,9 +264,10 @@ export default function EliminarCuentaScreen({
             }
             catch (err) {
 
-                // 401: la cuenta ya no existe (apiFetch cerró la sesión local).
-                // Solo se limpia si el token seguía vigente al empezar.
-                if (err?.status === 401 && sub) {
+                // 401 ACCOUNT_DELETED: la cuenta ya no existe (apiFetch cerró la
+                // sesión local). Cualquier otro 401 (token vencido o inválido) no
+                // borra nada: la cola de fotos sin subir se conserva.
+                if (debeLimpiarPorError(err, sub)) {
 
                     terminado = true;
 

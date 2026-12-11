@@ -15,6 +15,24 @@ import {
 } from '../introduccion/introduccionLogica';
 
 
+/**
+ * Decide si un error de eliminarCuenta() autoriza a borrar los datos locales.
+ * Solo el 401 ACCOUNT_DELETED (el servidor confirma que la cuenta ya no existe).
+ * Un 401 por token vencido o inválido (UNAUTHORIZED, INVALID_TOKEN, sin code) NO
+ * limpia: la cuenta sigue existiendo y la cola de fotos sin subir debe conservarse.
+ */
+export function debeLimpiarPorError(err, sub) {
+
+    return (
+        err?.status === 401 &&
+        err?.code === 'ACCOUNT_DELETED' &&
+        typeof sub === 'string' &&
+        sub.trim() !== ''
+    );
+
+}
+
+
 /** Mismo criterio que almacenFotos.js para el nombre de carpeta de la cuenta. */
 export function segmentoCuenta(sub) {
 

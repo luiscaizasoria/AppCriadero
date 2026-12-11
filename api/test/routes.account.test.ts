@@ -131,7 +131,7 @@ describe("HTTP POST /auth/account/delete", () => {
   });
 
 
-  it("debe responder 401 INVALID_TOKEN si el usuario del token ya no existe", async () => {
+  it("debe responder 401 ACCOUNT_DELETED si el usuario del token ya no existe", async () => {
 
     const t = crear({ existentes: [] });
     t.accounts.agregar({ id: "user-1", email: "ana@test.com", password_hash: hash, google_sub: null });
@@ -139,7 +139,8 @@ describe("HTTP POST /auth/account/delete", () => {
     const { response, cuerpo } = await t.post({ password: PASSWORD });
 
     expect(response.status).toBe(401);
-    expect(cuerpo.error).toBe("INVALID_TOKEN");
+    expect(cuerpo.error).toBe("ACCOUNT_DELETED");
+    expect(cuerpo.message).toBe("La cuenta ya no existe.");
     expect(t.construidos).toEqual([]);
     expect(t.accounts.borrados).toEqual([]);
 
@@ -300,9 +301,25 @@ describe("jwtMiddleware con usuario eliminado", () => {
     );
 
 
-  it("debe responder 401 INVALID_TOKEN si el usuario ya no existe en D1", async () => {
+  it("debe responder 401 ACCOUNT_DELETED si el usuario ya no existe en D1", async () => {
 
     const respuesta = await pedir(dbConUsuarios([]));
+
+    expect(respuesta.status).toBe(401);
+    const cuerpo = await respuesta.json() as any;
+    expect(cuerpo.error).toBe("ACCOUNT_DELETED");
+    expect(cuerpo.message).toBe("La cuenta ya no existe.");
+
+  });
+
+
+  it("debe responder INVALID_TOKEN y no ACCOUNT_DELETED con un token de firma ajena aunque el usuario no exista", async () => {
+
+    const respuesta = await appProtegida().request(
+      "/protegida",
+      { headers: { Authorization: `Bearer ${await token("user-1", "otro-secreto")}` } },
+      { JWT_SECRET, DB: dbConUsuarios([]) } as never
+    );
 
     expect(respuesta.status).toBe(401);
     expect((await respuesta.json() as any).error).toBe("INVALID_TOKEN");

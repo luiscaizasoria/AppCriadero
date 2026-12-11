@@ -181,13 +181,13 @@ const fotosMensuales = async () => filas(`SELECT mes, subidas FROM fotos_subidas
 const catalogos = async () => cuenta(`SELECT COUNT(*) AS n FROM catalogos`);
 
 
-function token(userId: string) {
+function token(userId: string, secret = jwtSecret, expira: string | number = "1h") {
   return new SignJWT({ email: "t@t.com" })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuedAt()
-    .setExpirationTime("1h")
-    .sign(new TextEncoder().encode(jwtSecret));
+    .setExpirationTime(expira)
+    .sign(new TextEncoder().encode(secret));
 }
 
 
@@ -356,7 +356,7 @@ describe("Eliminar cuenta D1 local (SQLite en memoria, foreign_keys ON)", () => 
   });
 
 
-  it("debe rechazar con 401 INVALID_TOKEN el token de la cuenta borrada en todas las rutas protegidas", async () => {
+  it("debe rechazar con 401 ACCOUNT_DELETED el token de la cuenta borrada en todas las rutas protegidas", async () => {
 
     const t = await token(A.userId);
     const cabeceras = { Authorization: `Bearer ${t}` };
@@ -389,8 +389,17 @@ describe("Eliminar cuenta D1 local (SQLite en memoria, foreign_keys ON)", () => 
     for (const [metodo, ruta] of rutas) {
       const r = await app.request(ruta, { method: metodo, headers: cabeceras, ...(metodo === "POST" ? { body: "{}" } : {}) }, env);
       expect(r.status, `${metodo} ${ruta}`).toBe(401);
-      expect((await r.json() as any).error, `${metodo} ${ruta}`).toBe("INVALID_TOKEN");
+      expect((await r.json() as any).error, `${metodo} ${ruta}`).toBe("ACCOUNT_DELETED");
     }
+
+    // Token de firma ajena: sigue siendo INVALID_TOKEN, nunca ACCOUNT_DELETED.
+    const ajeno = await app.request("/api/v1/criaderos", { headers: { Authorization: `Bearer ${await token(A.userId, "otro-secreto")}` } }, env);
+    expect(ajeno.status).toBe(401);
+    expect((await ajeno.json() as any).error).toBe("INVALID_TOKEN");
+
+    const vencido = await app.request("/api/v1/criaderos", { headers: { Authorization: `Bearer ${await token(A.userId, jwtSecret, Math.floor(Date.now() / 1000) - 60)}` } }, env);
+    expect(vencido.status).toBe(401);
+    expect((await vencido.json() as any).error).toBe("INVALID_TOKEN");
 
     // El token de B sigue valiendo.
     const deB = await app.request("/api/v1/criaderos", { headers: { Authorization: `Bearer ${await token(B.userId)}` } }, env);
