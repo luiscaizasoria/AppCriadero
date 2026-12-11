@@ -1,21 +1,23 @@
 # Estado actual (resumen de sesión)
 
-Se carga solo desde `CLAUDE.md` (import). Historial completo: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-12-09.
+Se carga solo desde `CLAUDE.md` (import). Historial completo: `documents/bitacora.md`. Actualizar con `/cerrar-dia`. Fecha: 2026-12-10.
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`; HEAD local en `3bf8170` (docs). Remoto en `3c6bb85` (push 2026-12-09). `3bf8170` y los commits de eliminar cuenta sin push. Un solo worktree. Sin PR ni fusión a `main`.
-- Cambios sin commit: eliminar cuenta (API, app, pruebas y documentación), `eas.json`, `MasMenuScreen` y `MasStackNavigator`. Commit lo hace el orquestador.
+- Rama `trabajo/migracion-nube`. Remoto en `0053f28` (push 2026-12-10: `3bf8170`, `cd0ff68`, `0053f28`). La corrección del 401 `ACCOUNT_DELETED` y su documentación están en commits locales sin push (necesitan nueva aprobación de Luis). Un solo worktree. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
 - Expo por túnel en el 8090 (confirmado 2026-12-07). Emulador y `/probar smoke|completo` solo a petición.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas lleva `0015`, las fotos y el borrado de cuenta (desplegado 2026-12-09); dev y producción sin tocar.
 
-## Eliminar cuenta (IMPLEMENTADO, sin commit, 2026-12-09)
+## Eliminar cuenta (IMPLEMENTADO y subido; corrección 2026-12-10 en local)
 
 - Spec `documents/specs/auth-eliminar-cuenta.md`. `POST /api/v1/auth/account/delete` (contraseña o ID token de Google; 403 si es incorrecta; 5 intentos por 10 min). R2 primero, luego `db.batch` de 23 sentencias de hijos a padres. Sin migración (siguiente `0016`).
 - App: `EliminarCuentaScreen`, `cuentaApi` y limpieza local. Octava excepción a pantallas V1.
-- Probado: `/probar datos` 149/149 (9 casos nuevos); typecheck OK; unitarias 778/778; integración 295/295; `expo export` Android OK.
-- No comprobado: CPU y subrequests del borrado; flujo `106b-eliminar-cuenta.yaml` (en `esperado-fallar/`); Google y la función en el teléfono.
-- Menores de revisión sin corregir: lectura D1 extra por petición; fail-open sin DB; un 401 por token vencido limpia la cola local de fotos.
+- Corrección 2026-12-10: el middleware responde 401 `ACCOUNT_DELETED` solo si el usuario ya no existe (token vencido sigue con `INVALID_TOKEN`); la app limpia fotos y cola solo con ese código (antes un 401 por token vencido borraba la cola). El APK 1.0.3 conserva el defecto anterior.
+- Probado: typecheck OK; unitarias 793/793 (57 archivos); integración 295/295; `expo export` Android OK; 14 pruebas nuevas (`app-eliminar-cuenta-fotos.test.ts`); Worker de pruebas redesplegado; `/probar datos` tras redesplegar (`--env test`): VERDE 149/149, fuga=NO, limpieza ok (informe `pruebas/informes/2026-12-10-195548-datos`); el caso 21 comprueba solo el status 401 de la cuenta borrada, no el código `ACCOUNT_DELETED`, que solo está cubierto por las pruebas de servidor (HTTP e integración).
+- **Riesgo aceptado (Luis):** la CPU del borrado no se mide (idempotente, una vez por cuenta, contraseña ya medida en login 15–32 ms).
+- No comprobado: flujo `106b-eliminar-cuenta.yaml` (en `esperado-fallar/`); Google y la función en el teléfono.
+- Limitación conocida (decisión de producto pendiente de Luis): si la cuenta se borra en otro dispositivo, las fotos pendientes quedan huérfanas en disco local; opción futura: limpiar la cola al recibir `ACCOUNT_DELETED`.
+- Menores sin corregir: lectura D1 extra por petición; fail-open sin DB.
 
 ## Publicación: ficha de Play y privacidad (EN CURSO)
 
@@ -50,9 +52,9 @@ Se carga solo desde `CLAUDE.md` (import). Historial completo: `documents/bitacor
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** Luis aprueba el push de `3bf8170` y de los commits de eliminar cuenta; después activa GitHub Pages (`docs/`) y prueba en el teléfono eliminar cuenta y Google con el build nuevo.
+**Siguiente paso exacto:** Luis decide el push de los commits locales (corrección 401 y documentación), activa GitHub Pages (`docs/`) y prueba en el teléfono eliminar cuenta y Google.
 
-1. Medir CPU y subrequests del borrado de cuenta.
+1. (CPU del borrado: riesgo aceptado, ya no es pendiente.)
 2. Antes de publicar: `EXPO_PUBLIC_API_URL` de producción en `eas.json`; `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts`).
 3. Flujo Maestro de verificación (`102` en `esperado-fallar/`) y de eliminar cuenta (`106b`); `/probar completo` (sin ejecutar); `RECORD_AUDIO` (confirmar en el teléfono); EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
 

@@ -4,7 +4,11 @@
 
 ## Estado
 
-**Implementado y probado en el Worker de pruebas** (2026-12-09). Sin probar en el teléfono (ni con Google), CPU del endpoint sin medir y flujo Maestro sin ejecutar.
+**Implementado y probado en el Worker de pruebas** (2026-12-09; corrección del 401 el 2026-12-10). Sin probar en el teléfono (ni con Google) y flujo Maestro sin ejecutar. **Riesgo aceptado (Luis, 2026-12-10): la CPU del borrado no se mide.** Motivo: el borrado es idempotente (primero R2; si algo falla, D1 queda intacto y el usuario reintenta), ocurre una vez por cuenta y la comprobación de contraseña ya se midió en el login (15–32 ms, aceptado).
+
+**Corrección 2026-12-10 (401 `ACCOUNT_DELETED`):** antes, cualquier 401 en la pantalla con el token vigente al empezar (incluido un token vencido o inválido) borraba todo `micriadero/fotos/<cuenta>/` (cola `pendientes.json` y originales sin subir). Ahora `auth.middleware.ts` responde 401 `ACCOUNT_DELETED` («La cuenta ya no existe.») solo cuando el usuario ya no existe; token vencido, firma ajena o sin token siguen con `INVALID_TOKEN`/`UNAUTHORIZED`. La app (`src/services/cuenta/limpiezaCuenta.js`, `debeLimpiarPorError`, usada por `EliminarCuentaScreen`) limpia solo con `ACCOUNT_DELETED`; con token vencido no toca la cola ni los originales, la sesión se expira y las subidas se reanudan al volver a entrar con la misma cuenta. Compatible con el APK 1.0.3 y la app actual (solo leen el status 401); el APK 1.0.3 conserva el defecto anterior (no usa esa ruta). Pruebas: 14 nuevas en `api/test/app-eliminar-cuenta-fotos.test.ts` (sin el arreglo fallan 6).
+
+**Limitación conocida (decisión de producto pendiente de Luis):** si la cuenta se borra en otro dispositivo, las fotos pendientes quedan huérfanas en disco en `micriadero/fotos/<sub>/` (fuga de almacenamiento local; no se pierden datos útiles). Opción futura: limpiar la cola al recibir `ACCOUNT_DELETED` en cualquier petición.
 
 Lo implementado (sin migración; la siguiente sigue siendo `0016`):
 - API: `POST /api/v1/auth/account/delete` (`api/src/auth/account.{service,repository}.ts`; `deleteAccountData` ejecuta el lote D1 de la tabla «Tabla D1» tras vaciar R2). Credencial incorrecta = 403; límite de 5 intentos cada 10 minutos.
@@ -12,15 +16,15 @@ Lo implementado (sin migración; la siguiente sigue siendo `0016`):
 - Pruebas: unitarias 778, integración 295, `/probar datos` 149/149 VERDE en el Worker de pruebas (9 casos de eliminar cuenta: aislamiento, token viejo 401, R2 de A sin objeto, B intacta, 429 al sexto intento). Un borrado real de 40 aves, 15 fotos y 20 movimientos devolvió 200 con `fotosEliminadas = 15`. Revisión independiente: APROBADO.
 - Flujo Maestro `pruebas/movil/flujos/esperado-fallar/106b-eliminar-cuenta.yaml`: escrito, sin ejecutar (no había emulador).
 
-**Lo NO comprobado:** teléfono (sobre todo «Confirmar con Google»); CPU del endpoint (`wrangler tail` no capturó eventos); número de subrequests con cuentas grandes (varias páginas de `list`); flujo Maestro `106b`; que `fetch` de React Native no se use con `DELETE` (no aplica: es `POST`).
+**Lo NO comprobado:** teléfono (sobre todo «Confirmar con Google»); CPU del endpoint (aceptado sin medir, ver arriba); número de subrequests con cuentas grandes (varias páginas de `list`); flujo Maestro `106b`; que `fetch` de React Native no se use con `DELETE` (no aplica: es `POST`).
 
-**Menores de la revisión sin corregir:** el middleware añade una lectura D1 por petición autenticada y omite la comprobación si falta el binding `DB` (en producción siempre existe); una 401 con `sub` limpia la cola local de fotos aunque sea por token vencido.
+**Menores de la revisión sin corregir:** el middleware añade una lectura D1 por petición autenticada y omite la comprobación si falta el binding `DB` (en producción siempre existe); (el 401 por token vencido limpiando la cola local quedó corregido el 2026-12-10).
 
 **Límite conocido:** una subida de foto simultánea justo durante el borrado puede dejar un objeto huérfano en R2 (poco probable).
 
 ## Decisiones (resueltas)
 
-- **D1: sí.** `jwtMiddleware` comprueba que el usuario existe (`usuarioExiste`, `auth.middleware.ts:20`, aplicado en `:91-115`); si no existe, 401 `INVALID_TOKEN`. Si falta el binding `DB` (pruebas HTTP sin base) se omite. Un error de lectura da 500 `INTERNAL_ERROR`. Cambia los routers que comparten el middleware: una lectura D1 por petición.
+- **D1: sí.** `jwtMiddleware` comprueba que el usuario existe (`usuarioExiste`, `auth.middleware.ts:20`, aplicado en `:91-115`); si no existe, 401 `ACCOUNT_DELETED` («La cuenta ya no existe.»; desde 2026-12-10, antes `INVALID_TOKEN`). Si falta el binding `DB` (pruebas HTTP sin base) se omite. Un error de lectura da 500 `INTERNAL_ERROR`. Cambia los routers que comparten el middleware: una lectura D1 por petición.
 - **D2: no.** La palabra `ELIMINAR` se valida solo en la app; el servidor no la exige.
 - **D3: no.** El servidor no exige que el ID token de Google sea reciente.
 - **D4: sí.** Se borran las claves de `rate_limits` ligadas al correo y al usuario (las de IP no se pueden ligar y caducan solas).
@@ -58,7 +62,8 @@ Lanza `ApiError` (`src/api/apiClient.js:19`) con `code` y `message` del servidor
 | HTTP | `error` | Cuándo |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | cuerpo ausente o no JSON; ni `password` ni `idToken`; ambos a la vez; tipo distinto de texto o vacío |
-| 401 | `UNAUTHORIZED` / `INVALID_TOKEN` | sin token o token inválido (middleware); con D1: usuario ya inexistente |
+| 401 | `UNAUTHORIZED` / `INVALID_TOKEN` | sin token o token inválido o vencido (middleware) |
+| 401 | `ACCOUNT_DELETED` | con D1: usuario ya inexistente (middleware, desde 2026-12-10) |
 | 403 | `INVALID_CREDENTIALS` | contraseña incorrecta, o la cuenta no tiene contraseña (`password_hash` NULL) |
 | 403 | `INVALID_GOOGLE_TOKEN` | ID token inválido, `sub` distinto de `users.google_sub`, o la cuenta no está vinculada a Google |
 | 429 | `RATE_LIMITED` | bucket `delete_account` agotado; lleva `retryAfterSeconds` y cabecera `Retry-After` (`auth.routes.ts:102-108`) |
@@ -131,7 +136,7 @@ Sin cambios: `fotos_subidas_mensuales` (contador global del servicio, nunca se d
 
 Hoy el middleware no consulta D1 (`auth.middleware.ts:59-80`): un JWT vigente de un usuario borrado pasa el middleware (dura hasta 3600 s, `auth.service.ts:31`). Comportamiento actual por ruta, sin cambios: rutas con criadero → 403 `FORBIDDEN` (`fotos.routes.ts:78-96` y equivalentes; no hay 500), `GET /criaderos` → 200 con lista vacía (`criaderos.repository.ts:25-40`), `POST /criaderos` → 404 `USER_NOT_FOUND` (`criaderos.service.ts:49-57`). No hay fuga de datos ni resurrección de la cuenta, pero **no es 401**.
 
-**Cambio mínimo (D1, aprobado e implementado el 2026-12-09; la descripción original sigue):** en `jwtMiddleware`, tras `jwtVerify`, `SELECT 1 FROM users WHERE id = ?`; si no existe → 401 `INVALID_TOKEN` («Token inválido»), que la app ya trata como sesión vencida (`apiClient.js:164-168`). Solo comprueba existencia (no `active`/`deleted_at`: no rechaza nada que hoy se acepte salvo cuentas ya inexistentes). Coste: una lectura D1 por petición autenticada en los 14 routers que lo comparten; las pruebas HTTP que montan el middleware sin `DB` necesitarán un `DB` falso o un comprobador inyectable (`crearJwtMiddleware({ usuarioExiste })`); cuántas pruebas rompe: NO COMPROBADO. Alternativa: no cambiar nada (comportamiento actual) y que la propia ruta de borrado responda 401 si el usuario no existe.
+**Cambio mínimo (D1, aprobado e implementado el 2026-12-09; la descripción original sigue):** en `jwtMiddleware`, tras `jwtVerify`, `SELECT 1 FROM users WHERE id = ?`; si no existe → 401 (inicialmente `INVALID_TOKEN`; desde 2026-12-10 `ACCOUNT_DELETED`, «La cuenta ya no existe.»), que la app ya trata como sesión vencida (`apiClient.js:164-168`). Solo comprueba existencia (no `active`/`deleted_at`: no rechaza nada que hoy se acepte salvo cuentas ya inexistentes). Coste: una lectura D1 por petición autenticada en los 14 routers que lo comparten; las pruebas HTTP que montan el middleware sin `DB` necesitarán un `DB` falso o un comprobador inyectable (`crearJwtMiddleware({ usuarioExiste })`); cuántas pruebas rompe: NO COMPROBADO. Alternativa: no cambiar nada (comportamiento actual) y que la propia ruta de borrado responda 401 si el usuario no existe.
 
 ## Límite de intentos
 
@@ -141,7 +146,7 @@ Bucket nuevo `delete_account` en un mapa propio del módulo (patrón de `PASSWOR
 
 - **CPU:** un único PBKDF2 de 100 000 iteraciones (igual coste que el login, medido 15 ms y aceptado como riesgo en `CLAUDE.md`) o una verificación RS256 de Google (JWKS en caché por isolate; la primera vez añade una petición de red). `list`/`delete` de R2 y D1 son E/S, no CPU. Riesgo: mismo nivel que el login.
 - **Subrequests/consultas (estimación):** D1 individuales ≈ 4 (límite, usuario, criaderos, y conteo de `fotos` solo sin binding) + 1 batch (23 sentencias; si cada sentencia cuenta como consulta, ≈ 27) + R2: por criadero 1 `list` + 1 `delete` por cada 1000 objetos (con 100 MB de tope por criadero y fotos pequeñas, ≤ 10 llamadas). Total ≈ 15-40, bajo 50; el tope interno de 30 llamadas R2 evita pasarse. **Si el batch cuenta cada sentencia como consulta y hay varios criaderos, el margen es estrecho: NO COMPROBADO.**
-- **Qué medir en el Worker de pruebas** (`--env test`, solo con aprobación): CPU del endpoint con contraseña y con Google (`wrangler tail`); número de subrequests con una cuenta de 1 criadero y ~300 fotos y otra con ~1500 objetos (2 páginas de `list`); si falla por «too many subrequests»; latencia total (el cliente espera hasta 30 s).
+- **Decisión 2026-12-10: la CPU no se mide (riesgo aceptado).** Lo siguiente queda como referencia, no como pendiente. Qué se podría medir en el Worker de pruebas (`--env test`, solo con aprobación): CPU del endpoint con contraseña y con Google (`wrangler tail`); número de subrequests con una cuenta de 1 criadero y ~300 fotos y otra con ~1500 objetos (2 páginas de `list`); si falla por «too many subrequests»; latencia total (el cliente espera hasta 30 s).
 
 ## App (solo modo API)
 
@@ -156,7 +161,7 @@ Pantalla nueva `src/screens/acceso/EliminarCuentaScreen.js`, ruta `EliminarCuent
   1. borrar caché, archivos propios y cola de subidas de la cuenta: nueva función del motor `eliminarCuenta(sub)` (más `almacen.eliminarCuenta(sub)`) que borra **todo** `micriadero/fotos/<sub>/` (incluye `pendientes.json` y fotos sin subir; `limpiarCuenta` nunca borra lo pendiente, `almacenFotos.js:300-315`), vacía su caché en memoria (`memoria`) y las pausas;
   2. borrar de SecureStore `claveRecorrido(sub)` y `claveTarjeta(sub, id)` para cada `criaderoIds` (`introduccionLogica.js:174-185`) con una función nueva `borrarDatosCuenta(sub, criaderoIds)` en `introduccionAlmacen.js` (usa `SecureStore.deleteItemAsync`, nunca lanza);
   3. `cerrarSesion()` (`sesion.js:291`): borra token y criadero y avisa a los oyentes; `App.js` vuelve a acceso al quedar sin token.
-- **401 del propio endpoint:** si el token local aún no ha vencido (`expiraEn > Date.now()`) pero el servidor responde 401, la cuenta ya no existe (por ejemplo, respuesta de éxito perdida): se ejecutan los pasos 1-3. Con el token vencido localmente no se limpia (ya se expiró la sesión; no se pierde la cola de subidas).
+- **401 del propio endpoint (corregido 2026-12-10):** solo el 401 `ACCOUNT_DELETED` (la cuenta ya no existe, p. ej. respuesta de éxito perdida) ejecuta los pasos 1-3. Un 401 por token vencido, inválido o ausente no limpia nada (la sesión se expira y la cola de subidas se conserva).
 - Entrada: una fila «Eliminar mi cuenta» en `MasMenuScreen.js`, bajo «Cerrar sesión» (`:261-282`), solo con `USAR_API`, `testID="mas-eliminar-cuenta"`, color de peligro; y su `Stack.Screen` en `MasStackNavigator.js` (junto a `PrimerosPasos`, `:129-139`) con `require` diferido.
 
 ## Archivos (lista cerrada)
