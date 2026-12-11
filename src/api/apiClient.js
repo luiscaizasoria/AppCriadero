@@ -15,6 +15,10 @@ import {
     obtenerEstado
 } from './sesion';
 
+import {
+    procesarCuentaEliminada
+} from '../services/cuenta/cuentaEliminada';
+
 
 export class ApiError extends Error {
 
@@ -59,6 +63,8 @@ export async function apiFetch(path, {
         Accept: 'application/json'
     };
 
+    let tokenUsado;
+
     if (body !== undefined) {
 
         headers['Content-Type'] = 'application/json';
@@ -77,6 +83,8 @@ export async function apiFetch(path, {
             );
 
         }
+
+        tokenUsado = token;
 
         headers.Authorization = `Bearer ${token}`;
 
@@ -139,7 +147,8 @@ export async function apiFetch(path, {
             status: respuesta.status,
             json,
             path,
-            auth
+            auth,
+            token: tokenUsado
         });
 
     }
@@ -157,13 +166,43 @@ export async function errorDeRespuesta({
     status,
     json,
     path,
-    auth
+    auth,
+    token
 }) {
+
+    // Con `token` (el que se uso en la peticion) se sabe si la sesion sigue
+    // siendo la de esa peticion; sin el (llamadas antiguas) se asume que si.
+    const sesionDeLaPeticion =
+        token === undefined || obtenerEstado().token === token;
 
     // Token vencido o inválido: se vuelve al inicio de sesión.
     if (status === 401 && auth) {
 
-        await expirarSesion();
+        // Cuenta eliminada (p. ej. desde otro teléfono): se limpian los datos
+        // locales de ESA cuenta (la del token de la peticion) antes de cerrar.
+        // Cualquier otro 401 no borra nada.
+        if (json?.error === 'ACCOUNT_DELETED' && token) {
+
+            await procesarCuentaEliminada({
+                token,
+                status,
+                code: json.error,
+                criaderoIds: (
+                    sesionDeLaPeticion &&
+                    obtenerEstado().criaderoId
+                )
+                    ? [obtenerEstado().criaderoId]
+                    : []
+            });
+
+        }
+
+        // Un 401 tardio de un token ya reemplazado no cierra la sesión nueva.
+        if (sesionDeLaPeticion) {
+
+            await expirarSesion();
+
+        }
 
     }
 
@@ -171,6 +210,7 @@ export async function errorDeRespuesta({
     // Un 404 de un ítem concreto (JAULA_NOT_FOUND, etc.) no entra aquí.
     if (
         auth &&
+        sesionDeLaPeticion &&
         (
             json?.error === 'FORBIDDEN' ||
             json?.error === 'CRIADERO_NOT_FOUND'

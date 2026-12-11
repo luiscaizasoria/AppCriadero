@@ -226,12 +226,15 @@ export async function subirFoto({
 
     }
 
-    // Un 401 de un token que ya fue reemplazado no cierra la sesion nueva.
+    // Un 401 de un token que ya fue reemplazado no cierra la sesion nueva
+    // (errorDeRespuesta lo decide con `token`); ACCOUNT_DELETED limpia la
+    // cuenta de ESE token.
     const error = await errorDeRespuesta({
         status: respuesta.status,
         json,
         path,
-        auth: obtenerEstado().token === token
+        auth: true,
+        token
     });
 
     const cabecera = Object.entries(respuesta.headers || {}).find(

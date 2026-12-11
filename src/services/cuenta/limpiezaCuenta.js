@@ -14,6 +14,10 @@ import {
     claveTarjeta
 } from '../introduccion/introduccionLogica';
 
+import {
+    marcarCuentaEliminada
+} from './cuentaEliminada';
+
 
 /**
  * Decide si un error de eliminarCuenta() autoriza a borrar los datos locales.
@@ -132,6 +136,9 @@ export async function limpiarDatosLocalesDeLaApp(datos) {
 
     // eslint-disable-next-line global-require
     const secureStore = require('expo-secure-store');
+
+    // La marca va antes de borrar: detiene escrituras de fotos en vuelo.
+    marcarCuentaEliminada(datos?.sub);
 
     return limpiarDatosLocalesCuenta(datos, { fs, secureStore });
 

@@ -21,6 +21,10 @@ import {
     crearDescargas
 } from './descargasFotos';
 
+import {
+    cuentaEliminada
+} from '../cuenta/cuentaEliminada';
+
 
 export const ESPERA_LECTURA_MS = 8000;
 
@@ -168,6 +172,7 @@ export function crearMotorFotos({
 
         return (
             !!estado.token &&
+            !cuentaEliminada(contexto.sub) &&
             estado.criaderoId === contexto.criaderoId &&
             subDeToken(estado.token) === contexto.sub
         );
@@ -207,7 +212,7 @@ export function crearMotorFotos({
 
         const criaderoId = await sesion.obtenerCriaderoId();
 
-        if (!sub || !criaderoId) {
+        if (!sub || !criaderoId || cuentaEliminada(sub)) {
 
             return null;
 

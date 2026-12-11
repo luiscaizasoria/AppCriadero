@@ -21,6 +21,9 @@ export * as jaulas from './repositories/JaulaRepository.api';
 export * as clientes from './repositories/ClientesRepository.api';
 export * as cicloVida from './repositories/CicloVidaRepository.api';
 export * as genealogia from './repositories/GenealogiaRepository.api';
+export * as eliminada from './services/cuenta/cuentaEliminada';
+export * as limpieza from './services/cuenta/limpiezaCuenta';
+export * as introduccion from './services/introduccion/introduccionLogica';
 `;
 
 const paquetes = new Map<string, Promise<string>>();
@@ -74,9 +77,15 @@ export type Telefono = {
   seguro: Map<string, string>;
   /** Cierre brusco: la escritura deja el archivo a medias y falla. */
   corte?: boolean;
+  /** Escrituras y borrados en orden, para comprobar qué ocurre tras una limpieza. */
+  registro: Array<{ op: string; ruta: string }>;
 };
 
-export const crearTelefono = (): Telefono => ({ archivos: new Map(), seguro: new Map() });
+export const crearTelefono = (): Telefono => ({
+  archivos: new Map(),
+  seguro: new Map(),
+  registro: [],
+});
 
 export const rutas = (sub: string, criaderoId: string) => {
   const dir = `${DOCS}micriadero/fotos/${sub}/${criaderoId}/`;
@@ -206,15 +215,20 @@ function sistemaDeArchivos(telefono: Telefono, servidor: Servidor) {
         ? { exists: true, isDirectory: true, size: 1 }
         : { exists: false };
     },
-    async makeDirectoryAsync() {},
+    async makeDirectoryAsync(ruta: string) {
+      telefono.registro.push({ op: "mkdir", ruta });
+    },
     async copyAsync({ from, to }: { from: string; to: string }) {
+      telefono.registro.push({ op: "copy", ruta: to });
       archivos.set(to, Buffer.from(exigir(from)));
     },
     async moveAsync({ from, to }: { from: string; to: string }) {
+      telefono.registro.push({ op: "move", ruta: to });
       archivos.set(to, exigir(from));
       archivos.delete(from);
     },
     async deleteAsync(ruta: string) {
+      telefono.registro.push({ op: "delete", ruta });
       archivos.delete(ruta);
       if (ruta.endsWith("/")) hijos(ruta).forEach((r) => archivos.delete(r));
     },
@@ -228,6 +242,7 @@ function sistemaDeArchivos(telefono: Telefono, servidor: Servidor) {
       return datos.subarray(desde, desde + (opciones.length ?? datos.length)).toString("base64");
     },
     async writeAsStringAsync(ruta: string, texto: string) {
+      telefono.registro.push({ op: "write", ruta });
       if (telefono.corte) {
         archivos.set(ruta, Buffer.from(texto.slice(0, 10)));
         throw new Error("Cierre brusco");
@@ -349,6 +364,9 @@ export async function abrirApp(telefono: Telefono, servidor: Servidor, opciones:
     clientes: any;
     cicloVida: any;
     genealogia: any;
+    eliminada: any;
+    limpieza: any;
+    introduccion: any;
     alerta: typeof alerta;
     manipulador: typeof manipulador;
     medidas: typeof medidas;

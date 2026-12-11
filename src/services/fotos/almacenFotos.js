@@ -1,3 +1,8 @@
+import {
+    segmentoEliminado
+} from '../cuenta/cuentaEliminada';
+
+
 const CONSERVAR_BORRADOR_MS = 30 * 24 * 60 * 60 * 1000;
 
 
@@ -110,7 +115,30 @@ export function crearAlmacen(fs, instancia) {
     }
 
 
+    /**
+     * Cuenta eliminada en el servidor (cuentaEliminada.js): toda escritura bajo
+     * su carpeta es no-op, para no recrear archivos tras la limpieza.
+     */
+    function deCuentaEliminada(ruta) {
+
+        const raiz = base();
+
+        return (
+            typeof ruta === 'string' &&
+            ruta.startsWith(raiz) &&
+            segmentoEliminado(ruta.slice(raiz.length).split('/')[0])
+        );
+
+    }
+
+
     async function copiar(origen, destino) {
+
+        if (deCuentaEliminada(destino)) {
+
+            return;
+
+        }
 
         await fs.makeDirectoryAsync(
             destino.slice(0, destino.lastIndexOf('/') + 1),
@@ -158,6 +186,12 @@ export function crearAlmacen(fs, instancia) {
 
     async function escribir(dir, cola) {
 
+        if (deCuentaEliminada(dir)) {
+
+            return;
+
+        }
+
         const destino = `${dir}pendientes.json`;
 
         await fs.makeDirectoryAsync(dir, { intermediates: true });
@@ -185,6 +219,15 @@ export function crearAlmacen(fs, instancia) {
 
 
     async function cargar(dir) {
+
+        if (deCuentaEliminada(dir)) {
+
+            // Sin leer ni guardar en memoria: la carpeta ya no existe.
+            memoria.delete(dir);
+
+            return { entradas: [], subidas: [] };
+
+        }
 
         if (memoria.has(dir)) {
 
@@ -284,6 +327,16 @@ export function crearAlmacen(fs, instancia) {
                 const copia = JSON.parse(JSON.stringify(await cargar(dir)));
 
                 const resultado = await mutar(copia);
+
+                if (deCuentaEliminada(dir)) {
+
+                    // Cuenta eliminada durante la mutacion: no se persiste ni
+                    // se guarda en memoria.
+                    memoria.delete(dir);
+
+                    return resultado;
+
+                }
 
                 await escribir(dir, copia);
 

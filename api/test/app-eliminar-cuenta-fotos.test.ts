@@ -38,7 +38,7 @@ const error401 = (code?: string) => Object.assign(new Error(code ?? "x"), { stat
 
 async function cargarLogica() {
   const h = await cargarModulo("services/cuenta/limpiezaCuenta.js", {
-    reales: /introduccionLogica$/,
+    reales: /(introduccionLogica|cuentaEliminada)$/,
   });
   return h.exports.debeLimpiarPorError as (err: unknown, sub: unknown) => boolean;
 }
@@ -125,7 +125,7 @@ describe("app: pantalla EliminarCuentaScreen y el 401", () => {
     const jwt = token("ana");
 
     const h = await cargarModulo("screens/acceso/EliminarCuentaScreen.js", {
-      reales: /(limpiezaCuenta|introduccionLogica)$/,
+      reales: /(limpiezaCuenta|introduccionLogica|cuentaEliminada)$/,
       dobles: () => ({
         "react-native": {
           Text: "Text",
