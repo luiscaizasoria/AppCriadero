@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial completo: `documents/bitacor
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`. Remoto en `0053f28` (push 2026-12-10: `3bf8170`, `cd0ff68`, `0053f28`). La corrección del 401 `ACCOUNT_DELETED` y su documentación están en commits locales sin push (necesitan nueva aprobación de Luis). Un solo worktree. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
+- Rama `trabajo/migracion-nube`. Remoto en `0053f28` (push 2026-12-10: `3bf8170`, `cd0ff68`, `0053f28`). Locales sin push (Luis aprobó el push; lo hace el orquestador tras verificar): `5b1b572`, `b61e068` y el commit nuevo de la limpieza central ante `ACCOUNT_DELETED` (HEAD). Un solo worktree. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
 - Expo por túnel en el 8090 (confirmado 2026-12-07). Emulador y `/probar smoke|completo` solo a petición.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. El Worker de pruebas lleva `0015`, las fotos y el borrado de cuenta (desplegado 2026-12-09); dev y producción sin tocar.
 
@@ -16,7 +16,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial completo: `documents/bitacor
 - Probado: typecheck OK; unitarias 793/793 (57 archivos); integración 295/295; `expo export` Android OK; 14 pruebas nuevas (`app-eliminar-cuenta-fotos.test.ts`); Worker de pruebas redesplegado; `/probar datos` tras redesplegar (`--env test`): VERDE 149/149, fuga=NO, limpieza ok (informe `pruebas/informes/2026-12-10-195548-datos`); el caso 21 comprueba solo el status 401 de la cuenta borrada, no el código `ACCOUNT_DELETED`, que solo está cubierto por las pruebas de servidor (HTTP e integración).
 - **Riesgo aceptado (Luis):** la CPU del borrado no se mide (idempotente, una vez por cuenta, contraseña ya medida en login 15–32 ms).
 - No comprobado: flujo `106b-eliminar-cuenta.yaml` (en `esperado-fallar/`); Google y la función en el teléfono.
-- Limitación conocida (decisión de producto pendiente de Luis): si la cuenta se borra en otro dispositivo, las fotos pendientes quedan huérfanas en disco local; opción futura: limpiar la cola al recibir `ACCOUNT_DELETED`.
+- **Limpieza ante `ACCOUNT_DELETED` en cualquier petición (decisión de Luis, 2026-12-10, solo app, sin redespliegue):** `errorDeRespuesta` (`apiClient.js`, también `fotosApi.subirFoto`) → `procesarCuentaEliminada` (`src/services/cuenta/cuentaEliminada.js`, nuevo): borra los datos locales de esa cuenta (fotos, cola, originales, claves de introducción) y cierra la sesión; cubre borrar la cuenta desde otro teléfono. Con `INVALID_TOKEN`, `UNAUTHORIZED`, token vencido u otro error o sin conexión no se borra nada (la cola se conserva). Resuelve la limitación «fotos huérfanas». Pruebas: 35 nuevas (`app-cuenta-eliminada-central.test.ts`); typecheck OK; unitarias 828/828; integración 295/295; `expo export` OK; revisión sin bloqueantes. No comprobado: teléfono, `/probar smoke|completo`, comportamiento real desde otro dispositivo contra el Worker de pruebas. Detalle y residuales en la spec.
 - Menores sin corregir: lectura D1 extra por petición; fail-open sin DB.
 
 ## Publicación: ficha de Play y privacidad (EN CURSO)
@@ -52,7 +52,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial completo: `documents/bitacor
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** Luis decide el push de los commits locales (corrección 401 y documentación), activa GitHub Pages (`docs/`) y prueba en el teléfono eliminar cuenta y Google.
+**Siguiente paso exacto:** Luis activa GitHub Pages (`docs/`) y prueba en el teléfono eliminar cuenta (también borrándola desde otro dispositivo), Google y fotos con un build nuevo.
 
 1. (CPU del borrado: riesgo aceptado, ya no es pendiente.)
 2. Antes de publicar: `EXPO_PUBLIC_API_URL` de producción en `eas.json`; `EMAIL_VERIFICATION_REQUIRED` en `true` en producción (ampliar `api/test/config.verificacion-produccion.test.ts`).
