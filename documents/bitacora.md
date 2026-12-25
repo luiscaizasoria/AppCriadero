@@ -4,14 +4,14 @@ Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesi
 
 ## 2026-12-25 sesión 16
 - Hecho: `6621b2e` y `9f02a39` ya están en el remoto (comprobado con git; el remoto está en `9f02a39`).
-- Hecho (locales, sin push): `ada4223` (política de fotos suavizada: «reduce el tamaño cuando es posible», enlaces de 10 minutos; `.nojekyll` en `docs/`) y `c34e32a` (`JWT_SECRET` mínimo 32 en `api/src/auth/jwt-secret.ts`; pruebas que impiden que producción declare secretos de pruebas y que el bypass falle cerrado).
+- Hecho (ya en el remoto, 45f4e24): `ada4223` (política de fotos suavizada: «reduce el tamaño cuando es posible», enlaces de 10 minutos; `.nojekyll` en `docs/`) y `c34e32a` (`JWT_SECRET` mínimo 32 en `api/src/auth/jwt-secret.ts`; pruebas que impiden que producción declare secretos de pruebas y que el bypass falle cerrado).
 - Hecho: Worker de pruebas redesplegado con `--env test` con el código de `c34e32a` (rollback disponible). Login e `INVALID_TOKEN` responden normal. `/probar datos` 149/149, sin fuga (448 s; los 429 de límites alargaron la prueba).
 - Puertas: typecheck OK; unitarias 855/855 (59 archivos, dos pasadas); integración 295/295. Revisiones independientes: política y código API sin bloqueantes; documentos de producción aprobados en la 2.ª ronda.
 - Hallazgo: el arnés de pruebas de datos (stubs de react-native y Expo en `pruebas/datos/`), la guía de producción, el plan `ambiente-produccion.md` y el README de documentos ya están commiteados (9b04ffd).
 - Decisión: la política de fotos no promete un tamaño fijo; motivo: sin `expo-image-manipulator` la app sube el JPEG original.
 - Verificado en documentación oficial: Workers Free 10 ms de CPU y 100.000 peticiones/día; Time Travel 7 días en Free; R2 gratis 10 GB, 1 M de operaciones clase A y 10 M clase B, con tarifa de almacenamiento desde 2027-01-01; eas-cli local usa `env:set` (no `env:create`).
-- Pendiente: push de `ada4223` y `c34e32a`; `CLAUDE.md` línea 44 sin editar (no hay cambio en el árbol; la edita Luis); 8 decisiones de la sección 9 del plan; pasos manuales de Luis (guía).
-- Próximo paso exacto: Luis confirma el commit de los 6 archivos del índice, aprueba el push y empieza el paso 1 de la guía (cuenta Gmail dedicada).
+- Pendiente (push de `ada4223` y `c34e32a` ya hecho; remoto en 45f4e24): `CLAUDE.md` línea 44 (editada después); 8 decisiones de la sección 9 del plan; pasos manuales de Luis (guía).
+- Próximo paso exacto: Luis empieza el paso 1 de la guía (cuenta Gmail dedicada); los 6 archivos del índice ya están commiteados (9b04ffd).
 
 ## 2026-12-25 sesión 15
 - Hecho: página de privacidad revisada en el HTML real (head, DOCTYPE, `id="en"` y enlaces correctos); la publicada sirve HTML correcto. El defecto de «metadatos visibles» no se reprodujo (probable visor externo). Único defecto real: frase de la sección 8 en español, corregida en `f9259c0`; revisión independiente sin bloqueantes.
