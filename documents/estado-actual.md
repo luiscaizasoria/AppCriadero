@@ -4,27 +4,26 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`. Remoto en `f9259c0` (incluye `853633a`, GitHub Pages). Local: HEAD `6621b2e` (plan de producción, borrador), **sin push**; requiere aprobación de Luis. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
+- Rama `trabajo/migracion-nube`. Remoto en `9f02a39` (incluye `6621b2e`). Local: `ada4223` y `c34e32a` **sin push**, y 6 archivos en el índice **sin commit** (arnés de pruebas de datos, guía de producción, plan de producción y README de documentos). Requiere aprobación de Luis. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
 - Expo por túnel en el 8090. Emulador y `/probar smoke|completo` solo a petición.
-- Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. Worker de pruebas redesplegado 2026-12-10; dev y producción sin tocar.
+- Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. Worker de pruebas redesplegado hoy con el código de `c34e32a` (rollback a la versión anterior disponible); dev y producción sin tocar.
 - `CLAUDE.md` línea 44 sin actualizar: la edita Luis a mano (ningún agente puede editarla).
 
-## Eliminar cuenta (IMPLEMENTADO y subido)
+## Eliminar cuenta (IMPLEMENTADO y en remoto)
 
 - Spec `documents/specs/auth-eliminar-cuenta.md`. `POST /api/v1/auth/account/delete` (contraseña o ID token de Google; 403 si es incorrecta; 5 intentos por 10 min). R2 primero, luego `db.batch` de 23 sentencias. Sin migración (siguiente `0016`).
 - App: `EliminarCuentaScreen`, `cuentaApi`, limpieza local. 401 `ACCOUNT_DELETED` solo si el usuario ya no existe; la app limpia la cuenta local ante ese código en cualquier petición. Con token vencido o sin conexión no borra nada. El APK 1.0.3 conserva el defecto anterior.
-- Probado: typecheck OK; unitarias 828/828; integración 295/295; `expo export` OK; `/probar datos` 149/149 (2026-12-10).
-- **Riesgo aceptado (Luis):** CPU del borrado sin medir.
-- No comprobado: Maestro `106b` (en `esperado-fallar/`); teléfono; borrado desde otro dispositivo contra el Worker de pruebas.
+- Probado (2026-12-25): typecheck OK; unitarias 855/855; integración 295/295; `/probar datos` 149/149 sin fuga.
+- **Riesgo aceptado (Luis):** CPU del borrado sin medir. No comprobado: Maestro `106b`; teléfono; borrado desde otro dispositivo.
 - Menores sin corregir: lectura D1 extra por petición; fail-open sin DB; TOCTOU de ms; 403 tardío; varios criaderos.
 
-## Publicación: ficha de Play, privacidad y producción (EN CURSO)
+## Publicación, privacidad y producción (EN CURSO)
 
-- Política de privacidad y página de eliminar cuenta (ES y EN) en `documents/publicacion/` y copias en `docs/`. GitHub Pages **activo** y sirviendo la versión corregida (`f9259c0`); las direcciones están en la ficha de Play, no aquí.
-- Revisión de la página (2026-12-25): HTML correcto; un único defecto real (frase de la sección 8 en español), corregido. Al fusionar a `main`: cambiar la fuente de Pages a `main` y `/docs` sin cambiar la dirección; si se borra o renombra la rama, Pages deja de publicar.
-- Plan de producción: `documents/specs/ambiente-produccion.md` (borrador, `6621b2e`, sin push). Revisión inicial RECHAZADA y corregida; quedan 8 decisiones de su sección 9 para Luis.
-- Hallazgos para producción: `VERIFICATION_BYPASS_SECRET` existe en el código y no debe estar en producción; `eas.json` no fija `EXPO_PUBLIC_API_URL` ni `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (`EXPO_PUBLIC_DATA_SOURCE=api` sí, en `production`); `wrangler.jsonc` no hereda `vars` ni bindings; `JWT_SECRET` sin longitud mínima validada; no hay `.github/`.
-- EXIF y tamaño: la política dice que la app reduce la foto a 1024 px, pero sin `expo-image-manipulator` (dev client) se sube el JPEG original (<1 MB). Suavizar la frase o comprobarlo en el AAB. Manifiesto del AAB sin comprobar. No se venden datos (Google, Cloudflare y Gmail son proveedores de servicio).
+- Política de privacidad y página de eliminar cuenta (ES y EN) en `documents/publicacion/` y copias en `docs/`. GitHub Pages **activo**; sirve `f9259c0` y se actualiza al subir `ada4223` (política de fotos sin tamaño fijo; `.nojekyll`). Las direcciones están en la ficha de Play, no aquí.
+- Plan de producción: `documents/specs/ambiente-produccion.md` (en remoto). Quedan 8 decisiones de su sección 9 para Luis. Guía de pasos manuales: `documents/publicacion/pasos-manuales-produccion.md` (sin commit; revisada en 2.ª ronda).
+- `c34e32a`: `JWT_SECRET` con longitud mínima de 32; pruebas que impiden que producción declare secretos de pruebas y que el bypass de verificación falle abierto.
+- Pendiente para producción: `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` en `eas.json` (`EXPO_PUBLIC_DATA_SOURCE=api` ya en `production`); `wrangler.jsonc` no hereda `vars` ni bindings; no hay `.github/`.
+- EXIF: la política no promete borrarlos; sin el módulo nativo se sube el JPEG original. Manifiesto del AAB sin comprobar. No se venden datos (Google, Cloudflare y Gmail son proveedores de servicio).
 
 ## Decisiones del usuario (vigentes)
 
@@ -45,15 +44,15 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** Luis responde las decisiones de la sección 9 de `documents/specs/ambiente-produccion.md` y aprueba el push de `6621b2e` y del cierre; después prueba en el teléfono eliminar cuenta (también borrándola desde otro dispositivo), Google y fotos con un build nuevo.
+**Siguiente paso exacto:** Luis confirma el commit de los 6 archivos del índice y aprueba el push de `ada4223` y `c34e32a`; después empieza el paso 1 de la guía (cuenta Gmail dedicada) y pega la línea 44 de `CLAUDE.md`.
 
-1. Antes de publicar: `EXPO_PUBLIC_API_URL` de producción en `eas.json`; `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`; `EMAIL_VERIFICATION_REQUIRED` en `true` en producción y `VERIFICATION_BYPASS_SECRET` fuera (ampliar `api/test/config.verificacion-produccion.test.ts`); frase de fotos (1024 px) comprobada en el AAB.
+1. Antes de publicar: `EXPO_PUBLIC_API_URL` de producción y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` en `eas.json`; `EMAIL_VERIFICATION_REQUIRED` en `true` en producción y `VERIFICATION_BYPASS_SECRET` fuera (ampliar `api/test/config.verificacion-produccion.test.ts`); decisiones de la sección 9 del plan; frase de fotos comprobada en el AAB.
 2. Maestro `102` (en `esperado-fallar/`) y `106b`; `/probar completo` (sin ejecutar); `RECORD_AUDIO` en el teléfono; EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
 
 ## Incidencias y limitaciones
 
 - Cloudflare 7403 en `--remote`: reintentar; si persiste, `wrangler logout` y `wrangler login`. `/probar completo` puede colgar emulador o `adb`. Google `DEVELOPER_ERROR` (10): huella o paquete mal registrados.
-- Dos `/probar datos` en una hora dan 429 (`register_ip` 5/h). Node 22 no instalado (se usa 24.22.1). `/auth/me` pendiente; token de 60 min sin refresh; `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo.
+- Dos `/probar datos` en una hora dan 429 (`register_ip` 5/h) y alargan la prueba. Node 22 no instalado (se usa 24.22.1). `/auth/me` pendiente; token de 60 min sin refresh; `wrangler deploy` o `secret put` sin `--env` actúan sobre desarrollo.
 - Inicio, Alertas, Finanzas, Reportes, Catálogo, DetalleCliente, DetalleAve y Editar movimiento muestran «Reintentar» ante fallo de red.
 
 ## Excepciones aprobadas a pantallas V1 (ocho)
