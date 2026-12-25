@@ -2,6 +2,22 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-25 sesión 15
+- Hecho: página de privacidad revisada en el HTML real (head, DOCTYPE, `id="en"` y enlaces correctos); la publicada sirve HTML correcto. El defecto de «metadatos visibles» no se reprodujo (probable visor externo). Único defecto real: frase de la sección 8 en español, corregida en `f9259c0`; revisión independiente sin bloqueantes.
+- Hecho: plan de producción en `documents/specs/ambiente-produccion.md` (borrador), commit local `6621b2e` sin push. La primera revisión dio RECHAZADO (ID real de proyecto de Google y tope de correos mal atribuido, compartido de 80); corregido.
+- Hecho: `853633a` y `f9259c0` subidos; remoto en `f9259c0`; la página corregida ya se sirve.
+- Hallazgos: `VERIFICATION_BYPASS_SECRET` existe en el código y no debe ir a producción (ampliar `api/test/config.verificacion-produccion.test.ts`); `eas.json` no fija `EXPO_PUBLIC_API_URL` ni `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`; `wrangler.jsonc` no hereda `vars` ni bindings; `JWT_SECRET` sin longitud mínima validada; no hay `.github/` en el repo.
+- Hallazgo: el ID web de Google de pruebas está en `env.test` de `wrangler.jsonc`; el repo es público, así que no debe usarse como secreto y queda por revisar en producción.
+- Decisión: no se toca más la política de fotos hasta comprobar el tamaño real subido; motivo: la política no debe prometer lo que la app no hace.
+- Pendiente: la política dice que la app reduce la foto a 1024 px, pero sin `expo-image-manipulator` (dev client) se sube el JPEG original (<1 MB); suavizar la frase o comprobarlo en el AAB. Luis decide las 8 decisiones de la sección 9 del plan. `CLAUDE.md` línea 44 sin actualizar (la edita Luis). Teléfono sin probar.
+- Próximo paso exacto: Luis responde las decisiones de la sección 9 de `documents/specs/ambiente-produccion.md` y aprueba el push de `6621b2e` y de este cierre.
+
+## 2026-12-10 sesión 14
+- Hecho (cierre; comprobado con git): remoto en `6efeff7` (push hecho de `3bf8170` a `6efeff7`); local con `853633a` (GitHub Pages, `docs`) sin push; árbol limpio.
+- Corrección de estado: `5b1b572`, `b61e068` y `574a9e1` ya están en el remoto (antes se anotaban como locales); `estado-actual.md` quitó las direcciones de Pages y el nombre del repositorio (regla de registros públicos) y pasó de 70 a menos de 60 líneas.
+- Pendiente: push de `853633a` (requiere aprobación de Luis); `CLAUDE.md` línea 44 sin actualizar (la pega Luis a mano).
+- Próximo paso exacto: Luis aprueba el push de `853633a`, prueba en el teléfono eliminar cuenta (también desde otro dispositivo), Google y fotos con build nuevo, y pone las direcciones de Pages en Play Console.
+
 ## 2026-12-10 sesión 13
 - Hecho: GitHub Pages ACTIVADO con `gh` (POST a la API de Pages, autorizado por Luis); fuente rama `trabajo/migracion-nube`, carpeta `/docs`; despliegue «built» en `6efeff7`. Páginas de privacidad y de eliminar cuenta con 200, contenido idéntico a `docs/privacidad/index.html` y `docs/eliminar-cuenta/index.html`, un solo correo de contacto, sin scripts ni recursos externos, en español e inglés.
 - Decisión: la dirección no depende de la rama; al fusionar a `main` se cambia la fuente a `main` y `/docs` con `gh api -X PUT` sobre Pages, sin cambiar la dirección. Si se borra o renombra la rama, Pages deja de publicar.
