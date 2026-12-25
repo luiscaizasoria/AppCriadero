@@ -50,7 +50,15 @@ export * as dashboard from './src/repositories/DashboardRepository.api.js';
         format: 'esm',
         outfile: salida,
         logLevel: 'error',
-        alias: { 'expo-secure-store': path.join(aqui, '../stubs/secure-store.mjs') }
+        alias: {
+            'expo-secure-store': path.join(aqui, '../stubs/secure-store.mjs'),
+            'react-native': path.join(aqui, '../stubs/react-native.mjs'),
+            'expo-file-system/legacy': path.join(aqui, '../stubs/expo-nativo.mjs'),
+            'expo-image-picker': path.join(aqui, '../stubs/expo-nativo.mjs'),
+            'expo-image-manipulator': path.join(aqui, '../stubs/expo-nativo.mjs'),
+            'expo-sharing': path.join(aqui, '../stubs/expo-nativo.mjs'),
+            'expo': path.join(aqui, '../stubs/expo-nativo.mjs')
+        }
     });
 
     const modulo = await import(pathToFileURL(salida).href);
