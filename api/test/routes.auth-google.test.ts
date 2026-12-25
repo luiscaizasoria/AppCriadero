@@ -5,7 +5,7 @@ import { createAuthRouter } from "../src/auth/auth.routes";
 
 const env = {
   DB: {} as never,
-  JWT_SECRET: "secret-test-key"
+  JWT_SECRET: "secret-test-key-0123456789-abcdefghij"
 };
 
 

@@ -5,7 +5,7 @@ import { createInicioRouter } from "../src/inicio/inicio.routes";
 import { InicioService } from "../src/inicio/inicio.service";
 import { FakeInicioRepository } from "./helpers/fake-inicio.repository";
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 const CRIADERO = "criadero-1";
 const BASE = `/api/v1/criaderos/${CRIADERO}/dashboard`;
 const AHORA = new Date("2026-11-05T15:00:00.000Z");

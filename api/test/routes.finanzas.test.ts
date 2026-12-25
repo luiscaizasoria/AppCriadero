@@ -5,7 +5,7 @@ import { createFinanzasRouter } from "../src/finanzas/finanzas.routes";
 import { FinanzasService } from "../src/finanzas/finanzas.service";
 import { FakeFinanzasRepository } from "./helpers/fake-finanzas.repository";
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 const CRIADERO = "criadero-1";
 const BASE = `/api/v1/criaderos/${CRIADERO}/finanzas`;
 const AHORA = "2026-11-03T10:00:00.000Z";

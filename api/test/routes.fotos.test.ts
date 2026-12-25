@@ -8,7 +8,7 @@ import { FakeFotoRepository, FakeLimitesFotos } from "./helpers/fake-fotos.repos
 import { configFotos, FakeBucket, fotoId, jpeg } from "./helpers/fotos";
 
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 
 const CRIADERO = "criadero-1";
 

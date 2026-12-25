@@ -2,7 +2,7 @@ import { SignJWT } from "jose";
 import { createApp } from "../../src/app";
 
 
-export const JWT_SECRET_PRUEBA = "secret-test-key";
+export const JWT_SECRET_PRUEBA = "secret-test-key-0123456789-abcdefghij";
 
 
 export const crearToken = (userId = "user-123") =>

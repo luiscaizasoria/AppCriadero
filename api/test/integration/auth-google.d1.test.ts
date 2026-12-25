@@ -15,7 +15,7 @@ import {
 } from "../helpers/google-tokens";
 
 
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 type Fila = Record<string, unknown> | null;
 

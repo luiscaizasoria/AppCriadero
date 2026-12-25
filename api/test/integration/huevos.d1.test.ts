@@ -15,7 +15,7 @@ import { LocalD1Adapter } from "../helpers/local-d1.adapter";
 // Base SQLite en memoria con las migraciones aplicadas (ver LocalD1Adapter).
 const db = new LocalD1Adapter();
 
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 // Reloj fijo: martes 2026-11-03 10:00 UTC. Ninguna prueba depende del reloj real.
 const AHORA = new Date("2026-11-03T10:00:00.000Z");

@@ -14,7 +14,7 @@ import { FakeBucketCuenta } from "../helpers/fake-account.repository";
 // Base SQLite en memoria con las migraciones aplicadas y foreign_keys ON; R2 falso.
 const db = new LocalD1Adapter();
 
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 const PASSWORD = "Password123!";
 

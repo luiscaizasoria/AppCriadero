@@ -6,7 +6,7 @@ import { AveService } from "../src/aves/aves.service";
 import { FakeAveRepository } from "./helpers/fake-aves.repository";
 
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 
 const CRIADERO = "criadero-1";
 

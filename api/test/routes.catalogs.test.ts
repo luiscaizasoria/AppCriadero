@@ -6,7 +6,7 @@ import { CatalogoService } from "../src/catalogs/catalogs.service";
 import { FakeCatalogoRepository } from "./helpers/fake-catalogs.repository";
 
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 
 const CRIADERO = "criadero-1";
 

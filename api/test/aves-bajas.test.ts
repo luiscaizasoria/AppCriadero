@@ -355,7 +355,7 @@ describe("Bajas de aves: lecturas (BAJ-14, BAJ-15)",()=>{
 
 // ---- HTTP ----
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 
 async function llamar(app: ReturnType<typeof createApp>, path: string, metodo = "GET", cuerpo?: unknown){
 

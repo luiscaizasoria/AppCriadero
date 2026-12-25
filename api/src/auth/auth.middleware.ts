@@ -6,6 +6,7 @@ import { jwtVerify } from 'jose';
 import type { Context, Next } from 'hono';
 import type { D1Database } from '@cloudflare/workers-types';
 import type { Variables } from 'hono/types';
+import { isJwtSecretValid, jwtSecretErrorBody } from './jwt-secret';
 
 export interface AuthUser {
   id: string;
@@ -55,15 +56,8 @@ export async function jwtMiddleware(c: Context<{ Bindings: { DB: D1Database; JWT
   const token = parts[1];
   const jwtSecret = c.env.JWT_SECRET;
 
-  if (!jwtSecret) {
-    return c.json(
-      {
-        success: false,
-        error: 'CONFIGURATION_ERROR',
-        message: 'JWT_SECRET no configurado',
-      },
-      500
-    );
+  if (!isJwtSecretValid(jwtSecret)) {
+    return c.json(jwtSecretErrorBody(), 500);
   }
 
   try {

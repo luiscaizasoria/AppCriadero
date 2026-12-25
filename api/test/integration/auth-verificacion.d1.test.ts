@@ -11,7 +11,7 @@ import authRouter from "../../src/auth/auth.routes";
 import { LocalD1Adapter } from "../helpers/local-d1.adapter";
 
 
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 const registro = {
   email: "ver@test.com",

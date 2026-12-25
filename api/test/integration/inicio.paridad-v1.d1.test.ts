@@ -36,7 +36,7 @@ const V1: any = await import("../../../src/repositories/DashboardRepository.sqli
 const AHORA = "2026-11-05T15:00:00.000Z";
 const DIA = 86400000;
 const HORA = 3600000;
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 const DDL_V1 = `
   CREATE TABLE jaulas (

@@ -25,6 +25,7 @@ import type {
   VerificationBypass,
 } from './auth.types';
 import { secretsMatch } from '../shared/crypto';
+import { isJwtSecretValid, jwtSecretErrorBody } from './jwt-secret';
 
 type Env = {
   DB: D1Database;
@@ -131,14 +132,7 @@ function buildService(c: AuthContext) {
 }
 
 function missingSecret(c: AuthContext) {
-  return c.json(
-    {
-      success: false,
-      error: 'CONFIGURATION_ERROR',
-      message: 'JWT_SECRET no configurado',
-    },
-    500
-  );
+  return c.json(jwtSecretErrorBody(), 500);
 }
 
 function internalError(c: AuthContext, label: string, error: unknown) {
@@ -155,7 +149,7 @@ function internalError(c: AuthContext, label: string, error: unknown) {
 
 // POST /api/v1/auth/register
 authRouter.post('/register', async (c) => {
-  if (!c.env.JWT_SECRET) {
+  if (!isJwtSecretValid(c.env.JWT_SECRET)) {
     return missingSecret(c);
   }
 
@@ -173,7 +167,7 @@ authRouter.post('/register', async (c) => {
 
 // POST /api/v1/auth/login
 authRouter.post('/login', async (c) => {
-  if (!c.env.JWT_SECRET) {
+  if (!isJwtSecretValid(c.env.JWT_SECRET)) {
     return missingSecret(c);
   }
 
@@ -191,7 +185,7 @@ authRouter.post('/login', async (c) => {
 
 // POST /api/v1/auth/verification/verify
 authRouter.post('/verification/verify', async (c) => {
-  if (!c.env.JWT_SECRET) {
+  if (!isJwtSecretValid(c.env.JWT_SECRET)) {
     return missingSecret(c);
   }
 
@@ -209,7 +203,7 @@ authRouter.post('/verification/verify', async (c) => {
 
 // POST /api/v1/auth/verification/resend
 authRouter.post('/verification/resend', async (c) => {
-  if (!c.env.JWT_SECRET) {
+  if (!isJwtSecretValid(c.env.JWT_SECRET)) {
     return missingSecret(c);
   }
 
@@ -228,7 +222,7 @@ authRouter.post('/verification/resend', async (c) => {
 // POST /api/v1/auth/google
 function googleHandler(googleJwks?: JWTVerifyGetKey) {
   return async (c: AuthContext) => {
-    if (!c.env.JWT_SECRET) {
+    if (!isJwtSecretValid(c.env.JWT_SECRET)) {
       return missingSecret(c);
     }
 
@@ -305,7 +299,7 @@ async function readBody<T>(c: AuthContext): Promise<T> {
 // POST /api/v1/auth/password/forgot
 function forgotHandler(build: PasswordResetBuilder) {
   return async (c: AuthContext) => {
-    if (!c.env.JWT_SECRET) {
+    if (!isJwtSecretValid(c.env.JWT_SECRET)) {
       return missingSecret(c);
     }
 
@@ -327,7 +321,7 @@ function forgotHandler(build: PasswordResetBuilder) {
 // POST /api/v1/auth/password/reset
 function resetHandler(build: PasswordResetBuilder) {
   return async (c: AuthContext) => {
-    if (!c.env.JWT_SECRET) {
+    if (!isJwtSecretValid(c.env.JWT_SECRET)) {
       return missingSecret(c);
     }
 
@@ -370,11 +364,8 @@ function createAccountRouter(build: AccountBuilder) {
   const router = new Hono<{ Bindings: Env; Variables: AuthVariables }>();
 
   router.post('/account/delete', jwtMiddleware, async (c) => {
-    if (!c.env.JWT_SECRET) {
-      return c.json(
-        { success: false, error: 'CONFIGURATION_ERROR', message: 'JWT_SECRET no configurado' },
-        500
-      );
+    if (!isJwtSecretValid(c.env.JWT_SECRET)) {
+      return c.json(jwtSecretErrorBody(), 500);
     }
 
     try {

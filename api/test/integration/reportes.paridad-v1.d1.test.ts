@@ -34,7 +34,7 @@ vi.mock("../../../src/database/database", () => ({
 const V1: any = await import("../../../src/repositories/ReportesRepository.sqlite.js");
 
 const AHORA = "2026-11-05T15:00:00.000Z";
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 const DDL_V1 = `
   CREATE TABLE jaulas (

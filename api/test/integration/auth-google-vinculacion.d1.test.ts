@@ -22,7 +22,7 @@ function bindings(verificacion: boolean){
 
   return {
     DB: db as never,
-    JWT_SECRET: "integration-secret-key",
+    JWT_SECRET: "integration-secret-key-0123456789-ab",
     EMAIL_VERIFICATION_REQUIRED: verificacion ? "true" : "false",
     EMAIL_PROVIDER: "simulado",
     // Solo para pedir el codigo de prueba sin enviar correo.

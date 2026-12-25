@@ -5,7 +5,7 @@ import { createClientesRouter } from "../src/clientes/clientes.routes";
 import { ClientesService } from "../src/clientes/clientes.service";
 import { FakeClientesRepository } from "./helpers/fake-clientes.repository";
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 const CRIADERO = "criadero-1";
 const BASE = `/api/v1/criaderos/${CRIADERO}/clientes`;
 

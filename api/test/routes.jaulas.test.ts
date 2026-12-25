@@ -6,7 +6,7 @@ import { JaulaService } from "../src/jaulas/jaulas.service";
 import { FakeJaulaRepository } from "./helpers/fake-jaula.repository";
 
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 
 const CRIADERO = "criadero-1";
 

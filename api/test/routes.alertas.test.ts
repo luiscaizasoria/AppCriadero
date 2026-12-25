@@ -5,7 +5,7 @@ import { createAlertasRouter } from "../src/alertas/alertas.routes";
 import { AlertasService } from "../src/alertas/alertas.service";
 import { FakeAlertasRepository } from "./helpers/fake-alertas.repository";
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 const CRIADERO = "criadero-1";
 const BASE = `/api/v1/criaderos/${CRIADERO}/alertas`;
 const AHORA = new Date("2026-11-05T15:00:00.000Z");

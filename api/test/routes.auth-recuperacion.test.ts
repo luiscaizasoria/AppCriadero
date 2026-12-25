@@ -7,7 +7,7 @@ import { crearRecuperacion } from "./helpers/password-reset.setup";
 const SECRETO = "bypass-de-prueba";
 
 const env = {
-  JWT_SECRET: "secret-test-key",
+  JWT_SECRET: "secret-test-key-0123456789-abcdefghij",
   VERIFICATION_BYPASS_SECRET: SECRETO
 };
 
@@ -193,7 +193,7 @@ describe("HTTP Auth recuperacion de contraseña", () => {
         body: JSON.stringify({ email: "ana@test.com" }),
         headers: { "Content-Type": "application/json" }
       },
-      { JWT_SECRET: "secret-test-key", EMAIL_PROVIDER: "simulado", DB: {} } as never
+      { JWT_SECRET: "secret-test-key-0123456789-abcdefghij", EMAIL_PROVIDER: "simulado", DB: {} } as never
     );
 
     expect(response.status).toBe(500);
@@ -237,8 +237,8 @@ describe("HTTP Auth recuperacion de contraseña", () => {
 
 
   it.each<[string, unknown, Record<string, string>]>([
-    ["sin secreto configurado", { JWT_SECRET: "secret-test-key" }, { "X-Verification-Test-Code": SECRETO }],
-    ["con el secreto vacio", { JWT_SECRET: "secret-test-key", VERIFICATION_BYPASS_SECRET: "" }, { "X-Verification-Test-Code": "" }],
+    ["sin secreto configurado", { JWT_SECRET: "secret-test-key-0123456789-abcdefghij" }, { "X-Verification-Test-Code": SECRETO }],
+    ["con el secreto vacio", { JWT_SECRET: "secret-test-key-0123456789-abcdefghij", VERIFICATION_BYPASS_SECRET: "" }, { "X-Verification-Test-Code": "" }],
     ["con un secreto erroneo", env, { "X-Verification-Test-Code": "otro" }],
     ["con la cabecera de omision", env, { "X-Verification-Bypass": SECRETO }]
   ])("debe ignorar las cabeceras de omision %s", async (_nombre, environment, headers) => {

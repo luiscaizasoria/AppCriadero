@@ -10,7 +10,7 @@ import { createReportesDependencies } from "../../src/reportes/reportes.factory"
 import { LocalD1Adapter } from "../helpers/local-d1.adapter";
 
 const db = new LocalD1Adapter();
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 const AHORA = "2026-11-05T15:00:00.000Z";
 
 /** Envuelve el adaptador y cuenta cada llamada a D1 (all / first / run). */

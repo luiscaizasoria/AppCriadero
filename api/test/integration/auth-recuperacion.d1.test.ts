@@ -31,7 +31,7 @@ function bindings(verificacion: boolean){
 
   return {
     DB: db as never,
-    JWT_SECRET: "integration-secret-key",
+    JWT_SECRET: "integration-secret-key-0123456789-ab",
     EMAIL_VERIFICATION_REQUIRED: verificacion ? "true" : "false",
     // Proveedor HTTP con valores de prueba; fetch esta sustituido.
     RESEND_API_KEY: "clave-de-prueba",

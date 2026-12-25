@@ -107,7 +107,7 @@ const v1db = crearAdaptadorV1();
 holder.db = v1db;
 
 const d1 = new LocalD1Adapter();
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 async function filas<T = any>(sql: string, ...params: unknown[]): Promise<T[]> {
   return (await d1.prepare(sql).bind(...params).all()).results as T[];

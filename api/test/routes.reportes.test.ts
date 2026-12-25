@@ -5,7 +5,7 @@ import { createReportesRouter } from "../src/reportes/reportes.routes";
 import { ReportesService } from "../src/reportes/reportes.service";
 import { FakeReportesRepository } from "./helpers/fake-reportes.repository";
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 const CRIADERO = "criadero-1";
 const BASE = `/api/v1/criaderos/${CRIADERO}/reportes`;
 const AHORA = new Date("2026-11-05T15:00:00.000Z");

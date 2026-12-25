@@ -62,6 +62,38 @@ function entornosSinVerificacion(config: Wrangler): string[] {
   });
 }
 
+/** Nombres que nunca pueden estar en `vars` de produccion (solo pruebas o secretos). */
+const VARIABLES_PROHIBIDAS = [
+  "VERIFICATION_BYPASS_SECRET",
+  "RESEND_API_KEY",
+  "JWT_SECRET",
+  "SMTP_PASSWORD",
+  "R2_SECRET_ACCESS_KEY",
+  "R2_ACCESS_KEY_ID"
+];
+
+function leerWrangler(): Wrangler {
+  const ruta = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url));
+  return JSON.parse(quitarComentarios(readFileSync(ruta, "utf8"))) as Wrangler;
+}
+
+/** Devuelve `entorno.VARIABLE` por cada variable prohibida declarada en production. */
+function variablesProhibidas(config: Wrangler): string[] {
+  const resultado: string[] = [];
+  for(const nombre of ENTORNOS_PRODUCCION){
+    const vars = config.env?.[nombre]?.vars ?? {};
+    for(const prohibida of VARIABLES_PROHIBIDAS){
+      if(prohibida in vars){
+        resultado.push(`${nombre}.${prohibida}`);
+      }
+    }
+    if(vars.EMAIL_PROVIDER === "simulado"){
+      resultado.push(`${nombre}.EMAIL_PROVIDER=simulado`);
+    }
+  }
+  return resultado;
+}
+
 describe("Configuracion de la verificacion de correo en produccion", () => {
 
 
@@ -96,6 +128,50 @@ describe("Configuracion de la verificacion de correo en produccion", () => {
       }
     })).toEqual([]);
     expect(entornosSinVerificacion({})).toEqual([]);
+
+  });
+
+
+  it("debe no declarar en production variables solo de pruebas ni secretos en vars", () => {
+
+    const config = leerWrangler();
+
+    expect(variablesProhibidas(config)).toEqual([]);
+
+  });
+
+
+  it("debe fallar la comprobacion si production declara VERIFICATION_BYPASS_SECRET u otra variable solo de pruebas", () => {
+
+    expect(variablesProhibidas({
+      env: { production: { vars: { VERIFICATION_BYPASS_SECRET: "x" } } }
+    })).toEqual(["production.VERIFICATION_BYPASS_SECRET"]);
+    // Aunque este vacia: la sola presencia del nombre ya es el riesgo.
+    expect(variablesProhibidas({
+      env: { production: { vars: { VERIFICATION_BYPASS_SECRET: "" } } }
+    })).toEqual(["production.VERIFICATION_BYPASS_SECRET"]);
+    expect(variablesProhibidas({
+      env: { production: { vars: { RESEND_API_KEY: "x", JWT_SECRET: "y", SMTP_PASSWORD: "z" } } }
+    })).toEqual([
+      "production.RESEND_API_KEY",
+      "production.JWT_SECRET",
+      "production.SMTP_PASSWORD"
+    ]);
+    expect(variablesProhibidas({
+      env: { production: { vars: { EMAIL_PROVIDER: "simulado" } } }
+    })).toEqual(["production.EMAIL_PROVIDER=simulado"]);
+
+  });
+
+
+  it("debe aceptar un production con variables normales y permitir el bypass solo en test", () => {
+
+    expect(variablesProhibidas({
+      env: {
+        production: { vars: { EMAIL_VERIFICATION_REQUIRED: "true", EMAIL_PROVIDER: "gmail-smtp" } },
+        test: { vars: { VERIFICATION_BYPASS_SECRET: "solo-pruebas" } }
+      }
+    })).toEqual([]);
 
   });
 

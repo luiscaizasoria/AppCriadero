@@ -11,7 +11,7 @@ import { FakeAccountRepository, FakeBucketCuenta } from "./helpers/fake-account.
 import { AHORA_MS, CLIENT_ID, crearGoogleFake, type GoogleFake } from "./helpers/google-tokens";
 
 
-const JWT_SECRET = "secret-test-key";
+const JWT_SECRET = "secret-test-key-0123456789-abcdefghij";
 const RUTA = "/api/v1/auth/account/delete";
 const PASSWORD = "Password123!";
 

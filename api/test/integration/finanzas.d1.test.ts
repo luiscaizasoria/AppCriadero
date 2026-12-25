@@ -16,7 +16,7 @@ import { LocalD1Adapter } from "../helpers/local-d1.adapter";
  */
 
 const db = new LocalD1Adapter();
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 const AHORA = "2026-11-03T10:00:00.000Z";
 const FECHA_VENTA = "2026-10-31T12:00:00.000Z";
 

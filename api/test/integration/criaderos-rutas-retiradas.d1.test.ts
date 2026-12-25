@@ -9,7 +9,7 @@ const app = createApp();
 
 const env = {
   DB: db as unknown as D1Database,
-  JWT_SECRET: "integration-secret-key"
+  JWT_SECRET: "integration-secret-key-0123456789-ab"
 };
 
 

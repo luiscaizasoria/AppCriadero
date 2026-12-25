@@ -5,7 +5,7 @@ import { jwtMiddleware } from "../src/auth/auth.middleware";
 import { SignJWT } from "jose";
 
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 
 
 function createFakeCriaderosRouter(){

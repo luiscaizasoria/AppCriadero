@@ -8,7 +8,7 @@ import { AveService } from "../src/aves/aves.service";
 import { FakeAveRepository } from "./helpers/fake-aves.repository";
 import { FakeSaludRepository } from "./helpers/fake-salud.repository";
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 const CRIADERO = "criadero-1";
 const BASE = `/api/v1/criaderos/${CRIADERO}/aves/ave-1`;
 

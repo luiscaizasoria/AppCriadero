@@ -8,7 +8,7 @@ import { LocalD1Adapter } from "../helpers/local-d1.adapter";
 
 const db = new LocalD1Adapter();
 
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 
 const request = {

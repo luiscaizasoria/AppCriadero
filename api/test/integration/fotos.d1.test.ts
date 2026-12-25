@@ -18,7 +18,7 @@ import { configFotos, FakeBucket, fotoId, jpeg } from "../helpers/fotos";
 // Base SQLite en memoria con las migraciones aplicadas; R2 falso en memoria.
 const db = new LocalD1Adapter();
 
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 const AHORA = Date.parse("2026-12-06T12:00:00.000Z");
 

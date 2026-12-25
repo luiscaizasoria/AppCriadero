@@ -11,7 +11,7 @@ import {
 } from "../src/shared/crypto";
 
 
-const env = { JWT_SECRET: "secret-test-key" } as never;
+const env = { JWT_SECRET: "secret-test-key-0123456789-abcdefghij" } as never;
 
 
 function post(path: string, body: unknown, environment: unknown = env){

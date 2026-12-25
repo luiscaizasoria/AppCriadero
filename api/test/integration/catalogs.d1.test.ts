@@ -11,7 +11,7 @@ import { LocalD1Adapter } from "../helpers/local-d1.adapter";
 // Base SQLite en memoria con las migraciones aplicadas (ver LocalD1Adapter).
 const db = new LocalD1Adapter();
 
-const jwtSecret = "integration-secret-key";
+const jwtSecret = "integration-secret-key-0123456789-ab";
 
 const MENSAJE_DUPLICADO =
   "UNIQUE constraint failed: catalogo_items.catalogo_id, catalogo_items.codigo";

@@ -4,7 +4,7 @@ import { SignJWT } from "jose";
 import { jwtMiddleware } from "../src/auth/auth.middleware";
 
 
-const jwtSecret = "secret-test-key";
+const jwtSecret = "secret-test-key-0123456789-abcdefghij";
 
 
 function createApp() {
