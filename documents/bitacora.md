@@ -2,6 +2,16 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-25 sesión 17
+- Hecho: diagnóstico de solo lectura; árbol limpio; remoto en `45f4e24`; al empezar, commits locales sin subir `01c1b48` (corrige renglones de la bitácora de la sesión 16) y `b2ec8b0` (línea 44 de `CLAUDE.md` con `ACCOUNT_DELETED`).
+- Hecho: edición de `CLAUDE.md` solo en la línea 44, con comando puntual autorizado por Luis desde la sesión principal; `CLAUDE.md` sigue en 164 líneas. Revisión independiente APROBADA; `git diff --check` limpio.
+- Hecho: bitácora de la sesión 16 corregida solo en los renglones 7, 13 y 14 (sus commits ya estaban en el remoto).
+- Bloqueo: un implementador no pudo editar `CLAUDE.md` porque el guardia solo admite `api/src` y `api/test` en su perfil; ningún perfil lo permite y no se buscó otra vía.
+- Decisión: la excepción para editar `CLAUDE.md` vale solo para ese encargo; motivo: la autorización es expresa y puntual de Luis.
+- Decisión: sin cambios de código, pruebas, builds, despliegues ni recursos de producción; motivo: encargo de solo texto.
+- Pendiente: push de `01c1b48`, `b2ec8b0` y el cierre aprobado por Luis y ejecutado tras el commit de cierre; renglón 13 de la sesión 16 aún dice «(editada después)» bajo Pendiente (menor); 8 decisiones de la sección 9 de `documents/specs/ambiente-produccion.md`; paso 1 de la guía.
+- Próximo paso exacto: Luis empieza el paso 1 de `documents/publicacion/pasos-manuales-produccion.md` (cuenta Gmail dedicada).
+
 ## 2026-12-25 sesión 16
 - Hecho: `6621b2e` y `9f02a39` ya están en el remoto (comprobado con git; el remoto está en `9f02a39`).
 - Hecho (ya en el remoto, 45f4e24): `ada4223` (política de fotos suavizada: «reduce el tamaño cuando es posible», enlaces de 10 minutos; `.nojekyll` en `docs/`) y `c34e32a` (`JWT_SECRET` mínimo 32 en `api/src/auth/jwt-secret.ts`; pruebas que impiden que producción declare secretos de pruebas y que el bypass falle cerrado).

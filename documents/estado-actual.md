@@ -4,10 +4,9 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`. Remoto en `9f02a39` (incluye `6621b2e`). Local: `ada4223` y `c34e32a` **sin push**, y 6 archivos en el índice **sin commit** (arnés de pruebas de datos, guía de producción, plan de producción y README de documentos). Requiere aprobación de Luis. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
+- Rama `trabajo/migracion-nube`. Push de `01c1b48`, `b2ec8b0` y el cierre de la sesión 17 aprobado por Luis y hecho tras ese commit (comprobar con `git status -sb`). Árbol limpio. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
 - Expo por túnel en el 8090. Emulador y `/probar smoke|completo` solo a petición.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. Worker de pruebas redesplegado hoy con el código de `c34e32a` (rollback a la versión anterior disponible); dev y producción sin tocar.
-- `CLAUDE.md` línea 44 sin actualizar: la edita Luis a mano (ningún agente puede editarla).
 
 ## Eliminar cuenta (IMPLEMENTADO y en remoto)
 
@@ -19,8 +18,8 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Publicación, privacidad y producción (EN CURSO)
 
-- Política de privacidad y página de eliminar cuenta (ES y EN) en `documents/publicacion/` y copias en `docs/`. GitHub Pages **activo**; sirve `f9259c0` y se actualiza al subir `ada4223` (política de fotos sin tamaño fijo; `.nojekyll`). Las direcciones están en la ficha de Play, no aquí.
-- Plan de producción: `documents/specs/ambiente-produccion.md` (en remoto). Quedan 8 decisiones de su sección 9 para Luis. Guía de pasos manuales: `documents/publicacion/pasos-manuales-produccion.md` (sin commit; revisada en 2.ª ronda).
+- Política de privacidad y página de eliminar cuenta (ES y EN) en `documents/publicacion/` y copias en `docs/`. GitHub Pages **activo**; sirve `f9259c0`; `ada4223` ya está en el remoto (sin comprobar que Pages lo publicó) (política de fotos sin tamaño fijo; `.nojekyll`). Las direcciones están en la ficha de Play, no aquí.
+- Plan de producción: `documents/specs/ambiente-produccion.md` (en remoto). Quedan 8 decisiones de su sección 9 para Luis. Guía de pasos manuales: `documents/publicacion/pasos-manuales-produccion.md` (en remoto desde `9b04ffd`; revisada en 2.ª ronda).
 - `c34e32a`: `JWT_SECRET` con longitud mínima de 32; pruebas que impiden que producción declare secretos de pruebas y que el bypass de verificación falle abierto.
 - Pendiente para producción: `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` en `eas.json` (`EXPO_PUBLIC_DATA_SOURCE=api` ya en `production`); `wrangler.jsonc` no hereda `vars` ni bindings; no hay `.github/`.
 - EXIF: la política no promete borrarlos; sin el módulo nativo se sube el JPEG original. Manifiesto del AAB sin comprobar. No se venden datos (Google, Cloudflare y Gmail son proveedores de servicio).
@@ -44,7 +43,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** Luis confirma el commit de los 6 archivos del índice y aprueba el push de `ada4223` y `c34e32a`; después empieza el paso 1 de la guía (cuenta Gmail dedicada) y pega la línea 44 de `CLAUDE.md`.
+**Siguiente paso exacto:** Luis empieza el paso 1 de la guía (cuenta Gmail dedicada).
 
 1. Antes de publicar: `EXPO_PUBLIC_API_URL` de producción y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` en `eas.json`; `EMAIL_VERIFICATION_REQUIRED` en `true` en producción y `VERIFICATION_BYPASS_SECRET` fuera (ampliar `api/test/config.verificacion-produccion.test.ts`); decisiones de la sección 9 del plan; frase de fotos comprobada en el AAB.
 2. Maestro `102` (en `esperado-fallar/`) y `106b`; `/probar completo` (sin ejecutar); `RECORD_AUDIO` en el teléfono; EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
