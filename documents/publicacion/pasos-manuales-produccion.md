@@ -60,6 +60,7 @@ Regla general: **nunca pegues en el chat** contraseñas, contraseñas de aplicac
 
 ## Paso 5. Variables de EAS
 
+- **Estado (2026-12-26): HECHO.** Las dos variables existen en el entorno production (plaintext) y `eas.json` lleva `"environment": "production"` y `app-bundle` (cambio local sin commit). Con eas-cli 25.3.0 `env:create` funcionó (deprecado).
 - **Quién:** Luis lanza o aprueba; Claude puede ejecutar `eas` con aprobación.
 - **Qué hace y por qué:** el build de producción necesita la URL del Worker y el ID Web sin escribirlos en archivos del repositorio. Son públicas en el binario (visibilidad `plaintext`).
 - **Enlace:** https://expo.dev/ (proyecto > Environment variables).

@@ -142,7 +142,7 @@ Cómo crearlas sin guardarlas en archivos (las `EXPO_PUBLIC_*` son públicas en 
 
 Comprobar que el AAB no lleve valores de pruebas: (1) `eas env:list --environment production` no contiene ninguna URL de Workers de pruebas ni el ID de cliente del proyecto `<PROYECTO-GCLOUD-PRUEBAS>`; (2) tras el build, descargar el AAB y buscar en el bundle de JavaScript (`index.android.bundle`, extraído con `bundletool` o descomprimiendo) la cadena `-test.` de la URL de pruebas y el ID de cliente de pruebas; debe haber 0 coincidencias; (3) el perfil `development` y `.env` locales no se usan en `eas build`.
 
-Cambios de código o configuración que dependen de producción:
+Cambios de código o configuración que dependen de producción (actualización 2026-12-26: `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` ya están creadas en el entorno production de EAS y `eas.json` lleva `"environment": "production"` y `app-bundle`, cambio local sin commit; lo de «falta» en la tabla anterior queda **hecho**; el punto 1 siguiente queda **hecho** vía EAS; build aún no lanzado):
 
 1. `eas.json:17–19`: añadir (o referenciar desde EAS) `EXPO_PUBLIC_API_URL` y el ID web; hoy solo está `DATA_SOURCE`.
 2. `eas.json:22–24`: `submit.production` está vacío; Play exige además la cuenta de servicio o subida manual del primer AAB.

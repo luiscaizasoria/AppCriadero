@@ -2,6 +2,12 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-12.md` (2026-11-24 a 2026-12-10) y `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-26 sesión 20
+- Hecho: push de `06d2691` y `92edd32` (remoto en `92edd32`); perfil `production` de `eas.json` con `environment: production` y `app-bundle` (+4 líneas, sin commit); variables de EAS `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` en production (plaintext).
+- Comprobado: typecheck OK; `expo export` Android OK y el bundle lleva la URL y el cliente de producción, no los de pruebas (exige `--clear` al cambiar variables). Saldrá 1.0.3, versionCode 2. Build NO lanzado; builds de este mes: 1 (cuota restante no visible).
+- Sin comprobar: manifiesto y ejecución del AAB, builds restantes, remitente y bandeja del correo.
+- Próximo paso exacto: aprobación de Luis para `npx eas-cli build --platform android --profile production`.
+
 ## 2026-12-26 sesión 19
 - Hecho: cargados los siete secretos de producción; verificación de extremo a extremo contra el Worker de producción con una cuenta de prueba creada y borrada (correo real por Gmail SMTP, registro, verificación, login, criadero, ave, foto con sha256 idéntico, enlaces alterados 403, borrado de cuenta, 401 `ACCOUNT_DELETED`).
 - Estado final: D1 de producción en 0 usuarios y 0 filas de datos y de códigos; objeto de R2 en 404. Sin defectos de código.
