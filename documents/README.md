@@ -37,8 +37,9 @@ Ante una contradicción prevalece, de mayor a menor:
 | `documents/specs/introduccion-usuario-nuevo.md` | Implementada (solo app); probada en emulador, pendiente el teléfono: recorrido de 3 pantallas y tarjeta «Primeros pasos» para usuarios nuevos |
 | `documents/specs/auth-eliminar-cuenta.md` | Eliminar cuenta (`POST /auth/account/delete`, pantalla «Eliminar mi cuenta»): implementada y probada en el Worker de pruebas; sin probar en teléfono ni CPU medida |
 | `documents/specs/fotos-r2.md` | Fotos en R2: servidor en pruebas y app implementada; sin probar en dispositivo |
-| `documents/specs/ambiente-produccion.md` | Diseño del ambiente de producción (Cloudflare, secretos, migraciones, GitHub Actions, EAS, Google Cloud); solo diseño, nada creado (2026-12-25) |
+| `documents/specs/ambiente-produccion.md` | Diseño del ambiente de producción (Cloudflare, secretos, migraciones, GitHub Actions, EAS, Google Cloud); recursos, migraciones, Worker y `JWT_SECRET` de producción hechos, faltan secretos de correo y R2 (2026-12-26) |
 | `documents/historico/bitacora-2026-11.md` | Entradas antiguas de la bitácora (hasta el 2026-11-17) |
+| `documents/historico/bitacora-2026-12.md` | Entradas antiguas de la bitácora (2026-11-24 a 2026-12-10) |
 | `documents/ux/inicio-navegable.md` | Fase UX: Inicio navegable, cada tarjeta o métrica abre su destino dentro de la pila de Inicio (2026-11-16) |
 | `documents/ux/colores-estado.md` | Fase UX: colores por estado en tarjetas de jaulas y aves, contraste AA (2026-11-16) |
 | `documents/ux/inventario-actual.md` | Fase UX: inventario de pantallas, componentes y estados de la app antes de los cambios |

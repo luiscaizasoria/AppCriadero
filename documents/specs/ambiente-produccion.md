@@ -1,6 +1,6 @@
 # Ambiente de producción (diseño)
 
-Estado: **borrador** (diseño, nada creado ni desplegado) (2026-12-25). Cubre las tareas 7 (Google de producción), 8 (ambientes y despliegue) y 9 (EAS de producción y AAB). Basado en `api/wrangler.jsonc`, `api/migrations/0001`–`0015`, `api/src`, `api/test/config.verificacion-produccion.test.ts`, `eas.json`, `app.json`, `src/config/dataSource.js`, `src/api/google*.js` y, como modelo, los workflows locales de CuidaTuBilletera (`ci.yml`, `deploy.yml`, `docs/006-DESPLIEGUE.md`; no se leyeron sus scripts `scripts/*.js`).
+Estado: **parcialmente ejecutado** (2026-12-26): hechos los recursos de Cloudflare (D1 y bucket R2), `env.production`, las migraciones `0001`–`0015`, el primer despliegue a mano (`--env production`) y el secreto `JWT_SECRET`; faltan los seis secretos de correo y R2, Google, EAS, AAB y Play, y las 8 decisiones de la sección 9. Hasta el 2026-12-25 era solo diseño. Cubre las tareas 7 (Google de producción), 8 (ambientes y despliegue) y 9 (EAS de producción y AAB). Basado en `api/wrangler.jsonc`, `api/migrations/0001`–`0015`, `api/src`, `api/test/config.verificacion-produccion.test.ts`, `eas.json`, `app.json`, `src/config/dataSource.js`, `src/api/google*.js` y, como modelo, los workflows locales de CuidaTuBilletera (`ci.yml`, `deploy.yml`, `docs/006-DESPLIEGUE.md`; no se leyeron sus scripts `scripts/*.js`).
 
 Repositorio público: este documento solo usa marcadores (`<ID-CUENTA>`, `<URL-WORKER-PROD>`, `<ID-BASE-PROD>`, `<ID-CLIENTE-WEB-PROD>`, `<PROYECTO-GCLOUD-PROD>`, `<PROYECTO-GCLOUD-PRUEBAS>`).
 
@@ -8,9 +8,11 @@ Decisiones ya tomadas (no se vuelven a preguntar): todo gratis (Workers Free, si
 
 Decisiones de Luis (2026-12-25, antes en la sección 9): entorno de wrangler `production`; Worker `criadero-kikirikis-api-prod`; bucket `micriadero-fotos-prod`; correos desde una cuenta de Gmail **dedicada** a la app; primer despliegue **a mano** desde la rama `trabajo/migracion-nube` (sin fusionar a `main` hasta que funcione) y GitHub Actions después; único revisor del Environment de GitHub: Luis; `EXPO_PUBLIC_*` en variables de EAS (visibilidad `plaintext`, sin archivos en el repositorio) y `"environment": "production"` en el perfil `production` de `eas.json`; respaldo de D1 manual con `wrangler d1 export` más Time Travel.
 
-Estado de código (renglón, commit local c34e32a, sin push; Worker de pruebas redesplegado con --env test el 2026-12-25 (/probar datos 149/149); producción sin tocar; en la rama; verificado leyendo los archivos el 2026-12-25): `JWT_SECRET` de al menos 32 caracteres, con fallo cerrado (`api/src/auth/jwt-secret.ts`, probado en `api/test/jwt-secret.test.ts`, que también comprueba que el bypass de verificación falla cerrado sin `VERIFICATION_BYPASS_SECRET`). `api/test/config.verificacion-produccion.test.ts` vigila que, si existe `env.production`, sus `vars` **no** declaren `VERIFICATION_BYPASS_SECRET`, `RESEND_API_KEY`, `JWT_SECRET`, `SMTP_PASSWORD`, `R2_SECRET_ACCESS_KEY` ni `R2_ACCESS_KEY_ID`, que `EMAIL_PROVIDER` no sea `simulado` y que `EMAIL_VERIFICATION_REQUIRED` sea `"true"`. No vigila nombres, ids de D1, bucket, binding `FOTOS` ni el ID de Google (ver sección 2). Hoy `env.production` aún no existe en `wrangler.jsonc`; nada desplegado. Los pasos guiados para Luis están en `documents/publicacion/pasos-manuales-produccion.md`.
+Estado de código (renglón, commit local c34e32a, sin push; Worker de pruebas redesplegado con --env test el 2026-12-25 (/probar datos 149/149); producción sin tocar; en la rama; verificado leyendo los archivos el 2026-12-25): `JWT_SECRET` de al menos 32 caracteres, con fallo cerrado (`api/src/auth/jwt-secret.ts`, probado en `api/test/jwt-secret.test.ts`, que también comprueba que el bypass de verificación falla cerrado sin `VERIFICATION_BYPASS_SECRET`). `api/test/config.verificacion-produccion.test.ts` vigila que, si existe `env.production`, sus `vars` **no** declaren `VERIFICATION_BYPASS_SECRET`, `RESEND_API_KEY`, `JWT_SECRET`, `SMTP_PASSWORD`, `R2_SECRET_ACCESS_KEY` ni `R2_ACCESS_KEY_ID`, que `EMAIL_PROVIDER` no sea `simulado` y que `EMAIL_VERIFICATION_REQUIRED` sea `"true"`. No vigila nombres, ids de D1, bucket, binding `FOTOS` ni el ID de Google (ver sección 2). **Actualización 2026-12-26:** `env.production` ya existe en `wrangler.jsonc` (cambio local, sin commit ni push) con `name` `criadero-kikirikis-api-prod`, `workers_dev` true, `preview_urls` false, bindings `DB` (D1 `criadero-kikirikis-prod`, id `b2b6f2cd-5d3e-4ff6-91d4-542f449a49e9`) y `FOTOS` (bucket `micriadero-fotos-prod`), 13 `vars` (incluidas `EMAIL_PROVIDER=gmail-smtp`, `EMAIL_VERIFICATION_REQUIRED="true"` y `GOOGLE_CLIENT_IDS` del cliente Web de producción), sin bypass ni secretos; el guardián de producción (7 pruebas) ya lee un `env.production` real. El Worker está desplegado a mano con `--env production` y no es operativo hasta cargar los secretos de correo y R2 (el registro responde 500 `CONFIGURATION_ERROR`, falla cerrado). Los pasos guiados para Luis están en `documents/publicacion/pasos-manuales-produccion.md`.
 
 ## 1. Recursos de Cloudflare y `env.production`
+
+**HECHO (2026-12-26):** Worker creado por el primer despliegue; D1 y bucket creados en la cuenta de Luis dentro del plan gratuito y sin pago (esto resuelve la duda de si R2 exigía método de pago: no lo exigió). El fragmento de abajo es el diseño original; el archivo real es la fuente.
 
 | Recurso | Nombre propuesto | Quién | Notas |
 |---|---|---|---|
@@ -97,6 +99,8 @@ Comprobaciones (estado al 2026-12-25):
 
 ## 3. Migraciones en la D1 vacía
 
+**HECHO (2026-12-26):** `0001`–`0015` aplicadas en la D1 de producción (15 filas en `d1_migrations`, 28 tablas, 0 usuarios; una sonda de registro dejó una fila que se borró). Marcador previo de Time Travel anotado fuera del repositorio. Los pasos de abajo quedan como procedimiento de referencia para migraciones futuras.
+
 Archivos reales: `0001_core_schema`, `0002_seed_catalogos`, `0003_onboarding_schema`, `0004_seed_onboarding_catalogs`, `0005_jaulas`, `0006_aves`, `0007_cuidados_jaula`, `0008_salud`, `0009_huevos`, `0010_bajas`, `0011_finanzas_historial`, `0012_verificacion_cuenta`, `0013_email_verified_via`, `0014_recuperacion_contrasena`, `0015_fotos`. No hay `0016` y no hace falta crearla para producción; no se editan migraciones aplicadas.
 
 1. Crear la D1 con `npx wrangler d1 create criadero-kikirikis-prod` (comando remoto: Luis o Claude Code con aprobación individual); anotar `<ID-BASE-PROD>` y ponerlo en `wrangler.jsonc`.
@@ -160,6 +164,8 @@ Consola: https://console.cloud.google.com/
 6. Se prepara antes de Play: proyecto, consentimiento («En pruebas») y cliente Web. Espera a Play: cliente Android (SHA-1), publicación del consentimiento y la prueba real de «Continuar con Google» en el build de Play.
 
 ## 7. Orden global y pasos manuales de Luis
+
+Avance (2026-12-26): hechos los pasos 2 (D1 y bucket), 3 (`env.production`; la ampliación del test sigue pendiente), 6 (migraciones) y 10 (primer despliegue a mano) y, del paso 7, solo `JWT_SECRET`. Siguen pendientes de Luis: 1, 4 (token S3 de R2), 5 (contraseña de aplicación de Gmail), el resto de secretos del paso 7 (`SMTP_USER`, `EMAIL_FROM`, `SMTP_PASSWORD`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`), 8, 9, 11, 12, 13 y 14. Nota de orden: el primer despliegue se hizo antes de cargar `JWT_SECRET` porque `secret put` exige que el Worker exista.
 
 Orden recomendado: (A) Google, parte previa a Play → (B) Cloudflare recursos y configuración → (C) migraciones → (D) primer despliegue del Worker (a mano) → (E) secretos (`wrangler secret put`, tras existir el Worker) y workflow → (F) EAS y AAB → (G) Play interno → (H) cliente Android de Google con la SHA-1 → (I) prueba en teléfono y prueba cerrada.
 
