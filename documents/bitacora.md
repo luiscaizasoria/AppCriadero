@@ -2,6 +2,13 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-12.md` (2026-11-24 a 2026-12-10) y `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-26 sesión 19
+- Hecho: cargados los siete secretos de producción; verificación de extremo a extremo contra el Worker de producción con una cuenta de prueba creada y borrada (correo real por Gmail SMTP, registro, verificación, login, criadero, ave, foto con sha256 idéntico, enlaces alterados 403, borrado de cuenta, 401 `ACCOUNT_DELETED`).
+- Estado final: D1 de producción en 0 usuarios y 0 filas de datos y de códigos; objeto de R2 en 404. Sin defectos de código.
+- Sin comprobar: remitente y bandeja del correo; permiso real del token S3 contra escritura; CPU real (límite de 10 ms); fotos desde la app; registros de la prueba principal (`wrangler tail` solo se conectó después).
+- Pendiente: 8 decisiones de la sección 9; `EXPO_PUBLIC_API_URL` en EAS; Google fuera de Testing; push de `06d2691` y del commit de esta sesión (aprobación de Luis).
+- Próximo paso exacto: Luis decide la sección 9 y confirma remitente y bandeja del correo.
+
 ## 2026-12-26 sesión 18
 - Hecho: producción creada dentro del plan gratuito y sin pago: D1 de producción, bucket R2 de producción (vacío, sin acceso público) y `env.production` en `api/wrangler.jsonc` (Worker `criadero-kikirikis-api-prod`, bindings DB y FOTOS, 13 variables, sin bypass ni secretos); cambio local sin commit ni push.
 - Hecho: migraciones `0001`–`0015` aplicadas en la D1 de producción (15 filas en `d1_migrations`, 28 tablas) y Worker desplegado a mano con `--env production`; secreto `JWT_SECRET` (64 caracteres aleatorios, por stdin) cargado.

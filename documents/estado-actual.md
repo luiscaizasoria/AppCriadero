@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`. Remoto con el cierre de la sesión 17 (comprobar con `git status -sb`). Cambio local sin commit ni push: `api/wrangler.jsonc` (`env.production`). Sin PR ni fusión a `main`. Commit lo hace el orquestador.
+- Rama `trabajo/migracion-nube`. Commits locales sin subir: `06d2691` y el de la verificación de producción (comprobar con `git status -sb`). Sin PR ni fusión a `main`. Commit lo hace el orquestador.
 - Expo por túnel en el 8090. Emulador y `/probar smoke|completo` solo a petición.
 - Cloudflare: **siempre `--env test`** (el nivel superior de `api/wrangler.jsonc` apunta a desarrollo); solo con aprobación. Worker de pruebas redesplegado hoy con el código de `c34e32a` (rollback a la versión anterior disponible); dev sin tocar. Producción con `--env production` solo con aprobación (ver abajo).
 
@@ -23,7 +23,9 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - `c34e32a`: `JWT_SECRET` con longitud mínima de 32; pruebas que impiden que producción declare secretos de pruebas y que el bypass de verificación falle abierto.
 - Pendiente para producción: `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` en `eas.json` (`EXPO_PUBLIC_DATA_SOURCE=api` ya en `production`); `wrangler.jsonc` no hereda `vars` ni bindings; no hay `.github/`.
 - **Producción creada (2026-12-26, plan gratuito, sin pago):** D1 `criadero-kikirikis-prod` (migraciones `0001`–`0015`, 0 usuarios) y bucket R2 `micriadero-fotos-prod` (privado, vacío); `env.production` en `api/wrangler.jsonc` (Worker `criadero-kikirikis-api-prod`, `workers_dev` sí, `preview_urls` no, bindings DB y FOTOS, sin bypass ni secretos); Worker desplegado a mano con `--env production` (dirección `https://criadero-kikirikis-api-prod.<subdominio>.workers.dev`). Secreto cargado: `JWT_SECRET`. Comprobado: `/health` 200; el registro da 500 `CONFIGURATION_ERROR` (falla cerrado, correo sin configurar); sin ruta de pruebas ni bypass.
-- **Falta en producción:** secretos `SMTP_USER`, `EMAIL_FROM`, `SMTP_PASSWORD` (Gmail dedicado; la contraseña de aplicación la carga Luis) y `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token S3 de solo lectura limitado al bucket, lo crea Luis); ampliar el guardián de producción (nombres, FOTOS); Google fuera de Testing; `EXPO_PUBLIC_API_URL` en EAS; 8 decisiones de la sección 9. Time Travel: marcador previo anotado fuera del repositorio.
+- **Secretos de producción: los siete cargados** (`JWT_SECRET`, `SMTP_USER`, `EMAIL_FROM`, `SMTP_PASSWORD`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`). Falta: ampliar el guardián de producción (nombres, FOTOS); Google fuera de Testing; `EXPO_PUBLIC_API_URL` en EAS; 8 decisiones de la sección 9. Time Travel: marcador previo anotado fuera del repositorio.
+- **Verificación de extremo a extremo en producción (2026-12-26, cuenta de prueba creada y borrada):** `/health` 200; ruta de pruebas y bypass 404. Registro 201 `verificationRequired` con correo real enviado por Gmail SMTP; verificación con el código 200; login 200; criadero 201 y ave 201. Foto: PUT 200, enlace de lectura 200, descarga 200 con la misma huella sha256 y `image/jpeg`; firma alterada 403 y ruta alterada 403; PUT y DELETE con el enlace de lectura 403 y el objeto sigue. Borrado de cuenta 200; el objeto pasó a 404; token anterior 401 `ACCOUNT_DELETED`; login 401 `INVALID_CREDENTIALS`. D1 de producción final: 0 usuarios, criaderos, aves, fotos y códigos (4 filas de contadores en `rate_limits` borradas). Sin defectos de código.
+- **No se pudo comprobar:** remitente visible y bandeja (spam o principal) del correo; permiso real del token S3 de solo lectura contra escritura (el 403 puede deberse a que la firma es de GET; haría falta firmar con las claves); CPU real del registro y del borrado en producción (límite de 10 ms del plan Free); subida de fotos desde la app y build de producción; registros de la prueba principal (`wrangler tail` funciona, pero solo se conectó después: `health` 200 y login 401 sin logs ni excepciones). El conteo de objetos de `wrangler r2 bucket info` tiene retraso y no sirve para comprobar; se usó el 404 del objeto.
 - EXIF: la política no promete borrarlos; sin el módulo nativo se sube el JPEG original. Manifiesto del AAB sin comprobar. No se venden datos (Google, Cloudflare y Gmail son proveedores de servicio).
 
 ## Decisiones del usuario (vigentes)
@@ -45,7 +47,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** Luis crea el Gmail dedicado y el token S3 de R2 y carga los seis secretos pendientes con `wrangler secret put --env production`.
+**Siguiente paso exacto:** ya no faltan secretos. Luis decide las 8 cuestiones de la sección 9 del plan y confirma remitente y bandeja del correo de producción; después `EXPO_PUBLIC_API_URL` en `eas.json` o EAS y Google fuera de Testing.
 
 1. Antes de publicar: `EXPO_PUBLIC_API_URL` de producción y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (variables de EAS o `eas.json`); ampliar `api/test/config.verificacion-produccion.test.ts` (`EMAIL_VERIFICATION_REQUIRED` y ausencia del bypass ya están en `env.production`); decisiones de la sección 9 del plan; frase de fotos comprobada en el AAB.
 2. Maestro `102` (en `esperado-fallar/`) y `106b`; `/probar completo` (sin ejecutar); `RECORD_AUDIO` en el teléfono; EAS y AAB de producción; prueba de Play; `/auth/me`, refresh y retiro de SQLite.
