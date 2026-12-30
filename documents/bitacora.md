@@ -2,6 +2,14 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-12.md` (2026-11-24 a 2026-12-10) y `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-29 sesión 22
+- Hecho: push de `88cae10`; `app.json` bloquea `SYSTEM_ALERT_WINDOW` y fija `allowBackup: false` (`6c93c61`); un build de producción desde ese commit: AAB 1.0.3, versionCode 3, 64,5 MB, unos 15 min.
+- Comprobado en el AAB: el manifiesto solo cambia en versionCode, ese permiso y `allowBackup`; misma clave de firma; URL y cliente de Google de producción. El permiso venía de la plantilla base de Expo.
+- Decisión: el AAB versionCode 2 NO se sube a Play; motivo: permiso innecesario y copia de seguridad de datos locales.
+- Hecho: corregidas las frases viejas de la spec de ambientes y de la guía de pasos manuales.
+- Sin comprobar: ejecución del AAB en un teléfono. No se subió a Play.
+- Próximo paso exacto: aprobar el push de los commits locales y subir el AAB versionCode 3 a Pruebas internas.
+
 ## 2026-12-29 sesión 21
 - Hecho: push de `cfd92c3` (local y remoto iguales); un build de producción en EAS desde ese commit: AAB 1.0.3, versionCode 2, 64,5 MB, unos 13 min, sin cola.
 - Comprobado en el AAB: paquete correcto, sin `RECORD_AUDIO`, misma clave de firma que los APK anteriores, URL y cliente de Google de producción y ninguno de desarrollo ni pruebas.

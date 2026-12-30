@@ -1,6 +1,6 @@
 # Ambiente de producción (diseño)
 
-Estado: **parcialmente ejecutado** (2026-12-26): hechos los recursos de Cloudflare (D1 y bucket R2), `env.production`, las migraciones `0001`–`0015`, el primer despliegue a mano (`--env production`) y los siete secretos, con verificación de extremo a extremo en producción (cuenta de prueba creada y borrada, 2026-12-26; ver `documents/estado-actual.md`); EAS y AAB hechos (2026-12-29); faltan Google y Play, y las 8 decisiones de la sección 9. Hasta el 2026-12-25 era solo diseño. Cubre las tareas 7 (Google de producción), 8 (ambientes y despliegue) y 9 (EAS de producción y AAB). Basado en `api/wrangler.jsonc`, `api/migrations/0001`–`0015`, `api/src`, `api/test/config.verificacion-produccion.test.ts`, `eas.json`, `app.json`, `src/config/dataSource.js`, `src/api/google*.js` y, como modelo, los workflows locales de CuidaTuBilletera (`ci.yml`, `deploy.yml`, `docs/006-DESPLIEGUE.md`; no se leyeron sus scripts `scripts/*.js`).
+Estado: **parcialmente ejecutado** (2026-12-26): hechos los recursos de Cloudflare (D1 y bucket R2), `env.production`, las migraciones `0001`–`0015`, el primer despliegue a mano (`--env production`) y los siete secretos, con verificación de extremo a extremo en producción (cuenta de prueba creada y borrada, 2026-12-26; ver `documents/estado-actual.md`); EAS y AAB hechos (2026-12-29); faltan Google y Play, y las 4 dudas de la sección 9. Hasta el 2026-12-25 era solo diseño. Cubre las tareas 7 (Google de producción), 8 (ambientes y despliegue) y 9 (EAS de producción y AAB). Basado en `api/wrangler.jsonc`, `api/migrations/0001`–`0015`, `api/src`, `api/test/config.verificacion-produccion.test.ts`, `eas.json`, `app.json`, `src/config/dataSource.js`, `src/api/google*.js` y, como modelo, los workflows locales de CuidaTuBilletera (`ci.yml`, `deploy.yml`, `docs/006-DESPLIEGUE.md`; no se leyeron sus scripts `scripts/*.js`).
 
 Repositorio público: este documento solo usa marcadores (`<ID-CUENTA>`, `<URL-WORKER-PROD>`, `<ID-BASE-PROD>`, `<ID-CLIENTE-WEB-PROD>`, `<PROYECTO-GCLOUD-PROD>`, `<PROYECTO-GCLOUD-PRUEBAS>`).
 
@@ -8,7 +8,7 @@ Decisiones ya tomadas (no se vuelven a preguntar): todo gratis (Workers Free, si
 
 Decisiones de Luis (2026-12-25, antes en la sección 9): entorno de wrangler `production`; Worker `criadero-kikirikis-api-prod`; bucket `micriadero-fotos-prod`; correos desde una cuenta de Gmail **dedicada** a la app; primer despliegue **a mano** desde la rama `trabajo/migracion-nube` (sin fusionar a `main` hasta que funcione) y GitHub Actions después; único revisor del Environment de GitHub: Luis; `EXPO_PUBLIC_*` en variables de EAS (visibilidad `plaintext`, sin archivos en el repositorio) y `"environment": "production"` en el perfil `production` de `eas.json`; respaldo de D1 manual con `wrangler d1 export` más Time Travel.
 
-Estado de código (renglón, commit c34e32a, ya en el remoto; Worker de pruebas redesplegado con --env test el 2026-12-25 (/probar datos 149/149); producción creada el 2026-12-26, ver la actualización de esa fecha; en la rama; verificado leyendo los archivos el 2026-12-25): `JWT_SECRET` de al menos 32 caracteres, con fallo cerrado (`api/src/auth/jwt-secret.ts`, probado en `api/test/jwt-secret.test.ts`, que también comprueba que el bypass de verificación falla cerrado sin `VERIFICATION_BYPASS_SECRET`). `api/test/config.verificacion-produccion.test.ts` vigila que, si existe `env.production`, sus `vars` **no** declaren `VERIFICATION_BYPASS_SECRET`, `RESEND_API_KEY`, `JWT_SECRET`, `SMTP_PASSWORD`, `R2_SECRET_ACCESS_KEY` ni `R2_ACCESS_KEY_ID`, que `EMAIL_PROVIDER` no sea `simulado` y que `EMAIL_VERIFICATION_REQUIRED` sea `"true"`. No vigila nombres, ids de D1, bucket, binding `FOTOS` ni el ID de Google (ver sección 2). **Actualización 2026-12-26:** `env.production` ya existe en `wrangler.jsonc` (commit 72b7161, ya en el remoto) con `name` `criadero-kikirikis-api-prod`, `workers_dev` true, `preview_urls` false, bindings `DB` (D1 `criadero-kikirikis-prod`, id `b2b6f2cd-5d3e-4ff6-91d4-542f449a49e9`) y `FOTOS` (bucket `micriadero-fotos-prod`), 13 `vars` (incluidas `EMAIL_PROVIDER=gmail-smtp`, `EMAIL_VERIFICATION_REQUIRED="true"` y `GOOGLE_CLIENT_IDS` del cliente Web de producción), sin bypass ni secretos; el guardián de producción (7 pruebas) ya lee un `env.production` real. El Worker está desplegado a mano con `--env production` y no es operativo hasta cargar los secretos de correo y R2 (el registro responde 500 `CONFIGURATION_ERROR`, falla cerrado). Los pasos guiados para Luis están en `documents/publicacion/pasos-manuales-produccion.md`.
+Estado de código (renglón, commit c34e32a, ya en el remoto; Worker de pruebas redesplegado con --env test el 2026-12-25 (/probar datos 149/149); producción creada el 2026-12-26, ver la actualización de esa fecha; en la rama; verificado leyendo los archivos el 2026-12-25): `JWT_SECRET` de al menos 32 caracteres, con fallo cerrado (`api/src/auth/jwt-secret.ts`, probado en `api/test/jwt-secret.test.ts`, que también comprueba que el bypass de verificación falla cerrado sin `VERIFICATION_BYPASS_SECRET`). `api/test/config.verificacion-produccion.test.ts` vigila que, si existe `env.production`, sus `vars` **no** declaren `VERIFICATION_BYPASS_SECRET`, `RESEND_API_KEY`, `JWT_SECRET`, `SMTP_PASSWORD`, `R2_SECRET_ACCESS_KEY` ni `R2_ACCESS_KEY_ID`, que `EMAIL_PROVIDER` no sea `simulado` y que `EMAIL_VERIFICATION_REQUIRED` sea `"true"`. No vigila nombres, ids de D1, bucket, binding `FOTOS` ni el ID de Google (ver sección 2). **Actualización 2026-12-26:** `env.production` ya existe en `wrangler.jsonc` (commit 72b7161, ya en el remoto) con `name` `criadero-kikirikis-api-prod`, `workers_dev` true, `preview_urls` false, bindings `DB` (D1 `criadero-kikirikis-prod`, id `b2b6f2cd-5d3e-4ff6-91d4-542f449a49e9`) y `FOTOS` (bucket `micriadero-fotos-prod`), 13 `vars` (incluidas `EMAIL_PROVIDER=gmail-smtp`, `EMAIL_VERIFICATION_REQUIRED="true"` y `GOOGLE_CLIENT_IDS` del cliente Web de producción), sin bypass ni secretos; el guardián de producción (7 pruebas) ya lee un `env.production` real. El Worker está desplegado a mano con `--env production` y es operativo: siete secretos cargados y verificación de extremo a extremo hecha. Los pasos guiados para Luis están en `documents/publicacion/pasos-manuales-produccion.md`.
 
 ## 1. Recursos de Cloudflare y `env.production`
 
@@ -52,9 +52,9 @@ Fragmento propuesto (se añade dentro de `"env"`, junto a `"test"`):
 
 Variables que **no deben existir** en producción: `VERIFICATION_BYPASS_SECRET` (ver sección 2), `RESEND_API_KEY` (el código solo la usa si `EMAIL_PROVIDER` no es `gmail-smtp`), `FOTOS_SUBIDAS_POR_HORA_CRIADERO_NUEVO` (no está en `env.test`; vale 120 por defecto, igual que en pruebas), cualquier ID de cliente del proyecto de pruebas y los nombres de la D1 o el bucket de pruebas o desarrollo.
 
-Notas verificadas el 2026-12-25 (R2; fuente: developers.cloudflare.com/r2/buckets/create-buckets): los nombres de bucket admiten minúsculas, números y guiones, de 3 a 63 caracteres; `micriadero-fotos-prod` cumple. Si crear el bucket exige método de pago en la cuenta de Luis **no está confirmado**: comprobarlo al crearlo (R2 ya está activo en su cuenta).
+Notas verificadas el 2026-12-25 (R2; fuente: developers.cloudflare.com/r2/buckets/create-buckets): los nombres de bucket admiten minúsculas, números y guiones, de 3 a 63 caracteres; `micriadero-fotos-prod` cumple. Crear el bucket no exigió método de pago.
 
-Dudas técnicas abiertas: si el Worker queda con URL `workers.dev` activa por defecto al usar `--env`, y si conviene fijar `workers_dev: true` y `preview_urls: false` como hace CuidaTuBilletera (su `006` lo declara; no comprobado aquí).
+`env.production` fija `workers_dev: true` y `preview_urls: false`.
 
 ## 2. Secretos y variables de producción
 
@@ -134,7 +134,7 @@ Variables `EXPO_PUBLIC_*` que lee el código (grep en `src/` y `App.js`):
 
 | Variable | Dónde se lee | Valor en producción |
 |---|---|---|
-| `EXPO_PUBLIC_DATA_SOURCE` | `src/config/dataSource.js:14` | `api`, ya fijada en `eas.json` líneas 17–19 |
+| `EXPO_PUBLIC_DATA_SOURCE` | `src/config/dataSource.js:14` | `api`, ya fijada en `eas.json` líneas 21–23 |
 | `EXPO_PUBLIC_API_URL` | `src/config/dataSource.js:24`; error en `src/api/apiClient.js:56` | `<URL-WORKER-PROD>` (sin barra final); **hecho**, en EAS |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | `src/api/googleAuth.js:86–87` y `googleReautenticacion.js:41–42` | `<ID-CLIENTE-WEB-PROD>.apps.googleusercontent.com`; **hecho**, en EAS |
 
@@ -145,9 +145,9 @@ Comprobar que el AAB no lleve valores de pruebas: (1) `eas env:list --environmen
 Cambios de código o configuración que dependen de producción (actualización 2026-12-26: `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` ya están creadas en el entorno production de EAS y `eas.json` lleva `"environment": "production"` y `app-bundle`; el punto 1 siguiente queda **hecho** vía EAS; AAB generado el 2026-12-29):
 
 1. `EXPO_PUBLIC_API_URL` y el ID web: **hecho**, en variables de EAS; `eas.json` solo lleva `DATA_SOURCE`.
-2. `eas.json:22–24`: `submit.production` está vacío; Play exige además la cuenta de servicio o subida manual del primer AAB.
+2. `eas.json:26–28`: `submit.production` está vacío; Play exige además la cuenta de servicio o subida manual del primer AAB.
 3. `app.json:5` (`version` 1.0.3) y `autoIncrement: true` con `appVersionSource: remote`: el `versionCode` lo gestiona EAS.
-4. `app.json:12–15`: paquete `com.luiscaizasoria.micriadero` debe coincidir con el cliente Android de Google Cloud.
+4. `app.json:12–16`: paquete `com.luiscaizasoria.micriadero` debe coincidir con el cliente Android de Google Cloud.
 5. **No hay URL de Workers, ID de Google ni secretos escritos en `src/`** (grep de `workers.dev`, `googleusercontent`, `webClientId` limpio). El ID de cliente Web de pruebas ya estaba en el repositorio, en `api/wrangler.jsonc` (`env.test.GOOGLE_CLIENT_IDS`, línea 30); aquí no se repite. Las URLs de pruebas figuran solo como marcador en `pruebas/README.md:16`, `pruebas/datos/lib/entorno.mjs` y `pruebas/.entorno.local.example` (solo pruebas; no entran en el AAB).
 6. `app.json` no tiene plugin de Google ni `google-services.json` (decisión vigente: autolinking sin plugin).
 7. `expo-image-manipulator` figura en `package.json` línea 19; comprobar que el build nativo lo incluya (sin él una foto grande no se guarda; ver `fotos-r2.md`).
@@ -165,7 +165,7 @@ Consola: https://console.cloud.google.com/
 
 ## 7. Orden global y pasos manuales de Luis
 
-Avance (2026-12-26): hechos los pasos 2 (D1 y bucket), 3 (`env.production`; la ampliación del test sigue pendiente), 6 (migraciones) y 10 (primer despliegue a mano) y, del paso 7, solo `JWT_SECRET`. Siguen pendientes de Luis: 1, 4 (token S3 de R2), 5 (contraseña de aplicación de Gmail), el resto de secretos del paso 7 (`SMTP_USER`, `EMAIL_FROM`, `SMTP_PASSWORD`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`), 8, 9, 11, 12, 13 y 14. Nota de orden: el primer despliegue se hizo antes de cargar `JWT_SECRET` porque `secret put` exige que el Worker exista.
+Avance (2026-12-29): hechos los pasos 2 (D1 y bucket), 3 (`env.production`; la ampliación del test sigue pendiente), 4 (token de R2, creado como solo lectura del bucket de producción), 5 (Gmail), 6 (migraciones), 7 (los siete secretos), 10 (primer despliegue a mano) y 11 (EAS y AAB, 2026-12-29); del 1, el cliente Web. Siguen pendientes de Luis: 8, 9, 12, 13, 14 y confirmar el consentimiento del 1. Nota de orden: el primer despliegue se hizo antes de cargar `JWT_SECRET` porque `secret put` exige que el Worker exista.
 
 Orden recomendado: (A) Google, parte previa a Play → (B) Cloudflare recursos y configuración → (C) migraciones → (D) primer despliegue del Worker (a mano) → (E) secretos (`wrangler secret put`, tras existir el Worker) y workflow → (F) EAS y AAB → (G) Play interno → (H) cliente Android de Google con la SHA-1 → (I) prueba en teléfono y prueba cerrada.
 
@@ -175,18 +175,18 @@ Orden recomendado: (A) Google, parte previa a Play → (B) Cloudflare recursos y
 | 2 | Crear D1 `criadero-kikirikis-prod` y bucket R2 `micriadero-fotos-prod`; apuntar `<ID-BASE-PROD>` y `<ID-CUENTA>` | Luis o Claude Code (`wrangler d1 create` es un comando remoto: aprobación individual) | https://dash.cloudflare.com/ |
 | 3 | Añadir `env.production` a `wrangler.jsonc`, ampliar `config.verificacion-produccion.test.ts`, adaptar scripts y redactar los workflows | Claude Code | repositorio |
 | 4 | Token de API de R2 «Object Read only» limitado al bucket de producción; anotar clave y secreto (HECHO 2026-12-26) | Luis | https://dash.cloudflare.com/ > R2 > Manage API tokens |
-| 5 | Contraseña de aplicación de Gmail | Luis | https://myaccount.google.com/apppasswords |
+| 5 | Contraseña de aplicación de Gmail (HECHO 2026-12-26) | Luis | https://myaccount.google.com/apppasswords |
 | 6 | Aplicar migraciones `0001`–`0015` a la D1 de producción y verificar | Luis (comandos `--remote` aprobados uno a uno) | terminal |
 | 7 | Primer despliegue del Worker a mano desde `trabajo/migracion-nube` (ver paso 10) y, después, `wrangler secret put` de los 7 secretos con `--env production` (HECHO 2026-12-26; verificación de extremo a extremo hecha, ver `documents/estado-actual.md`) | Luis (teclea los secretos) | su terminal |
 | 8 | Token de API de Cloudflare con permisos mínimos | Luis | https://dash.cloudflare.com/profile/api-tokens |
 | 9 | Crear Environments `production` y `production-activate` y cargar secreto y variables | Luis | GitHub > Settings > Environments |
 | 10 | Primer despliegue a mano desde `trabajo/migracion-nube` (se hace antes de cargar los secretos, paso 7); después, fusionar a `main` (decisión de Luis) y usar «Deploy API» (preparar y activar) | Luis (aprueba), Claude Code (prepara) | terminal; GitHub > Actions |
 | 11 | Crear variables de EAS de producción y lanzar `eas build --platform android --profile production` (HECHO 2026-12-29) | Luis (lanza o aprueba) | https://expo.dev/ |
-| 12 | Subir el primer AAB, activar Play App Signing y copiar la SHA-1 | Luis | https://play.google.com/console/ |
+| 12 | Subir el AAB versionCode 3 (el 2 no se sube), activar Play App Signing y copiar la SHA-1 | Luis | https://play.google.com/console/ |
 | 13 | Crear el cliente Android con esa SHA-1 y publicar la pantalla de consentimiento (si pide verificación, Luis avisa a Claude) | Luis | https://console.cloud.google.com/ |
 | 14 | Probar en teléfono (registro con correo, Google, fotos, eliminar cuenta) y lanzar la prueba cerrada | Luis | Play Console |
 
-Imprescindibles para Luis: 1, 4, 5, 6, 8, 9, 12, 13 (cuentas y secretos). El resto lo puede preparar Claude Code.
+Imprescindibles para Luis que quedan: 8, 9, 12, 13, 14 y confirmar el consentimiento del 1. El resto lo puede preparar Claude Code.
 
 ## 8. Riesgos y límites gratuitos
 
@@ -195,7 +195,7 @@ Imprescindibles para Luis: 1, 4, 5, 6, 8, 9, 12, 13 (cuentas y secretos). El res
 | CPU Workers Free | 10 ms de CPU por petición (developers.cloudflare.com/workers/platform/limits, verificado 2026-12-25) | Riesgo aceptado: registro (24 ms) y login (15 ms) lo superan en pruebas; reset y borrado sin medir. Qué ocurre exactamente al superarlo en producción: sin confirmar |
 | Peticiones Workers Free | 100.000 por día; al exceder, error 1027; reinicio a medianoche UTC (developers.cloudflare.com/workers/platform/limits y /pricing, verificado 2026-12-25) | Hecho verificado |
 | D1 Free | Almacenamiento y lecturas/escrituras por día | Cifras sin confirmar aquí (ver developers.cloudflare.com/d1/platform/limits) |
-| R2 Free | 10 GB-mes, 1 millón de operaciones Clase A, 10 millones Clase B, salida gratis (developers.cloudflare.com/r2/pricing, verificado 2026-12-25); el código usa `FOTOS_ALMACEN_GLOBAL_BYTES=10000000000` con freno al 80 % y `FOTOS_SUBIDAS_POR_MES=900000`. **AVISO:** R2 sube a 0,0185 USD/GB-mes desde 2027-01-01 para suscripciones pay-as-you-go (changelog 2026-12-08) | En la página de precios no consta que el bucket exija algo más que R2 activado; método de pago al crear el bucket: sin confirmar (comprobar al crearlo) |
+| R2 Free | 10 GB-mes, 1 millón de operaciones Clase A, 10 millones Clase B, salida gratis (developers.cloudflare.com/r2/pricing, verificado 2026-12-25); el código usa `FOTOS_ALMACEN_GLOBAL_BYTES=10000000000` con freno al 80 % y `FOTOS_SUBIDAS_POR_MES=900000`. **AVISO:** R2 sube a 0,0185 USD/GB-mes desde 2027-01-01 para suscripciones pay-as-you-go (changelog 2026-12-08) | En la página de precios no consta que el bucket exija algo más que R2 activado; crear el bucket no exigió método de pago |
 | Gmail SMTP | Gmail personal: 500 correos/día por cuenta (support.google.com; cifra dada por Luis). `send_global`: 80 envíos al día (código, `verification.service.ts`); `send_email`: 5 por hora por correo; `resend_cooldown`: 1 por minuto; `register_ip`: 5 por hora; `send_ip`: 15 por hora; `verify_email`: 10 por 10 min; `verify_ip`: 40 por hora | Reales, leídos del código |
 | Recuperación de contraseña | `reset_cooldown` 1/min, `reset_email_day` 10/día, `reset_global` 30/día, `reset_verify_email` 10/10 min, `reset_verify_ip` 40/h | Reales. Al emitir un código, `password-reset.service.ts:256-259` consulta `reset_global` (30/día) y `send_global` (el mismo contador de 80/día de verificación, `verification.service.ts:26`): el contador de 80 es **compartido** y el total diario de correos queda en 80 como máximo. Si se agota cualquiera de los dos, la recuperación no rechaza la petición: solo registra un error y no envía. |
 | Eliminación de cuenta | 5 intentos por 10 min por usuario | Real |
@@ -212,8 +212,6 @@ Siguen abiertas (sin confirmar):
 | N.º | Duda | Qué falta |
 |---|---|---|
 | 1 | Publicar Google con permisos básicos sin verificación de marca | Comprobarlo en la consola al publicar |
-| 2 | `workers_dev` y `preview_urls` con `--env production` | Documentación de Cloudflare |
-| 3 | `versions upload` hereda los secretos de la versión activa | Documentación de Cloudflare |
-| 4 | Crear el bucket R2 exige método de pago | Comprobarlo al crearlo |
-| 5 | Ruta exacta del menú de Play para la SHA-1 | Comprobarlo en la consola |
-| 6 | CPU de reset y borrado de cuenta en producción | Medir tras desplegar |
+| 2 | `versions upload` hereda los secretos de la versión activa | Documentación de Cloudflare |
+| 3 | Ruta exacta del menú de Play para la SHA-1 | Comprobarlo en la consola |
+| 4 | CPU de reset y borrado de cuenta en producción | Medir (ya desplegado) |
