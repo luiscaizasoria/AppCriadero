@@ -2,6 +2,27 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-12.md` (2026-11-24 a 2026-12-10) y `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-29 sesión 21
+- Hecho: push de `cfd92c3` (local y remoto iguales); un build de producción en EAS desde ese commit: AAB 1.0.3, versionCode 2, 64,5 MB, unos 13 min, sin cola.
+- Comprobado en el AAB: paquete correcto, sin `RECORD_AUDIO`, misma clave de firma que los APK anteriores, URL y cliente de Google de producción y ninguno de desarrollo ni pruebas.
+- Confirmado por Luis: el correo de verificación de producción llega desde «MiCriadero» a la bandeja principal, con saludo por nombre, código de 6 dígitos y «vence en 10 minutos».
+- Hallazgo: el manifiesto incluye `SYSTEM_ALERT_WINDOW` y `allowBackup=true`; sin decidir si se quitan (exige otro build).
+- Sin comprobar: ejecución del AAB en un teléfono. No se subió a Play.
+- Próximo paso exacto: aprobar el push del commit de documentación y decidir esos dos puntos antes de subir el AAB a Play Console.
+
+## 2026-12-26 cierre
+- Resumen de las sesiones 18 a 20 (no repite sus detalles; ver cada una).
+- Hecho: producción creada en el plan gratuito: D1 y bucket R2 de producción, `env.production` en `api/wrangler.jsonc` (`72b7161`); migraciones `0001`–`0015` aplicadas; Worker de producción desplegado a mano; siete secretos cargados (`JWT_SECRET`, `SMTP_USER`, `EMAIL_FROM`, `SMTP_PASSWORD`, `R2_ACCOUNT_ID` y claves R2).
+- Comprobado: verificación de extremo a extremo con cuenta de prueba creada y borrada (correo real, foto con la misma huella, borrado de cuenta; D1 de producción en 0 usuarios y 0 filas de datos).
+- Hecho: perfil `production` de EAS listo (`cfd92c3`; bundle verificado con `--clear`). Build NO lanzado.
+- Commits: `72b7161`, `14b1933`, `06d2691` y `92edd32` en el remoto; `cfd92c3` local sin subir.
+- Decisión: desplegar antes de cargar `JWT_SECRET`; motivo: `secret put` exige que el Worker exista.
+- Decisión: `SMTP_USER` y `EMAIL_FROM` como secretos; motivo: el repositorio es público.
+- Decisión: `EMAIL_FROM` solo con la dirección y el nombre visible en `EMAIL_FROM_NAME`; motivo: igual que en pruebas.
+- Decisión: verificación en producción con datos de prueba y borrado al final; motivo: no dejar datos reales.
+- Pendiente: push de `cfd92c3` (aprobación de Luis); lanzar el AAB (1.0.3, versionCode 2 previsto); remitente y bandeja del correo sin confirmar; permiso de solo lectura del token R2 sin probar con escritura; CPU real sin medir; manifiesto del AAB; Google fuera de Testing; 8 decisiones de la sección 9 del plan.
+- Próximo paso exacto: aprobar el push de `cfd92c3` y decidir si se lanza `npx eas-cli build --platform android --profile production`.
+
 ## 2026-12-26 sesión 20
 - Hecho: push de `06d2691` y `92edd32` (remoto en `92edd32`); perfil `production` de `eas.json` con `environment: production` y `app-bundle` (+4 líneas, sin commit); variables de EAS `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` en production (plaintext).
 - Comprobado: typecheck OK; `expo export` Android OK y el bundle lleva la URL y el cliente de producción, no los de pruebas (exige `--clear` al cambiar variables). Saldrá 1.0.3, versionCode 2. Build NO lanzado; builds de este mes: 1 (cuota restante no visible).

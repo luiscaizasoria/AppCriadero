@@ -1,6 +1,6 @@
 # Ambiente de producción (diseño)
 
-Estado: **parcialmente ejecutado** (2026-12-26): hechos los recursos de Cloudflare (D1 y bucket R2), `env.production`, las migraciones `0001`–`0015`, el primer despliegue a mano (`--env production`) y los siete secretos, con verificación de extremo a extremo en producción (cuenta de prueba creada y borrada, 2026-12-26; ver `documents/estado-actual.md`); faltan Google, EAS, AAB y Play, y las 8 decisiones de la sección 9. Hasta el 2026-12-25 era solo diseño. Cubre las tareas 7 (Google de producción), 8 (ambientes y despliegue) y 9 (EAS de producción y AAB). Basado en `api/wrangler.jsonc`, `api/migrations/0001`–`0015`, `api/src`, `api/test/config.verificacion-produccion.test.ts`, `eas.json`, `app.json`, `src/config/dataSource.js`, `src/api/google*.js` y, como modelo, los workflows locales de CuidaTuBilletera (`ci.yml`, `deploy.yml`, `docs/006-DESPLIEGUE.md`; no se leyeron sus scripts `scripts/*.js`).
+Estado: **parcialmente ejecutado** (2026-12-26): hechos los recursos de Cloudflare (D1 y bucket R2), `env.production`, las migraciones `0001`–`0015`, el primer despliegue a mano (`--env production`) y los siete secretos, con verificación de extremo a extremo en producción (cuenta de prueba creada y borrada, 2026-12-26; ver `documents/estado-actual.md`); EAS y AAB hechos (2026-12-29); faltan Google y Play, y las 8 decisiones de la sección 9. Hasta el 2026-12-25 era solo diseño. Cubre las tareas 7 (Google de producción), 8 (ambientes y despliegue) y 9 (EAS de producción y AAB). Basado en `api/wrangler.jsonc`, `api/migrations/0001`–`0015`, `api/src`, `api/test/config.verificacion-produccion.test.ts`, `eas.json`, `app.json`, `src/config/dataSource.js`, `src/api/google*.js` y, como modelo, los workflows locales de CuidaTuBilletera (`ci.yml`, `deploy.yml`, `docs/006-DESPLIEGUE.md`; no se leyeron sus scripts `scripts/*.js`).
 
 Repositorio público: este documento solo usa marcadores (`<ID-CUENTA>`, `<URL-WORKER-PROD>`, `<ID-BASE-PROD>`, `<ID-CLIENTE-WEB-PROD>`, `<PROYECTO-GCLOUD-PROD>`, `<PROYECTO-GCLOUD-PRUEBAS>`).
 
@@ -135,16 +135,16 @@ Variables `EXPO_PUBLIC_*` que lee el código (grep en `src/` y `App.js`):
 | Variable | Dónde se lee | Valor en producción |
 |---|---|---|
 | `EXPO_PUBLIC_DATA_SOURCE` | `src/config/dataSource.js:14` | `api`, ya fijada en `eas.json` líneas 17–19 |
-| `EXPO_PUBLIC_API_URL` | `src/config/dataSource.js:24`; error en `src/api/apiClient.js:56` | `<URL-WORKER-PROD>` (sin barra final); **falta**, no está en `eas.json` |
-| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | `src/api/googleAuth.js:86–87` y `googleReautenticacion.js:41–42` | `<ID-CLIENTE-WEB-PROD>.apps.googleusercontent.com`; **falta** |
+| `EXPO_PUBLIC_API_URL` | `src/config/dataSource.js:24`; error en `src/api/apiClient.js:56` | `<URL-WORKER-PROD>` (sin barra final); **hecho**, en EAS |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | `src/api/googleAuth.js:86–87` y `googleReautenticacion.js:41–42` | `<ID-CLIENTE-WEB-PROD>.apps.googleusercontent.com`; **hecho**, en EAS |
 
-Cómo crearlas sin guardarlas en archivos (las `EXPO_PUBLIC_*` son públicas en el binario; no son secretos): `eas env:set --name EXPO_PUBLIC_API_URL --value <URL-WORKER-PROD> --environment production --visibility plaintext` (crea o actualiza; igual para el ID web). Fuente: docs.expo.dev/eas/environment-variables y `eas env --help` de la eas-cli local (verificado 2026-12-25). En la versión local solo figuran `env:set` y `env:list`; **`env:create` no aparece** en su ayuda, así que se usa `env:set`. Comprobar con `eas env:list --environment production`. El perfil `production` de `eas.json` debe llevar `"environment": "production"` (hoy solo `development` lo declara; cambio de configuración que requiere orden y que Luis ya decidió).
+Cómo crearlas sin guardarlas en archivos (las `EXPO_PUBLIC_*` son públicas en el binario; no son secretos): `eas env:set --name EXPO_PUBLIC_API_URL --value <URL-WORKER-PROD> --environment production --visibility plaintext` (crea o actualiza; igual para el ID web). Fuente: docs.expo.dev/eas/environment-variables y `eas env --help` de la eas-cli local (verificado 2026-12-25). `env:create` está deprecado, pero funcionó con eas-cli 25.3.0. Comprobar con `eas env:list --environment production`. El perfil `production` de `eas.json` ya lleva `"environment": "production"`.
 
 Comprobar que el AAB no lleve valores de pruebas: (1) `eas env:list --environment production` no contiene ninguna URL de Workers de pruebas ni el ID de cliente del proyecto `<PROYECTO-GCLOUD-PRUEBAS>`; (2) tras el build, descargar el AAB y buscar en el bundle de JavaScript (`index.android.bundle`, extraído con `bundletool` o descomprimiendo) la cadena `-test.` de la URL de pruebas y el ID de cliente de pruebas; debe haber 0 coincidencias; (3) el perfil `development` y `.env` locales no se usan en `eas build`.
 
-Cambios de código o configuración que dependen de producción (actualización 2026-12-26: `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` ya están creadas en el entorno production de EAS y `eas.json` lleva `"environment": "production"` y `app-bundle`, cambio local sin commit; lo de «falta» en la tabla anterior queda **hecho**; el punto 1 siguiente queda **hecho** vía EAS; build aún no lanzado):
+Cambios de código o configuración que dependen de producción (actualización 2026-12-26: `EXPO_PUBLIC_API_URL` y `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` ya están creadas en el entorno production de EAS y `eas.json` lleva `"environment": "production"` y `app-bundle`; el punto 1 siguiente queda **hecho** vía EAS; AAB generado el 2026-12-29):
 
-1. `eas.json:17–19`: añadir (o referenciar desde EAS) `EXPO_PUBLIC_API_URL` y el ID web; hoy solo está `DATA_SOURCE`.
+1. `EXPO_PUBLIC_API_URL` y el ID web: **hecho**, en variables de EAS; `eas.json` solo lleva `DATA_SOURCE`.
 2. `eas.json:22–24`: `submit.production` está vacío; Play exige además la cuenta de servicio o subida manual del primer AAB.
 3. `app.json:5` (`version` 1.0.3) y `autoIncrement: true` con `appVersionSource: remote`: el `versionCode` lo gestiona EAS.
 4. `app.json:12–15`: paquete `com.luiscaizasoria.micriadero` debe coincidir con el cliente Android de Google Cloud.
@@ -181,7 +181,7 @@ Orden recomendado: (A) Google, parte previa a Play → (B) Cloudflare recursos y
 | 8 | Token de API de Cloudflare con permisos mínimos | Luis | https://dash.cloudflare.com/profile/api-tokens |
 | 9 | Crear Environments `production` y `production-activate` y cargar secreto y variables | Luis | GitHub > Settings > Environments |
 | 10 | Primer despliegue a mano desde `trabajo/migracion-nube` (se hace antes de cargar los secretos, paso 7); después, fusionar a `main` (decisión de Luis) y usar «Deploy API» (preparar y activar) | Luis (aprueba), Claude Code (prepara) | terminal; GitHub > Actions |
-| 11 | Crear variables de EAS de producción y lanzar `eas build --platform android --profile production` | Luis (lanza o aprueba) | https://expo.dev/ |
+| 11 | Crear variables de EAS de producción y lanzar `eas build --platform android --profile production` (HECHO 2026-12-29) | Luis (lanza o aprueba) | https://expo.dev/ |
 | 12 | Subir el primer AAB, activar Play App Signing y copiar la SHA-1 | Luis | https://play.google.com/console/ |
 | 13 | Crear el cliente Android con esa SHA-1 y publicar la pantalla de consentimiento (si pide verificación, Luis avisa a Claude) | Luis | https://console.cloud.google.com/ |
 | 14 | Probar en teléfono (registro con correo, Google, fotos, eliminar cuenta) y lanzar la prueba cerrada | Luis | Play Console |
