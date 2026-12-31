@@ -38,6 +38,12 @@ export class FichaAveError extends Error {
 /** Texto para mostrar ante cualquier error de fichaAveService.js. */
 export function mensajeErrorFicha(err) {
 
+    if (err?.status === 401 && err.code !== 'ACCOUNT_DELETED') {
+
+        return 'Tu sesión terminó. Inicia sesión de nuevo.';
+
+    }
+
     return (
         MENSAJES_FICHA[err?.code] ||
         (err?.name === 'ApiError' && err.message) ||

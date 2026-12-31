@@ -28,12 +28,17 @@ import {
 } from '../../api/accesoApi';
 
 import {
-    obtenerAvePorIdSinFoto
+    obtenerAvePorIdSinFoto,
+    obtenerBajaAve
 } from '../../repositories/AveRepository.api';
 
 import {
     obtenerEvolucionesAve
 } from '../../repositories/CicloVidaRepository.api';
+
+import {
+    obtenerTodasLasAves
+} from '../../repositories/GenealogiaRepository.api';
 
 import {
     accionesDeReduccion,
@@ -75,7 +80,10 @@ import {
 
 const LADO_DESTACADA = 1000;
 
-const LADO_HISTORIAL = 500;
+const LADO_HISTORIAL = 700;
+
+// Fotos en circulo del arbol: el ave, su padre y su madre.
+const LADO_ARBOL = 400;
 
 const ESPERA_FOTOS_MS = 30000;
 
@@ -141,8 +149,45 @@ async function borrar(uri) {
 }
 
 
-/** La raza de un padre es un extra: si falla la lectura, se omite. */
-async function leerPadre(id) {
+/**
+ * Un dato que no es imprescindible: si falla la lectura, la ficha sale sin el y
+ * `alFallar` lo anota. Un 401 (sesion caducada o cuenta eliminada) si se propaga,
+ * como en el resto de la app: apiFetch ya cerro la sesion.
+ */
+async function opcional(lectura, alFallar) {
+
+    try {
+
+        return await lectura();
+
+    }
+    catch (error) {
+
+        if (error?.status === 401) {
+
+            throw error;
+
+        }
+
+        alFallar();
+
+        return null;
+
+    }
+
+}
+
+
+/** La foto recien tomada puede seguir en la cola de subida. */
+async function conFotoPendiente(fila) {
+
+    return (await aplicarPendientes([fila], { aveId: ave => ave.id }))[0];
+
+}
+
+
+/** Los datos de un padre son un extra: su codigo ya viene con el ave. */
+async function leerPadre(id, alFallar) {
 
     if (!id) {
 
@@ -150,16 +195,41 @@ async function leerPadre(id) {
 
     }
 
-    try {
+    return opcional(
+        async () => {
 
-        return await obtenerAvePorIdSinFoto(id);
+            const padre = await obtenerAvePorIdSinFoto(id);
 
-    }
-    catch (error) {
+            return padre ? conFotoPendiente(padre) : null;
+
+        },
+        alFallar
+    );
+
+}
+
+
+/** Solo la fecha: la causa y el detalle de la baja no van en la ficha. */
+async function leerFechaMuerte(ave, alFallar) {
+
+    if (ave?.estado !== 'FALLECIDA') {
 
         return null;
 
     }
+
+    const baja = await opcional(() => obtenerBajaAve(ave.id), alFallar);
+
+    return baja?.tipo === 'MUERTE' ? baja.fecha : null;
+
+}
+
+
+async function leerPadreConMuerte(id, alFallar) {
+
+    const fila = await leerPadre(id, alFallar);
+
+    return { fila, muerte: await leerFechaMuerte(fila, alFallar) };
 
 }
 
@@ -182,16 +252,38 @@ async function leerDatos(aveId) {
 
     }
 
-    // La foto recien tomada puede seguir en la cola de subida.
-    const [[ave], evoluciones, criadero, padre, madre] = await Promise.all([
-        aplicarPendientes([leida], { aveId: fila => fila.id }),
+    let datosIncompletos = false;
+
+    const alFallar = () => {
+
+        datosIncompletos = true;
+
+    };
+
+    const [ave, evoluciones, criadero, padre, madre, muerte, aves] = await Promise.all([
+        conFotoPendiente(leida),
         obtenerEvolucionesAve(aveId),
         obtenerCriadero(criaderoId),
-        leerPadre(leida.padre_id),
-        leerPadre(leida.madre_id)
+        leerPadreConMuerte(leida.padre_id, alFallar),
+        leerPadreConMuerte(leida.madre_id, alFallar),
+        leerFechaMuerte(leida, alFallar),
+        opcional(obtenerTodasLasAves, alFallar)
     ]);
 
-    return construirFicha({ ave, evoluciones, criadero, padre, madre });
+    return construirFicha({
+        ave,
+        evoluciones,
+        criadero,
+        padre: padre.fila,
+        madre: madre.fila,
+        aves,
+        muertes: {
+            ave: muerte,
+            padre: padre.muerte,
+            madre: madre.muerte
+        },
+        datosIncompletos
+    });
 
 }
 
@@ -445,27 +537,47 @@ export async function generarFichaAve(aveId, { alProgresar } = {}) {
 
     const ficha = await leerDatos(aveId);
 
-    const total = ficha.fotos.length + (ficha.claveDestacada ? 1 : 0);
+    // Cada foto se prepara una sola vez por tamaño, aunque salga en varios sitios.
+    const identificar = (clave, lado) => `${lado}|${clave}`;
+
+    const pedidas = new Map(
+        [
+            [ficha.claveDestacada, LADO_DESTACADA],
+            [ficha.claveDestacada, LADO_ARBOL],
+            [ficha.padre.clave, LADO_ARBOL],
+            [ficha.madre.clave, LADO_ARBOL],
+            ...ficha.fotos.map(({ clave }) => [clave, LADO_HISTORIAL])
+        ]
+            .filter(([clave]) => clave)
+            .map(([clave, lado]) => [identificar(clave, lado), { clave, lado }])
+    );
+
+    const total = pedidas.size;
 
     avisar('fotos', 0, total);
 
     const rutas = await resolverRutas(
-        new Set(
-            [ficha.claveDestacada, ...ficha.fotos.map(f => f.clave)]
-                .filter(Boolean)
-        )
+        new Set([...pedidas.values()].map(({ clave }) => clave))
     );
 
-    // Una misma foto puede ir destacada y en el historial: se cuenta una vez.
+    // Una misma foto puede ir en varios sitios: si falta, se cuenta una vez.
     const omitidas = new Set();
+
+    const imagenes = new Map();
 
     let hechas = 0;
 
-    const preparar = async (clave, lado) => {
+    // De una en una para no agotar la memoria.
+    for (const [id, { clave, lado }] of pedidas) {
 
         const imagen = await prepararImagen(rutas.get(clave), lado);
 
-        if (!imagen) {
+        if (imagen) {
+
+            imagenes.set(id, imagen);
+
+        }
+        else {
 
             omitidas.add(clave);
 
@@ -475,28 +587,27 @@ export async function generarFichaAve(aveId, { alProgresar } = {}) {
 
         avisar('fotos', hechas, total);
 
-        return imagen;
-
-    };
-
-    const imagenDestacada = ficha.claveDestacada
-        ? await preparar(ficha.claveDestacada, LADO_DESTACADA)
-        : null;
-
-    const fotos = [];
-
-    // De una en una para no agotar la memoria.
-    for (const { clave, fecha } of ficha.fotos) {
-
-        const imagen = await preparar(clave, LADO_HISTORIAL);
-
-        if (imagen) {
-
-            fotos.push({ fecha, imagen });
-
-        }
-
     }
+
+    const imagenDe = (clave, lado) =>
+        imagenes.get(identificar(clave, lado)) || null;
+
+    const fotos = ficha.fotos
+        .map(foto => ({ ...foto, imagen: imagenDe(foto.clave, LADO_HISTORIAL) }))
+        .filter(foto => foto.imagen);
+
+    // Si falta la foto actual, la mas reciente del historial que si se preparo.
+    const imagenDelAve = lado =>
+        imagenDe(ficha.claveDestacada, lado) ||
+        fotos[fotos.length - 1]?.imagen ||
+        null;
+
+    // La foto actual puede no estar en el historial (se cambio al editar): si
+    // falta y se usa otra en su lugar, tambien se avisa en la ficha.
+    const actualSustituida =
+        fotos.length > 0 &&
+        omitidas.has(ficha.claveDestacada) &&
+        !ficha.fotos.some(foto => foto.clave === ficha.claveDestacada);
 
     avisar('pdf', total, total);
 
@@ -506,9 +617,15 @@ export async function generarFichaAve(aveId, { alProgresar } = {}) {
         impresion,
         construirHtmlFicha({
             ficha,
-            imagenDestacada,
+            imagenDestacada: imagenDelAve(LADO_DESTACADA),
+            imagenesArbol: {
+                ave: imagenDelAve(LADO_ARBOL),
+                padre: imagenDe(ficha.padre.clave, LADO_ARBOL),
+                madre: imagenDe(ficha.madre.clave, LADO_ARBOL)
+            },
             fotos,
-            fotosOmitidas: omitidas.size
+            fotosOmitidas:
+                ficha.fotos.length - fotos.length + (actualSustituida ? 1 : 0)
         }),
         nombreArchivo,
         sigueLaSesion

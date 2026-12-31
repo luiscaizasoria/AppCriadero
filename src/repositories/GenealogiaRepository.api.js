@@ -24,7 +24,8 @@ import {
 } from '../services/fotos/puenteFotos';
 
 
-async function obtenerTodasLasAves() {
+/** Tambien la usa la ficha en PDF (services/fichaAve). `foto_uri` es la clave. */
+export async function obtenerTodasLasAves() {
 
     const ruta = await rutaAves();
 
