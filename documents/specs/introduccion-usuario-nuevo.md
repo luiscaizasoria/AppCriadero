@@ -39,7 +39,7 @@ Fuera:
 
 | Paso | Pantalla y ruta | Obligatorio en la pantalla | Obligatorio en la API |
 |---|---|---|---|
-| Crear criadero | `SeleccionCriadero` (`SeleccionCriaderoScreen.js:176-199`) | Los 6: nombre, país (viene «Ecuador»), provincia, ciudad, teléfono, correo de contacto. Mensaje «Completa todos los datos del criadero.» | `POST /criaderos` (`criaderos.service.ts:43-52`): los mismos 6 (`VALIDATION_ERROR`). `descripcion` y `direccion` opcionales; la app no los envía. |
+| Crear criadero | `SeleccionCriadero` (`SeleccionCriaderoScreen.js:176-199`) | Desde la 1.0.4 solo nombre y país son obligatorios y no hay correo de contacto. Antes, los 6: nombre, país (viene «Ecuador»), provincia, ciudad, teléfono, correo de contacto. Mensaje «Completa todos los datos del criadero.» | `POST /criaderos` (`criaderos.service.ts:43-52`): los mismos 6 (`VALIDATION_ERROR`). `descripcion` y `direccion` opcionales; la app no los envía. |
 | Crear jaula | Inicio → Jaulas → `NuevaJaula` (`NuevaJaulaScreen.js:80-93`); ruta compartida en las pilas de Inicio, Jaulas y Más (`pantallasCompartidas.js:47`) | Solo **código** («Ingresa un código para la jaula.»). Nombre, ubicación y tipo (por defecto «General») opcionales. | Misma regla que V1 (spec de jaulas). |
 | Registrar ave | `NuevaAve` (`pantallasCompartidas.js:31`; `NuevaAveScreen.js:874-917`) | **Código, raza y sexo**. Según el origen puede exigir edad en meses, criadero de origen y método de envío (líneas 1072-1112). No exige jaula. | Misma regla que V1 (spec de aves). |
 

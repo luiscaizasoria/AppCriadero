@@ -113,7 +113,7 @@ Forma base `{ id, tipo, fecha, titulo, detalle, ... }`. Textos literales:
 **2.3 `ave_evolucion` (`:245-389`)**:
 - Copia del arreglo ordenada **ascendente** por `obtenerTimestamp(fecha)` (`:245-258`; el sort es estable, así que los empates conservan el orden de la consulta: id DESC).
 - Se recorre con `evolucionAnterior = null` al inicio. Para cada `item`: `observacion = String(item.observacion || '').trim()`.
-  - Si `observacion.toLowerCase() === 'registro inicial'`: `evolucionAnterior = item; continue` (no genera evento, pero sí es la base de comparación del siguiente) (`:277-288`).
+  - Si `observacion.toLowerCase() === 'registro inicial'`: `evolucionAnterior = item; continue` (no genera evento, pero sí es la base de comparación del siguiente) (`:277-288`). **Excepción (1.0.4, modo API):** si esa fila tiene foto, genera un evento `EVOLUCION` «Registro inicial» con ella.
   - Si no, `detalleEvolucion = []` y se agrega, en este orden (`:294-365`):
     1. `agregarCambioMedida(Peso, anterior.peso_gramos, item.peso_gramos, 'g')`, luego `Altura` con `altura_cm` y `cm`, luego `Largo` con `largo_cm` y `cm` (`:770-852`). Vacío = `null`, `undefined` o `''`. Reglas: ambos vacíos → nada; ambos con valor e iguales por `Number()` → nada; anterior vacío y actual con valor → `"{label}: {Number(actual)} {unidad}"`; anterior con valor y actual vacío → `"{label}: {Number(anterior)} {unidad} → sin dato"`; ambos con valor distintos → `"{label}: {Number(anterior)} {unidad} → {Number(actual)} {unidad}"`. (Las flechas son `→`.)
     2. Si `normalizarTexto(anterior?.foto_uri) !== normalizarTexto(item.foto_uri)` → `'Fotografía actualizada.'` (`normalizarTexto` = `String(v || '').trim()`; sin anterior, compara contra `''`).

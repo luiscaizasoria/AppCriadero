@@ -2,6 +2,18 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-12.md` (2026-11-24 a 2026-12-10) y `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-31 sesión 23
+- Hecho: push de `6c93c61` y `b603316`. Versión 1.0.4 en `29db72c` (servidor), `ea80dfb` (Google y foto inicial), `ebcbc9b` (formulario) y `6a568b0` (ficha PDF, tutorial).
+- Prueba interna de Play publicada el 2026-12-29 con versionCode 3; tester: solo Luis. Su resultado: registro con correo y código, fotos y borrar cuenta OK; falla «Continuar con Google».
+- Huellas SHA-1 de Play (públicas): clásica `21:99:22:4A:63:5E:72:F5:C2:4F:DB:26:85:D4:73:BF:27:C1:E7:19`; anterior `B7:A9:F2:BD:26:32:8A:28:21:8D:D7:05:23:81:61:E8:E2:50:BD:E5`; poscuántica `01:89:A3:A8:9B:66:07:E8:8C:ED:C3:48:EE:CD:56:56:5D:E9:59:4E`.
+- Google Cloud (`micriadero-prod`): tres clientes OAuth Android, uno por huella; consentimiento en «Prueba» con la cuenta de Luis como usuario de prueba.
+- Despliegues: Worker de pruebas y de producción (`health` 200). Sin migración: las columnas ya admitían NULL.
+- Pruebas: unitarias 1036/1036, integración 308/308, `/probar datos` 153/153. Un build: AAB 1.0.4, versionCode 4.
+- Decisión: tutorial propio, sin librería; motivo: las existentes no resuelven el cambio entre pestañas y pilas.
+- Decisión: selector de país propio; motivo: las librerías del ramo arrastran una dependencia sospechosa.
+- Sin comprobar: todo lo visual en el teléfono y que Google funcione.
+- Próximo paso exacto: aprobar el push y subir el versionCode 4 a la prueba interna.
+
 ## 2026-12-29 sesión 22
 - Hecho: push de `88cae10`; `app.json` bloquea `SYSTEM_ALERT_WINDOW` y fija `allowBackup: false` (`6c93c61`); un build de producción desde ese commit: AAB 1.0.3, versionCode 3, 64,5 MB, unos 15 min.
 - Comprobado en el AAB: el manifiesto solo cambia en versionCode, ese permiso y `allowBackup`; misma clave de firma; URL y cliente de Google de producción. El permiso venía de la plantilla base de Expo.
