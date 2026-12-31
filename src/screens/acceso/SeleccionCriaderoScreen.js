@@ -34,6 +34,14 @@ import {
     leerRecorrido
 } from '../../services/introduccion/introduccionAlmacen';
 
+import {
+    PAIS_POR_DEFECTO
+} from '../../services/telefono/telefonoLogica';
+
+import {
+    prepararCriadero
+} from '../../services/telefono/criaderoFormulario';
+
 import Boton from '../../components/Boton';
 import CampoTexto from '../../components/CampoTexto';
 import Tarjeta from '../../components/Tarjeta';
@@ -43,6 +51,8 @@ import EstadoCarga from '../../components/EstadoCarga';
 import FondoPantalla from '../../components/FondoPantalla';
 import useGuardaEnvio from '../../components/useGuardaEnvio';
 import useValidacion from '../../components/useValidacion';
+
+import CampoTelefono from './CampoTelefono';
 
 import {
     PantallaAcceso,
@@ -55,8 +65,7 @@ const FORMULARIO_VACIO = {
     pais: 'Ecuador',
     provincia: '',
     ciudad: '',
-    telefono: '',
-    correoContacto: ''
+    telefono: ''
 };
 
 
@@ -64,9 +73,7 @@ const ICONOS_CAMPO = {
     nombre: 'home-outline',
     pais: 'earth-outline',
     provincia: 'map-outline',
-    ciudad: 'location-outline',
-    telefono: 'call-outline',
-    correoContacto: 'correo'
+    ciudad: 'location-outline'
 };
 
 
@@ -95,6 +102,10 @@ export default function SeleccionCriaderoScreen({
 
     const [cerrando, setCerrando] =
         useState(false);
+
+    // País del código telefónico: independiente del campo «País»
+    const [isoTelefono, setIsoTelefono] =
+        useState(PAIS_POR_DEFECTO);
 
     const guardia = useGuardaEnvio();
 
@@ -211,23 +222,17 @@ export default function SeleccionCriaderoScreen({
 
     const crear = async () => {
 
-        const datos = {
-            nombre: formulario.nombre.trim(),
-            pais: formulario.pais.trim(),
-            provincia: formulario.provincia.trim(),
-            ciudad: formulario.ciudad.trim(),
-            telefono: formulario.telefono.trim(),
-            correoContacto: formulario.correoContacto.trim()
-        };
+        const { errores, datos } =
+            prepararCriadero(formulario, isoTelefono);
 
-        if (Object.values(datos).some(valor => !valor)) {
+        if (errores.length > 0) {
 
-            // Mismo mensaje de antes, ahora bajo el primer campo vacío (borde rojo, scroll y foco).
+            // Mensaje bajo cada campo (borde rojo); scroll y foco al primero.
             setError(null);
 
             v.fallar(
-                Object.keys(datos).filter(clave => !datos[clave]),
-                'Completa todos los datos del criadero.'
+                errores.map(e => e.campo),
+                errores.map(e => e.mensaje)
             );
 
             return;
@@ -282,12 +287,10 @@ export default function SeleccionCriaderoScreen({
 
 
     const campos = [
-        ['nombre', 'Nombre del criadero', 'default'],
-        ['pais', 'País', 'default'],
-        ['provincia', 'Provincia', 'default'],
-        ['ciudad', 'Ciudad', 'default'],
-        ['telefono', 'Teléfono', 'phone-pad'],
-        ['correoContacto', 'Correo de contacto', 'email-address']
+        ['nombre', 'Nombre del criadero'],
+        ['pais', 'País'],
+        ['provincia', 'Provincia o estado (opcional)'],
+        ['ciudad', 'Ciudad (opcional)']
     ];
 
 
@@ -373,7 +376,7 @@ export default function SeleccionCriaderoScreen({
                     </Text>
 
                     {
-                        campos.map(([campo, etiqueta, teclado]) => (
+                        campos.map(([campo, etiqueta]) => (
 
                             <CampoTexto
                                 key={campo}
@@ -383,18 +386,31 @@ export default function SeleccionCriaderoScreen({
                                 onChangeText={
                                     valor => cambiar(campo, valor)
                                 }
-                                keyboardType={teclado}
-                                autoCapitalize={
-                                    campo === 'correoContacto'
-                                        ? 'none'
-                                        : 'sentences'
-                                }
+                                autoCapitalize="sentences"
                                 testID={`criadero-campo-${campo}`}
                                 {...v.props(campo)}
                             />
 
                         ))
                     }
+
+                    <CampoTelefono
+                        etiqueta="Teléfono (opcional)"
+                        iso={isoTelefono}
+                        onCambiarIso={nuevo => {
+
+                            setIsoTelefono(nuevo);
+
+                            v.limpiar('telefono');
+
+                        }}
+                        value={formulario.telefono}
+                        onChangeText={
+                            valor => cambiar('telefono', valor)
+                        }
+                        testID="criadero-campo-telefono"
+                        {...v.props('telefono')}
+                    />
 
                     <MensajeError mensaje={error} />
 

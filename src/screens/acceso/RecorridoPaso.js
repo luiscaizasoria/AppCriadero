@@ -33,7 +33,7 @@ export const PASOS_RECORRIDO = [
     },
     {
         titulo: 'Todo queda en tu cuenta',
-        texto: 'Tus datos se guardan en línea: podrás entrar desde otro teléfono con tu misma cuenta. Ten a mano el nombre, la provincia, la ciudad, el teléfono y el correo de contacto de tu criadero.'
+        texto: 'Tus datos se guardan en línea: podrás entrar desde otro teléfono con tu misma cuenta. Para crear tu criadero solo necesitas su nombre y el país; la provincia o estado, la ciudad y el teléfono son opcionales.'
     }
 ];
 

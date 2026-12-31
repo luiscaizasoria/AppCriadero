@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { buscar, cargarModulo, porDefecto, textos } from "./helpers/app-harness";
+import { buscar, cargarModulo, porDefecto, requerirDeLaApp, textos } from "./helpers/app-harness";
 
 /*
  * Pantallas de la introducción para usuarios nuevos. Mismo patrón que
@@ -186,9 +186,10 @@ describe("app: recorrido de bienvenida", () => {
 async function cargarSeleccion(opciones: { lista?: unknown[]; lectura?: unknown; lecturaLanza?: boolean }) {
   const acceso = {
     listarCriaderos: vi.fn(async () => opciones.lista ?? []),
-    crearCriadero: vi.fn(),
-    seleccionarCriadero: vi.fn(),
+    crearCriadero: vi.fn(async (_datos: unknown) => "cri-nuevo"),
+    seleccionarCriadero: vi.fn(async (_id: string) => undefined),
   };
+  const validacion = { fallar: vi.fn(), limpiar: vi.fn(), props: () => ({}) };
   const almacen = {
     leerRecorrido: vi.fn(async () => {
       if (opciones.lecturaLanza) throw new Error("falla");
@@ -196,13 +197,15 @@ async function cargarSeleccion(opciones: { lista?: unknown[]; lectura?: unknown;
     }),
   };
   const h = await cargarModulo("screens/acceso/SeleccionCriaderoScreen.js", {
-    reales: /introduccionLogica$/,
+    reales: /(introduccionLogica|telefonoLogica|criaderoFormulario|paisesNombres)$/,
     dobles: () => ({
+      "libphonenumber-js/min": requerirDeLaApp("libphonenumber-js/min"),
+      "./CampoTelefono": porDefecto("CampoTelefono"),
       "../../api/accesoApi": acceso,
       "../../api/sesion": { cerrarSesion: vi.fn() },
       "../../services/introduccion/introduccionAlmacen": almacen,
       "../../components/useGuardaEnvio": porDefecto(() => (f: unknown) => f),
-      "../../components/useValidacion": porDefecto(() => ({ fallar: vi.fn(), props: () => ({}) })),
+      "../../components/useValidacion": porDefecto(() => validacion),
       "./componentesAcceso": {
         PantallaAcceso: "PantallaAcceso",
         MensajeError: "MensajeError",
@@ -212,7 +215,17 @@ async function cargarSeleccion(opciones: { lista?: unknown[]; lectura?: unknown;
   const navigation = { navigate: vi.fn() };
   const r = h.render(h.exports.default, { navigation });
   await h.correrEfectos(r);
-  return { h, r, navigation, acceso, almacen };
+
+  /** Formulario abierto; el estado va por orden de useState (1: formulario, 7: país del teléfono). */
+  const formulario = (valores: Record<string, string> = {}, iso = "EC") => {
+    const estado: unknown[] = [];
+    estado[0] = [];
+    estado[1] = { nombre: "", pais: "Ecuador", provincia: "", ciudad: "", telefono: "", ...valores };
+    estado[2] = true;
+    estado[7] = iso;
+    return h.render(h.exports.default, { navigation }, estado);
+  };
+  return { h, r, navigation, acceso, almacen, validacion, formulario };
 }
 
 describe("app: SeleccionCriadero con recorrido", () => {
@@ -270,6 +283,53 @@ describe("app: SeleccionCriadero con recorrido", () => {
     expect(navigation.navigate).not.toHaveBeenCalled();
     expect(r.setters[0]).toHaveBeenLastCalledWith([]);
     expect(r.setters[2]).toHaveBeenLastCalledWith(true);
+  });
+});
+
+describe("app: formulario «Nuevo criadero»", () => {
+  it("debe mostrar provincia, ciudad y teléfono como opcionales y no pedir correo de contacto", async () => {
+    const { formulario } = await cargarSeleccion({});
+    const { arbol } = formulario();
+    const etiqueta = (campo: string) => buscar(arbol, `criadero-campo-${campo}`)?.props.etiqueta;
+
+    expect(etiqueta("nombre")).toBe("Nombre del criadero");
+    expect(etiqueta("pais")).toBe("País");
+    expect(etiqueta("provincia")).toMatch(/\(opcional\)$/);
+    expect(etiqueta("ciudad")).toMatch(/\(opcional\)$/);
+    expect(etiqueta("telefono")).toMatch(/\(opcional\)$/);
+    expect(buscar(arbol, "criadero-campo-correoContacto")).toBeUndefined();
+  });
+
+  it("debe crear el criadero solo con nombre y país", async () => {
+    const { formulario, acceso, validacion } = await cargarSeleccion({});
+    const { arbol } = formulario({ nombre: " El Gallo " });
+    await buscar(arbol, "seleccion-crear-criadero")?.props.onPress();
+
+    expect(validacion.fallar).not.toHaveBeenCalled();
+    expect(acceso.crearCriadero.mock.calls).toEqual([[{ nombre: "El Gallo", pais: "Ecuador" }]]);
+    expect(acceso.seleccionarCriadero).toHaveBeenCalledWith("cri-nuevo");
+  });
+
+  it("debe enviar el teléfono en E.164 con el país elegido en el selector", async () => {
+    const { formulario, acceso } = await cargarSeleccion({});
+    const { arbol } = formulario({ nombre: "El Gallo", telefono: "321 123 4567" }, "CO");
+    expect(buscar(arbol, "criadero-campo-telefono")?.props.iso).toBe("CO");
+    await buscar(arbol, "seleccion-crear-criadero")?.props.onPress();
+
+    expect(acceso.crearCriadero).toHaveBeenCalledWith({
+      nombre: "El Gallo",
+      pais: "Ecuador",
+      telefono: "+573211234567",
+    });
+  });
+
+  it("debe marcar el teléfono no válido y no llamar a la API", async () => {
+    const { formulario, acceso, validacion } = await cargarSeleccion({});
+    const { arbol } = formulario({ nombre: "El Gallo", telefono: "123" });
+    await buscar(arbol, "seleccion-crear-criadero")?.props.onPress();
+
+    expect(validacion.fallar).toHaveBeenCalledWith(["telefono"], [expect.stringContaining("teléfono")]);
+    expect(acceso.crearCriadero).not.toHaveBeenCalled();
   });
 });
 
