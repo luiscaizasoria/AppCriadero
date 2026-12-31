@@ -2,6 +2,16 @@
 
 Registro de sesiones, la entrada más nueva ARRIBA. Reglas: una entrada por sesión (`## AAAA-MM-DD sesión N`, máximo 15 líneas: Hecho con hashes, Decisiones con su motivo, Pendiente y Próximo paso exacto); las entradas anteriores nunca se reescriben; sin URLs, ids de recursos, correos ni secretos (repositorio público). Al pasar de 300 líneas, las antiguas se mueven a `documents/historico/bitacora-AAAA-MM.md` y quedan las 5 últimas. El hook de inicio muestra las 3 más recientes (deben caber en unos 4.500 caracteres). Estado resumido: `documents/estado-actual.md`. Entradas anteriores: `documents/historico/bitacora-2026-12.md` (2026-11-24 a 2026-12-10) y `documents/historico/bitacora-2026-11.md`.
 
+## 2026-12-31 sesión 24
+- Hecho: push hasta `214b7e9`. Versión 1.0.5: ficha PDF rediseñada (`5e795fd`), versión (`f1377e7`) y PDF de ejemplo ficticio (`19c77ae`). Sin cambios de servidor ni despliegues.
+- La 1.0.4 (versionCode 4) está en la prueba interna de Play desde el 2026-12-31. Resultado de Luis: tutorial, Google, registro con campos opcionales y foto inicial OK; la ficha PDF no le gustó.
+- Google resuelto: hacían falta los clientes Android de las tres claves de Play.
+- Pruebas: unitarias 1164/1164 (dos pasadas), integración 308/308. Un build: AAB 1.0.5, versionCode 5, comprobado con aapt2.
+- Revisión: primera RECHAZADO (edad de compradas mostrada como exacta, fechas en UTC, etiquetas de fotos), corregida; segunda APROBADO.
+- Decisión: las edades de aves compradas llevan «(aprox.)»; motivo: su nacimiento se calcula con la edad declarada.
+- Sin comprobar: el PDF generado en un teléfono, compartir y guardar, y el tiempo con 12 fotos.
+- Próximo paso exacto: aprobar el push y subir el versionCode 5 a la prueba interna.
+
 ## 2026-12-31 sesión 23
 - Hecho: push de `6c93c61` y `b603316`. Versión 1.0.4 en `29db72c` (servidor), `ea80dfb` (Google y foto inicial), `ebcbc9b` (formulario) y `6a568b0` (ficha PDF, tutorial).
 - Prueba interna de Play publicada el 2026-12-29 con versionCode 3; tester: solo Luis. Su resultado: registro con correo y código, fotos y borrar cuenta OK; falla «Continuar con Google».

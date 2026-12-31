@@ -4,7 +4,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Rama y reglas de trabajo
 
-- Rama `trabajo/migracion-nube`. Remoto en `b603316` (push del 2026-12-31); locales **sin subir**, pendientes de aprobación de Luis: `29db72c`, `ea80dfb`, `ebcbc9b`, `6a568b0` y el de documentación de la 1.0.4. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
+- Rama `trabajo/migracion-nube`. Remoto en `214b7e9`; locales **sin subir**, pendientes de aprobación de Luis: `5e795fd`, `f1377e7`, `19c77ae` y el de documentación de la 1.0.5. Sin PR ni fusión a `main`. Commit lo hace el orquestador.
 - Expo por túnel en el 8090. Emulador y `/probar smoke|completo` solo a petición.
 - Cloudflare: **siempre `--env test`** para pruebas; `--env production` solo con aprobación. El nivel superior de `api/wrangler.jsonc` apunta a desarrollo. Workers de pruebas y de producción con el código de `29db72c` (rollback disponible); dev sin tocar.
 
@@ -16,18 +16,16 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 - **Riesgo aceptado (Luis):** CPU del borrado sin medir. Sin comprobar: Maestro `106b`, teléfono, borrado desde otro dispositivo.
 - Menores sin corregir: lectura D1 extra por petición; fail-open sin DB; TOCTOU de ms; 403 tardío; varios criaderos.
 
-## Versión 1.0.4 (build hecho, sin subir a Play)
+## Versión 1.0.5 (build hecho, sin subir a Play)
 
-- **Prueba de Luis con la 1.0.3 (versionCode 3) desde la prueba interna de Play:** registro con correo y código, fotos y borrar cuenta OK; falló «Continuar con Google».
-- **Google:** el error salta en el teléfono, antes del Worker. Causa probable: faltaban los clientes Android con las huellas de Play (creados después; ver la bitácora). El cliente web es el mismo en EAS y en el Worker de producción. La 1.0.4 muestra el código real (p. ej. `DEVELOPER_ERROR (10)`). Sin confirmar en el teléfono.
-- **Foto inicial:** ya estaba guardada en la primera evolución; la app la ocultaba. Vale también para aves antiguas creadas con foto. Un ave creada sin foto a la que se le puso con «Editar» no la muestra como inicial.
-- **Formulario:** «Provincia o estado», ciudad y teléfono opcionales; sin correo de contacto; teléfono con selector de país, en E.164. Servidor: `GET /criaderos/:criaderoId` nuevo. **Sin migración.**
-- **Ficha PDF** (`documents/specs/ficha-ave-pdf.md`) y **tutorial guiado** (`documents/specs/tutorial-guiado.md`).
-- Pruebas: typecheck OK; unitarias 1036/1036 (dos pasadas); integración 308/308; `/probar datos` 153/153. Revisión independiente: APROBADO; corregidos una ficha que podía quedar en caché y dos menores.
-- **AAB (EAS, desde `6a568b0`):** 1.0.4, versionCode 4, 64,7 MB, 13 min; EAS lo conserva hasta el 2027-01-30. Mismos permisos que el versionCode 3, `allowBackup=false`, URL y cliente de Google de producción. No ejecutado.
-- Librerías: `expo-print` y `libphonenumber-js`, sin permisos nuevos. **No usar** `react-native-country-select` ni `react-native-international-phone-number`: dependen de un paquete sospechoso sin versión fija.
+- **Prueba de Luis con la 1.0.4 (versionCode 4, en la prueba interna de Play desde el 2026-12-31):** tutorial, «Continuar con Google», registro con campos opcionales y teléfono, y foto inicial OK. No le gustó la ficha PDF. Google quedó resuelto con los clientes Android de las tres claves de Play.
+- **Ficha PDF rediseñada** como certificado de pedigrí (`documents/specs/ficha-ave-pdf.md`; ejemplo ficticio en `documents/publicacion/ficha-ejemplo.pdf`). Solo app: sin cambios de servidor, sin migración y sin despliegues.
+- Pruebas: typecheck OK; unitarias 1164/1164 (dos pasadas); integración 308/308; bundle de Android con variables de producción OK. Dos revisiones independientes: la primera RECHAZADO (edades de compradas, fechas UTC, etiquetas), corregida; la segunda APROBADO.
+- **AAB (EAS, desde `19c77ae`):** 1.0.5, versionCode 5, 64,8 MB, unos 7 min; EAS lo conserva hasta el 2027-01-30. Mismos permisos que antes, `allowBackup=false`, misma clave de firma, URL y cliente de Google de producción. No ejecutado.
+- Pendiente de decidir (Luis): el icono de la app dice «Criadero KIKIRIKIS» y el nombre visible es MiCriadero. Limitación: la última ficha queda en la caché privada si la sesión caduca sola.
+- **No usar** `react-native-country-select` ni `react-native-international-phone-number`: dependen de un paquete sospechoso sin versión fija.
 
-## Producción (EN CURSO; 1.0.3 en prueba interna de Play)
+## Producción (EN CURSO; 1.0.4 en prueba interna de Play)
 
 - Creada en el plan gratuito, sin pago: D1 de producción (`0001`–`0015`), bucket R2 de producción (privado, vacío) y `env.production` en `api/wrangler.jsonc` (`72b7161`): bindings DB y FOTOS, variables, sin bypass ni secretos.
 - Worker de producción desplegado a mano con `--env production`. Los siete secretos están cargados; sus valores no se registran aquí.
@@ -58,7 +56,7 @@ Se carga solo desde `CLAUDE.md` (import). Historial: `documents/bitacora.md`. Ac
 
 ## Próximos pasos
 
-**Siguiente paso exacto:** Luis aprueba el push de los commits locales, sube el AAB versionCode 4 a la prueba interna de Play y prueba todo otra vez, empezando por Google.
+**Siguiente paso exacto:** Luis aprueba el push de los commits locales, sube el AAB versionCode 5 a la prueba interna de Play y prueba la ficha PDF con un ave real.
 
 1. Antes de publicar: dudas abiertas de la sección 9 del plan; ampliar `api/test/config.verificacion-produccion.test.ts`; frase de fotos comprobada en el AAB.
 2. Maestro `102` y `106b`; `RECORD_AUDIO` en el teléfono; prueba de Play; Google fuera de Testing; `/auth/me`, refresh y retiro de SQLite.
