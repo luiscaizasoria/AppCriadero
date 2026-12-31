@@ -2,6 +2,7 @@
   CriaderoRepository,
   CriaderoResumen
 } from "../../src/criaderos/criaderos.repository";
+import type { CriaderoDetalle } from "../../src/criaderos/criaderos.types";
 
 
 export class FakeCriaderoRepository implements CriaderoRepository {
@@ -41,6 +42,25 @@ export class FakeCriaderoRepository implements CriaderoRepository {
   }
 
 
+  /** Criaderos con su propietario; el correo es el de la cuenta. */
+  detalles: (CriaderoDetalle & { userId: string })[] = [];
+
+
+  async getCriaderoDetalle(userId:string, criaderoId:string){
+
+    const fila = this.detalles.find(d => d.id === criaderoId && d.userId === userId);
+
+    if(!fila){
+      return null;
+    }
+
+    const { userId: _propietario, ...detalle } = fila;
+
+    return detalle;
+
+  }
+
+
   async userExistsAndActive(){
     return this.userActive;
   }
@@ -72,12 +92,21 @@ export class FakeCriaderoRepository implements CriaderoRepository {
   }
 
 
+  /** Valores enlazados al INSERT de criaderos, en el orden de sus columnas. */
+  insertCriadero: unknown[] = [];
+
+
   getDb():any{
 
+    const repository = this;
+
     return {
-      prepare(){
+      prepare(sql:string){
         return {
-          bind(){
+          bind(...valores:unknown[]){
+            if(/INSERT INTO criaderos \(/.test(sql)){
+              repository.insertCriadero = valores;
+            }
             return this;
           }
         };

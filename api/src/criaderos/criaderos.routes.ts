@@ -41,6 +41,28 @@ criaderosRouter.get('/', async (c) => {
   }
 });
 
+// GET /api/v1/criaderos/:criaderoId
+criaderosRouter.get('/:criaderoId', async (c) => {
+  const { service } = createCriaderoDependencies(c.env.DB);
+  const user = c.get('user') as AuthUser;
+
+  try {
+    const result = await service.getCriadero(user.id, c.req.param('criaderoId'));
+
+    return c.json(result, result.success ? 200 : 403);
+  } catch (error) {
+    console.error('Error en endpoint GET /criaderos/:criaderoId:', error);
+    return c.json(
+      {
+        success: false,
+        error: 'INTERNAL_ERROR',
+        message: 'Error interno del servidor',
+      },
+      500
+    );
+  }
+});
+
 // POST /api/v1/criaderos
 criaderosRouter.post('/', async (c) => {
   const db = c.env.DB;

@@ -483,4 +483,61 @@ describe("Fotos D1 local (SQLite en memoria)", () => {
 
   });
 
+
+  it("debe mostrar por HTTP la foto de alta en el registro inicial y conservarla tras una evolución con otra foto", async () => {
+
+    const token = await new SignJWT({ email: "fotos-a@test.com" })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(userA)
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode(jwtSecret));
+
+    const env = {
+      DB: db, JWT_SECRET: jwtSecret, FOTOS: bucket, R2_BUCKET_NAME: "bucket-falso",
+      R2_ACCOUNT_ID: "cuentafalsa", R2_ACCESS_KEY_ID: "AKIAFALSA", R2_SECRET_ACCESS_KEY: "secreto-falso"
+    };
+    const base = `/api/v1/criaderos/${criaderoA}`;
+
+    const pedir = async (method: string, ruta: string, contentType: string, body?: BodyInit) => {
+      const r = await app.request(`${base}${ruta}`, {
+        method, headers: { Authorization: `Bearer ${token}`, "Content-Type": contentType }, body
+      }, env);
+      expect(r.ok).toBe(true);
+      return ((await r.json()) as any).data;
+    };
+
+    const subir = (i: number, aveId: string, evolucionId: string, anterior: string) => pedir(
+      "PUT",
+      `/fotos/${fotoId(i)}?${new URLSearchParams({ aveId, evolucionId, fotoAnterior: anterior })}`,
+      "image/jpeg",
+      jpeg() as unknown as BodyInit
+    );
+
+    const alta = await pedir("POST", "/aves", "application/json",
+      JSON.stringify({ codigo: `F-${++n}`, origen: "COMPRADA" }));
+    const aveId = alta.ave.id as string;
+    const evolucion = async () =>
+      (await pedir("GET", `/aves/${aveId}/evolucion`, "application/json")).evolucion as any[];
+
+    await subir(1, aveId, alta.evolucionId, "");
+
+    expect(await evolucion()).toMatchObject([
+      { id: alta.evolucionId, observacion: "Registro inicial", fotoUri: clave(1) }
+    ]);
+
+    const nueva = await pedir("POST", `/aves/${aveId}/evolucion`, "application/json",
+      JSON.stringify({ pesoGramos: 1500, fotoNueva: true }));
+
+    await subir(2, aveId, nueva.evolucionId, clave(1));
+
+    const fotos = Object.fromEntries((await evolucion()).map(e => [e.id, e.fotoUri]));
+
+    expect(fotos).toEqual({ [alta.evolucionId]: clave(1), [nueva.evolucionId]: clave(2) });
+    expect(await foto("aves", aveId)).toBe(clave(2));
+    expect(bucket.deletes).toEqual([]);
+    expect([...bucket.objetos.keys()].sort()).toEqual([clave(1), clave(2)]);
+
+  });
+
 });

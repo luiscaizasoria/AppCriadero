@@ -6,11 +6,28 @@ export interface CreateCriaderoRequest {
   nombre: string;
   descripcion?: string | null;
   pais: string;
-  provincia: string;
-  ciudad: string;
+  provincia?: string | null;
+  ciudad?: string | null;
   direccion?: string | null;
-  telefono: string;
-  correoContacto: string;
+  telefono?: string | null;
+  correoContacto?: string | null;
+}
+
+/** Datos del criadero para el encabezado de la ficha PDF; null en lo no registrado. */
+export interface CriaderoDetalle {
+  id: string;
+  nombre: string;
+  pais: string | null;
+  provincia: string | null;
+  ciudad: string | null;
+  telefono: string | null;
+  /** Correo de la cuenta del propietario (users.email), no correo_contacto. */
+  correoCuenta: string;
+}
+
+export interface GetCriaderoResponse {
+  success: true;
+  data: { criadero: CriaderoDetalle };
 }
 
 export interface CreateCriaderoResponse {

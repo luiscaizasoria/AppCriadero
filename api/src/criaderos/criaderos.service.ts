@@ -8,6 +8,7 @@ import type {
   CreateCriaderoRequest,
   CreateCriaderoResponse,
   ListCriaderosResponse,
+  GetCriaderoResponse,
   ErrorResponse,
 } from './criaderos.types';
 import {
@@ -15,6 +16,11 @@ import {
   generateCatalogoItemId,
   generateConfiguracionId,
 } from './criaderos.repository';
+
+/** Ausente, vacío o solo espacios se guarda como NULL; el resto, tal cual llega. */
+function textoONull(valor: string | null | undefined): string | null {
+  return valor == null || valor.trim() === '' ? null : valor;
+}
 
 export class CriaderoService {
   constructor(private repository: CriaderoRepository) {}
@@ -35,14 +41,53 @@ export class CriaderoService {
     };
   }
 
+  /** Un criadero del usuario; ajeno o inexistente responden lo mismo. */
+  async getCriadero(userId: string, criaderoId: string): Promise<GetCriaderoResponse | ErrorResponse> {
+    const criadero = await this.repository.getCriaderoDetalle(userId, criaderoId);
+
+    if (!criadero) {
+      return {
+        success: false,
+        error: 'FORBIDDEN',
+        message: 'No tiene permisos sobre este criadero',
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        criadero: {
+          id: criadero.id,
+          nombre: criadero.nombre,
+          pais: textoONull(criadero.pais),
+          provincia: textoONull(criadero.provincia),
+          ciudad: textoONull(criadero.ciudad),
+          telefono: textoONull(criadero.telefono),
+          correoCuenta: criadero.correoCuenta,
+        },
+      },
+    };
+  }
+
   async createCriadero(userId: string, request: CreateCriaderoRequest): Promise<CreateCriaderoResponse | ErrorResponse> {
     // Validaciones
-    if (!userId || !request.nombre || !request.pais || !request.provincia ||
-        !request.ciudad || !request.telefono || !request.correoContacto) {
+    if (!userId || !request.nombre || !request.pais) {
       return {
         success: false,
         error: 'VALIDATION_ERROR',
         message: 'Todos los campos requeridos deben estar presentes',
+      };
+    }
+
+    // Tipo de dato de los opcionales (el cuerpo llega sin comprobar)
+    const opcionales: unknown[] = [
+      request.provincia, request.ciudad, request.telefono, request.correoContacto,
+    ];
+    if (opcionales.some((valor) => valor != null && typeof valor !== 'string')) {
+      return {
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'provincia, ciudad, telefono y correoContacto deben ser texto',
       };
     }
 
@@ -96,11 +141,11 @@ export class CriaderoService {
           request.nombre,
           request.descripcion ?? null,
           request.pais,
-          request.provincia,
-          request.ciudad,
+          textoONull(request.provincia),
+          textoONull(request.ciudad),
           request.direccion ?? null,
-          request.telefono,
-          request.correoContacto
+          textoONull(request.telefono),
+          textoONull(request.correoContacto)
         )
       );
 

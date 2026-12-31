@@ -8,6 +8,7 @@ prueba('aislamiento', 'debe dar 403 a A en TODOS los endpoints con el criaderoId
     const B = ctx.sembradoB;
     const f = [403];
     await recorrer('criaderoId ajeno', [
+        ['GET', b, undefined, f],
         ['GET', `${b}/aves`, undefined, f],
         ['GET', `${b}/aves?estado=VENDIDA`, undefined, f],
         ['GET', `${b}/aves/candidatas-padres`, undefined, f],

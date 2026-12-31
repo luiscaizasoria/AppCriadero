@@ -3,6 +3,7 @@
  */
 
 import { v7 as uuidv7 } from 'uuid';
+import type { CriaderoDetalle } from './criaderos.types';
 
 export interface CriaderoResumen {
   id: string;
@@ -12,6 +13,8 @@ export interface CriaderoResumen {
 
 export interface CriaderoRepository {
   listCriaderosByUser(userId: string): Promise<CriaderoResumen[]>;
+  /** null si el criadero no existe, está eliminado o no es del usuario. */
+  getCriaderoDetalle(userId: string, criaderoId: string): Promise<CriaderoDetalle | null>;
   userExistsAndActive(userId: string): Promise<boolean>;
   userOwnsCriadero(userId: string, criaderoId: string): Promise<boolean>;
   getCatalogosByCodigo(codigos: string[]): Promise<Map<string, string>>;
@@ -37,6 +40,25 @@ export class D1CriaderoRepository implements CriaderoRepository {
       .all<CriaderoResumen>();
 
     return result.results;
+  }
+
+  async getCriaderoDetalle(userId: string, criaderoId: string): Promise<CriaderoDetalle | null> {
+    return this.db
+      .prepare(`
+        SELECT
+          c.id,
+          c.nombre,
+          c.pais,
+          c.provincia,
+          c.ciudad,
+          c.telefono,
+          u.email AS correoCuenta
+        FROM criaderos c
+        INNER JOIN users u ON u.id = c.user_id
+        WHERE c.id = ? AND c.user_id = ? AND c.deleted_at IS NULL
+      `)
+      .bind(criaderoId, userId)
+      .first<CriaderoDetalle>();
   }
 
   async userExistsAndActive(userId: string): Promise<boolean> {
