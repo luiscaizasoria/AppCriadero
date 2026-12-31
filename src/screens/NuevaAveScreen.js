@@ -84,6 +84,9 @@ import Pulsable
 import EstadoCarga
     from '../components/EstadoCarga';
 
+import useObjetivoTutorial
+    from '../components/tutorial/objetivosTutorial';
+
 import {
     colors,
     radii,
@@ -317,6 +320,20 @@ export default function NuevaAveScreen({
         );
 
 
+    // Abierta por el tutorial guiado: solo se enseña, no se puede tocar ni guardar.
+    const enTutorial =
+        route?.params?.tutorial === true;
+
+
+    const refFoto =
+        useObjetivoTutorial(
+            enTutorial
+                ? 'nueva-ave-foto'
+                : null,
+            scrollRef
+        );
+
+
     const temporizadorRef =
         useRef(null);
 
@@ -419,6 +436,18 @@ export default function NuevaAveScreen({
 
     const cargarDatos =
         async () => {
+
+            // El tutorial enseña el formulario vacío, sin leer nada.
+            if(enTutorial){
+
+                setCargandoDatos(
+                    false
+                );
+
+                return;
+
+            }
+
 
             try {
 
@@ -858,7 +887,7 @@ export default function NuevaAveScreen({
         async () => {
 
             // Sin doble toque mientras se envía o se muestra el aviso de éxito
-            if (enviandoRef.current) {
+            if (enviandoRef.current || enTutorial) {
 
                 return;
 
@@ -1706,6 +1735,8 @@ export default function NuevaAveScreen({
 
 
                     <View
+                        ref={refFoto}
+                        collapsable={false}
                         style={
                             styles.photoActions
                         }

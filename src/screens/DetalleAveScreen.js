@@ -1,6 +1,7 @@
 import React, {
     useCallback,
     useEffect,
+    useRef,
     useState
 } from 'react';
 
@@ -85,10 +86,31 @@ import {
 } from '../theme';
 
 
+import {
+    USAR_API
+} from '../config/dataSource';
+
+
+import useObjetivoTutorial
+    from '../components/tutorial/objetivosTutorial';
+
+
+import {
+    AVE_EJEMPLO
+} from '../components/tutorial/aveEjemplo';
+
+
+// Ficha en PDF: solo en modo API (excepción aprobada); en SQLite no se carga.
+const FichaPdfAve =
+    USAR_API
+        ? require('../components/FichaPdfAve').default
+        : null;
+
+
 
 export default function DetalleAveScreen({
     route,
-    navigation
+    navigation: navegacion
 }) {
 
 
@@ -97,18 +119,63 @@ export default function DetalleAveScreen({
     } = route.params;
 
 
+    // Ave de ejemplo del tutorial guiado: no consulta nada y sus acciones no abren pantallas.
+    const ejemplo =
+        USAR_API
+        &&
+        route.params.ejemploTutorial === true;
+
+
+    const navigation =
+        ejemplo
+            ? {
+                ...navegacion,
+                navigate: () => {}
+            }
+            : navegacion;
+
+
+    const scrollRef =
+        useRef(null);
+
+
+    const refEvolucion =
+        useObjetivoTutorial(
+            ejemplo ? 'ave-evolucion' : null,
+            scrollRef
+        );
+
+
+    const refCicloVida =
+        useObjetivoTutorial(
+            ejemplo ? 'ave-ciclo-vida' : null,
+            scrollRef
+        );
+
+
+    const refFichaPdf =
+        useObjetivoTutorial(
+            ejemplo ? 'ave-ficha-pdf' : null,
+            scrollRef
+        );
+
+
 
     const [
         ave,
         setAve
-    ] = useState(null);
+    ] = useState(
+        ejemplo
+            ? AVE_EJEMPLO
+            : null
+    );
 
 
 
     const [
         loading,
         setLoading
-    ] = useState(true);
+    ] = useState(!ejemplo);
 
 
     const [
@@ -168,6 +235,13 @@ export default function DetalleAveScreen({
 
     const cargar =
         async () => {
+
+
+            if(ejemplo){
+
+                return;
+
+            }
 
 
             try {
@@ -383,7 +457,26 @@ export default function DetalleAveScreen({
 
         <FondoPantalla>
 
+        {ejemplo ? (
+            <View
+                style={
+                    styles.avisoEjemplo
+                }
+            >
+
+                <Aviso
+                    titulo="Ave de ejemplo"
+                    mensaje="Es solo para el recorrido. No se guarda nada."
+                    duracion={0}
+                    testID="aviso-ave-ejemplo"
+                />
+
+            </View>
+        ) : null}
+
         <ScrollView
+
+            ref={scrollRef}
 
             style={
                 styles.container
@@ -1020,6 +1113,7 @@ export default function DetalleAveScreen({
                                 icono="evolucion"
                                 indice={1}
                                 testID="accion-evolucion-ave"
+                                refObjetivo={refEvolucion}
                                 onPress={() =>
                                     navigation.navigate(
                                         'EvolucionAve',
@@ -1082,6 +1176,7 @@ export default function DetalleAveScreen({
                         icono="cicloVida"
                         indice={1}
                         testID="accion-ciclo-vida"
+                        refObjetivo={refCicloVida}
                         onPress={() =>
                             navigation.navigate(
                                 'CicloVidaAve',
@@ -1132,6 +1227,16 @@ export default function DetalleAveScreen({
 
 
                 </View>
+
+
+                {
+                    USAR_API &&
+                    <FichaPdfAve
+                        aveId={aveId}
+                        ejemplo={ejemplo}
+                        refObjetivo={refFichaPdf}
+                    />
+                }
 
 
             </Tarjeta>
@@ -1407,6 +1512,15 @@ const styles =
             padding:spacing.pantalla,
 
             paddingBottom:40
+
+        },
+
+
+        avisoEjemplo: {
+
+            paddingHorizontal:spacing.pantalla,
+
+            paddingTop:spacing.sm
 
         },
 

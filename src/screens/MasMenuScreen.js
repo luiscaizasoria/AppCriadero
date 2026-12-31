@@ -262,6 +262,24 @@ export default function MasMenuScreen({
                     /* Solo en modo API (excepcion aprobada a la regla de no tocar V1). */
                     USAR_API &&
                     <MasFila
+                        icono="help-circle-outline"
+                        indice={1}
+                        titulo="Ver tutorial de nuevo"
+                        descripcion="Un recorrido guiado por la app"
+                        testID="mas-ver-tutorial"
+                        onPress={() =>
+                            // require diferido: en modo SQLite el tutorial no se carga.
+                            require('../components/tutorial/tutorialControl')
+                                .lanzarTutorial()
+                        }
+                    />
+                }
+
+
+                {
+                    /* Solo en modo API (excepcion aprobada a la regla de no tocar V1). */
+                    USAR_API &&
+                    <MasFila
                         icono="log-out-outline"
                         color={colors.danger}
                         titulo={

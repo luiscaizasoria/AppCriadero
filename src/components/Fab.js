@@ -8,9 +8,11 @@ import Pulsable from './Pulsable';
 // «flotante». Se coloca solo (position absolute, abajo a la derecha); `style` permite subirlo para
 // que no tape la barra inferior o el contenido (se aplicará en C3/C4).
 // Uso: <Fab titulo="Nueva jaula" icono="add" onPress={fn} testID="fab-nueva-jaula" />
-export default function Fab({ titulo, icono = 'add', onPress, testID, accessibilityLabel, style }) {
+// `refObjetivo` (opcional): ref del botón para el tutorial guiado.
+export default function Fab({ titulo, icono = 'add', onPress, testID, accessibilityLabel, style, refObjetivo }) {
     return (
         <Pulsable
+            ref={refObjetivo}
             onPress={onPress}
             testID={testID}
             accessibilityRole="button"

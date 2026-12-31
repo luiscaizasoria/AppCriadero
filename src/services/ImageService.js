@@ -28,6 +28,10 @@ import {
 } from './introduccion/introduccionLogica';
 
 import {
+    borrarFichas
+} from './cuenta/limpiezaCuenta';
+
+import {
     crearMotorFotos
 } from './fotos/motorFotos';
 
@@ -58,6 +62,11 @@ if (motor) {
     motor.iniciar();
 
     registrarMotorFotos(motor);
+
+    // Al cerrar sesión no queda en el teléfono la última ficha PDF.
+    sesion.alCerrarSesionExplicito(
+        () => borrarFichas(FileSystem)
+    );
 
 }
 
@@ -319,7 +328,7 @@ async function prepararFoto(uri) {
 
 // Carga perezosa: hay instalaciones sin el módulo nativo. Se comprueba antes
 // del require porque Metro trata como fatal el fallo al evaluar un módulo.
-function cargarManipulador() {
+export function cargarManipulador() {
 
     try {
 
@@ -341,7 +350,8 @@ function cargarManipulador() {
 }
 
 
-async function accionesDeReduccion(uri) {
+/** Acciones para que el lado mayor no pase de `ladoMaximo` (nunca amplía). */
+export async function accionesDeReduccion(uri, ladoMaximo = LADO_MAXIMO) {
 
     const medidas =
         await new Promise(
@@ -355,7 +365,7 @@ async function accionesDeReduccion(uri) {
 
     if (
         medidas &&
-        Math.max(medidas.width, medidas.height) <= LADO_MAXIMO
+        Math.max(medidas.width, medidas.height) <= ladoMaximo
     ) {
 
         return [];
@@ -366,8 +376,8 @@ async function accionesDeReduccion(uri) {
     return [{
         resize:
             medidas && medidas.height > medidas.width
-                ? { height: LADO_MAXIMO }
-                : { width: LADO_MAXIMO }
+                ? { height: ladoMaximo }
+                : { width: ladoMaximo }
     }];
 
 }
@@ -383,7 +393,7 @@ async function pesaPoco(uri) {
 }
 
 
-async function esJpeg(uri) {
+export async function esJpeg(uri) {
 
     try {
 

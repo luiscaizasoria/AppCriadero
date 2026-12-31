@@ -53,6 +53,7 @@ export const colors = {
     accentText: '#1B1636',
     kinship: '#7B5EA7', // parentesco en Genealogía
     overlay: 'rgba(0,0,0,0.4)',
+    overlayTutorial: 'rgba(27,22,54,0.8)', // oscurecido del tutorial guiado
 
     // Degradados (máx. 2 por pantalla: fondo único + cabecera)
     gradienteCabecera: ['#6D3BD2', '#C2188F'],

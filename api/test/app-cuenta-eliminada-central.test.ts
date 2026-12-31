@@ -141,9 +141,36 @@ describe("app: procesarCuentaEliminada", () => {
     expect(c.deleteAsync).toHaveBeenCalledTimes(1);
     expect((c.deleteAsync.mock.calls[0] as any)[0]).toBe(carpeta("ana"));
     const claves = c.deleteItemAsync.mock.calls.map((x: any) => x[0]);
-    expect(claves).toHaveLength(2);
-    expect(claves.every((k: string) => k.includes("ana"))).toBe(true);
+    expect([...claves].sort()).toEqual([
+      "kikirikis.intro.recorrido.ana",
+      "kikirikis.intro.tarjeta.ana.cri-1",
+      "kikirikis.tutorial.ana",
+    ]);
     expect(c.cuentaEliminada("ana")).toBe(true);
+  });
+
+  it("debe borrar además la carpeta de fichas de la caché cuando hay cacheDirectory", async () => {
+    const h = await cargarModulo("services/cuenta/limpiezaCuenta.js", {
+      reales: /(introduccionLogica|cuentaEliminada)$/,
+    });
+    const fs = {
+      documentDirectory: DOCS,
+      cacheDirectory: "file:///cache/",
+      deleteAsync: vi.fn(async (_ruta: string, _opciones: unknown) => undefined),
+    };
+    const secureStore = { deleteItemAsync: vi.fn(async () => undefined) };
+
+    const resultado = await h.exports.limpiarDatosLocalesCuenta(
+      { sub: "ana", criaderoIds: ["cri-1"] },
+      { fs, secureStore },
+    );
+
+    expect(fs.deleteAsync.mock.calls).toEqual([
+      [carpeta("ana"), { idempotent: true }],
+      ["file:///cache/fichas/", { idempotent: true }],
+      ["file:///cache/Print/", { idempotent: true }],
+    ]);
+    expect(resultado).toEqual({ fotos: true, introduccion: true });
   });
 
   it("debe marcar la cuenta en limpiarDatosLocalesDeLaApp aunque no pase por procesarCuentaEliminada", async () => {

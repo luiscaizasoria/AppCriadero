@@ -6,6 +6,7 @@ import Icono from '../components/Icono';
 import Pulsable from '../components/Pulsable';
 import { colors, radii, shadows, spacing, typography } from '../theme';
 import { obtenerResumenAlertas } from '../repositories/AlertasRepository';
+import useObjetivoTutorial from '../components/tutorial/objetivosTutorial';
 
 // Iconos por pestaña (contorno; relleno cuando está activa).
 const ICONOS = {
@@ -28,6 +29,15 @@ export default function BarraPestanas({ state, descriptors, navigation }) {
     const insets = useSafeAreaInsets();
     const [pendientes, setPendientes] = useState(0);
     const ultimaLectura = useRef(0);
+
+    // Elementos que resalta el tutorial guiado.
+    const objetivos = {
+        Inicio: useObjetivoTutorial('tab-inicio'),
+        Jaulas: useObjetivoTutorial('tab-jaulas'),
+        Aves: useObjetivoTutorial('tab-aves'),
+        Finanzas: useObjetivoTutorial('tab-finanzas'),
+        'Más': useObjetivoTutorial('tab-mas')
+    };
 
     const montada = useRef(true);
 
@@ -98,7 +108,11 @@ export default function BarraPestanas({ state, descriptors, navigation }) {
                         escala={0.95}
                         style={estilos.item}
                     >
-                        <View style={[estilos.capsula, enfocada && estilos.capsulaActiva]}>
+                        <View
+                            ref={objetivos[route.name]}
+                            collapsable={false}
+                            style={[estilos.capsula, enfocada && estilos.capsulaActiva]}
+                        >
                             <View>
                                 <Icono nombre={enfocada ? activo : inactivo} tamano={24} color={color} />
                                 {mostrarInsignia ? (

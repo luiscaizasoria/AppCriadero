@@ -6,12 +6,15 @@
  * Cada paso va en su propio try/catch para que uno que falle no impida el otro.
  *   1. Fotos: borra TODO micriadero/fotos/<cuenta>/ (descargas, fotos propias,
  *      incluidas las no subidas, y pendientes.json).
- *   2. SecureStore: claves del recorrido y de la tarjeta de «Primeros pasos».
+ *      También la última ficha PDF que quede en la caché.
+ *   2. SecureStore: claves del recorrido, del tutorial y de la tarjeta de
+ *      «Primeros pasos».
  */
 
 import {
     claveRecorrido,
-    claveTarjeta
+    claveTarjeta,
+    claveTutorial
 } from '../introduccion/introduccionLogica';
 
 import {
@@ -32,6 +35,30 @@ export function debeLimpiarPorError(err, sub) {
         err?.code === 'ACCOUNT_DELETED' &&
         typeof sub === 'string' &&
         sub.trim() !== ''
+    );
+
+}
+
+
+/** Carpeta de las fichas PDF generadas (fichaAveService.js). */
+export function rutaFichas(cacheDirectory) {
+
+    return `${cacheDirectory}fichas/`;
+
+}
+
+
+/** Borra las fichas PDF y los temporales de expo-print (`Print/`). */
+export async function borrarFichas(fs) {
+
+    await fs.deleteAsync(
+        rutaFichas(fs.cacheDirectory),
+        { idempotent: true }
+    );
+
+    await fs.deleteAsync(
+        `${fs.cacheDirectory}Print/`,
+        { idempotent: true }
     );
 
 }
@@ -81,6 +108,12 @@ export async function limpiarDatosLocalesCuenta(
             { idempotent: true }
         );
 
+        if (fs.cacheDirectory) {
+
+            await borrarFichas(fs);
+
+        }
+
         resultado.fotos = true;
 
     }
@@ -94,6 +127,7 @@ export async function limpiarDatosLocalesCuenta(
 
         const claves = [
             claveRecorrido(sub),
+            claveTutorial(sub),
             ...criaderoIds.map(id => claveTarjeta(sub, id))
         ];
 

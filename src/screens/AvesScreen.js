@@ -71,6 +71,9 @@ import {
 import usePantallaApilada
     from '../navigation/usePantallaApilada';
 
+import useObjetivoTutorial
+    from '../components/tutorial/objetivosTutorial';
+
 import {
     colors,
     radii,
@@ -101,6 +104,12 @@ export default function AvesScreen({
 
     const apilada =
         usePantallaApilada();
+
+    // Botón que resalta el tutorial guiado
+    const refNuevaAve =
+        useObjetivoTutorial(
+            'aves-nueva'
+        );
 
     const [aves, setAves] = useState([]);
     const [tabActual, setTabActual] = useState(
@@ -708,6 +717,7 @@ export default function AvesScreen({
                         titulo="Nueva ave"
                         icono="add"
                         testID="fab-agregar-ave"
+                        refObjetivo={refNuevaAve}
                         onPress={() =>
                             navigation.navigate('NuevaAve')
                         }

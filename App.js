@@ -71,6 +71,18 @@ const AccesoNavigator =
         : null;
 
 
+const TutorialGuiado =
+    USAR_API
+        ? require('./src/components/tutorial/TutorialGuiado').default
+        : null;
+
+
+const navigationRef =
+    USAR_API
+        ? require('./src/components/tutorial/tutorialControl').navigationRef
+        : null;
+
+
 
 
 export default function App() {
@@ -310,6 +322,27 @@ export default function App() {
             );
 
         }
+
+
+        return (
+
+            <TutorialGuiado
+                token={
+                    sesion.token
+                }
+            >
+
+                <NavigationContainer
+                    ref={navigationRef}
+                >
+
+                    <AppNavigator />
+
+                </NavigationContainer>
+
+            </TutorialGuiado>
+
+        );
 
 
     }

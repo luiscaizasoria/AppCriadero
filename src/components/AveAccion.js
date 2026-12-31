@@ -7,9 +7,11 @@ import Pulsable from './Pulsable';
 // Mosaico de acción de la ficha del ave: círculo de icono de color + texto, sobre blanco con borde.
 // Dos por fila (48 %). Alto mínimo 88. Uso:
 // <AveAccion texto="Salud" icono="salud" indice={2} onPress={fn} testID="accion-salud" />
-export default function AveAccion({ texto, icono, indice = 0, onPress, testID }) {
+// `refObjetivo` (opcional): ref del mosaico para el tutorial guiado.
+export default function AveAccion({ texto, icono, indice = 0, onPress, testID, refObjetivo }) {
     return (
         <Pulsable
+            ref={refObjetivo}
             onPress={onPress}
             testID={testID}
             accessibilityRole="button"

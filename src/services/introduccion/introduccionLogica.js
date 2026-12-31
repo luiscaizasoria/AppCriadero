@@ -185,6 +185,14 @@ export function claveTarjeta(sub, criaderoId) {
 }
 
 
+/** Tutorial guiado (services/tutorial): aqui con las demas claves por cuenta. */
+export function claveTutorial(sub) {
+
+    return `kikirikis.tutorial.${identificadorCuenta(sub)}`;
+
+}
+
+
 /**
  * Pasos de la tarjeta a partir del dashboard que Inicio ya carga.
  * Sin datos devuelve null (la tarjeta no se muestra).

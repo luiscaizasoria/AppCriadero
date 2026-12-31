@@ -171,6 +171,22 @@ export async function listarCriaderos() {
 }
 
 
+/**
+ * { id, nombre, pais, provincia, ciudad, telefono, correoCuenta }; los
+ * opcionales sin dato llegan en null. `correoCuenta` es el de la cuenta.
+ */
+export async function obtenerCriadero(criaderoId) {
+
+    const data = await apiFetch(
+        `/api/v1/criaderos/${encodeURIComponent(criaderoId)}`
+    );
+
+    return data.criadero;
+
+}
+
+
+/** Obligatorios: nombre y pais; el resto se envia solo si tiene valor. */
 export async function crearCriadero(datos) {
 
     const data = await apiFetch(
