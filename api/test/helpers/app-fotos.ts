@@ -10,6 +10,8 @@ import { vi } from "vitest";
  */
 
 export const DOCS = "file:///doc/";
+export const CACHE = "file:///cache/";
+export const CARPETA_SAF = "content://carpeta-elegida/";
 export const API = "https://api.test";
 
 const ENTRADA = `
@@ -24,6 +26,7 @@ export * as genealogia from './repositories/GenealogiaRepository.api';
 export * as eliminada from './services/cuenta/cuentaEliminada';
 export * as limpieza from './services/cuenta/limpiezaCuenta';
 export * as introduccion from './services/introduccion/introduccionLogica';
+export * as ficha from './services/fichaAve/fichaAveService';
 `;
 
 const paquetes = new Map<string, Promise<string>>();
@@ -207,7 +210,21 @@ function sistemaDeArchivos(telefono: Telefono, servidor: Servidor) {
 
   return {
     documentDirectory: DOCS,
+    cacheDirectory: CACHE,
     FileSystemUploadType: { BINARY_CONTENT: 0 },
+    StorageAccessFramework: {
+      requestDirectoryPermissionsAsync: vi.fn(
+        async (): Promise<{ granted: boolean; directoryUri?: string }> => ({
+          granted: true,
+          directoryUri: CARPETA_SAF,
+        }),
+      ),
+      createFileAsync: vi.fn(async (dir: string, nombre: string, _tipo: string) => {
+        const ruta = `${dir}${nombre}.pdf`;
+        archivos.set(ruta, Buffer.alloc(0));
+        return ruta;
+      }),
+    },
     async getInfoAsync(ruta: string) {
       const datos = archivos.get(ruta);
       if (datos) return { exists: true, size: datos.length };
@@ -241,13 +258,13 @@ function sistemaDeArchivos(telefono: Telefono, servidor: Servidor) {
       const desde = opciones.position ?? 0;
       return datos.subarray(desde, desde + (opciones.length ?? datos.length)).toString("base64");
     },
-    async writeAsStringAsync(ruta: string, texto: string) {
+    async writeAsStringAsync(ruta: string, texto: string, opciones?: { encoding?: string }) {
       telefono.registro.push({ op: "write", ruta });
       if (telefono.corte) {
         archivos.set(ruta, Buffer.from(texto.slice(0, 10)));
         throw new Error("Cierre brusco");
       }
-      archivos.set(ruta, Buffer.from(texto));
+      archivos.set(ruta, Buffer.from(texto, opciones?.encoding === "base64" ? "base64" : "utf8"));
     },
     async readDirectoryAsync(dir: string) {
       const nombres = new Set(hijos(dir).map((r) => r.slice(dir.length).split("/")[0]));
@@ -282,10 +299,11 @@ function sistemaDeArchivos(telefono: Telefono, servidor: Servidor) {
 export type OpcionesApp = {
   modoApi?: boolean;
   conManipulador?: boolean;
+  conImpresion?: boolean;
 };
 
 export async function abrirApp(telefono: Telefono, servidor: Servidor, opciones: OpcionesApp = {}) {
-  const { modoApi = true, conManipulador = true } = opciones;
+  const { modoApi = true, conManipulador = true, conImpresion = true } = opciones;
   const codigo = await empaquetar(modoApi);
   const fs = sistemaDeArchivos(telefono, servidor);
   const alerta = vi.fn();
@@ -304,6 +322,17 @@ export async function abrirApp(telefono: Telefono, servidor: Servidor, opciones:
     }),
   };
   const selector = {};
+  const impresion = {
+    printToFileAsync: vi.fn(async (_o: { html: string; width: number; height: number }) => {
+      const uri = `${CACHE}Print/temporal.pdf`;
+      telefono.archivos.set(uri, Buffer.from("%PDF-prueba"));
+      return { uri };
+    }),
+  };
+  const compartir = {
+    isAvailableAsync: vi.fn(async () => true),
+    shareAsync: vi.fn(async (_uri: string, _opciones: unknown) => undefined),
+  };
 
   const dobles: Record<string, unknown> = {
     "expo-file-system/legacy": fs,
@@ -316,7 +345,13 @@ export async function abrirApp(telefono: Telefono, servidor: Servidor, opciones:
           medidas.valor ? bien(medidas.valor.width, medidas.valor.height) : mal(),
       },
     },
-    expo: { requireOptionalNativeModule: () => (conManipulador ? {} : null) },
+    // Sin su módulo nativo, expo-print lanza al evaluarse: aquí no tiene doble.
+    ...(conImpresion ? { "expo-print": impresion } : {}),
+    "expo-sharing": compartir,
+    expo: {
+      requireOptionalNativeModule: (nombre: string) =>
+        (nombre === "ExpoPrint" ? conImpresion : conManipulador) ? {} : null,
+    },
     "expo-secure-store": {
       getItemAsync: async (k: string) => telefono.seguro.get(k) ?? null,
       setItemAsync: async (k: string, v: string) => void telefono.seguro.set(k, v),
@@ -355,7 +390,7 @@ export async function abrirApp(telefono: Telefono, servidor: Servidor, opciones:
     fetchFalso,
   );
 
-  return { ...(modulo.exports as any), alerta, manipulador, medidas } as {
+  return { ...(modulo.exports as any), alerta, manipulador, medidas, fs, impresion, compartir } as {
     imagen: any;
     sesion: any;
     aves: any;
@@ -367,6 +402,10 @@ export async function abrirApp(telefono: Telefono, servidor: Servidor, opciones:
     eliminada: any;
     limpieza: any;
     introduccion: any;
+    ficha: any;
+    fs: typeof fs;
+    impresion: typeof impresion;
+    compartir: typeof compartir;
     alerta: typeof alerta;
     manipulador: typeof manipulador;
     medidas: typeof medidas;

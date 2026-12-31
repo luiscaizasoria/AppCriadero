@@ -96,6 +96,12 @@ export function mensajeDeEliminacion(err) {
 
         }
 
+        // Fallos de Google al responder el servidor: con su código estable.
+        case 'INVALID_GOOGLE_TOKEN':
+        case 'GOOGLE_NOT_CONFIGURED':
+        case 'GOOGLE_UNAVAILABLE':
+            return `${err.message || 'No fue posible confirmar con Google.'} Código: ${err.code}`;
+
         default:
             return err?.message || 'No fue posible eliminar la cuenta.';
 

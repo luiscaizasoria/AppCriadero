@@ -14,6 +14,10 @@ import {
     GoogleNoDisponibleError
 } from './googleAuth';
 
+import {
+    describirErrorGoogle
+} from './googleErrores';
+
 
 const MENSAJE_NO_DISPONIBLE =
     'Confirmar con Google no está disponible en esta versión de la app.';
@@ -80,30 +84,30 @@ export async function obtenerIdTokenGoogle() {
     }
     catch (err) {
 
-        const codigo = String(err?.code ?? '');
+        const descripcion =
+            describirErrorGoogle(err, libreria?.statusCodes);
 
-        const cancelado =
-            codigo === String(libreria?.statusCodes?.SIGN_IN_CANCELLED) ||
-            codigo === 'SIGN_IN_CANCELLED' ||
-            codigo === '12501' ||
-            codigo === String(libreria?.statusCodes?.IN_PROGRESS);
-
-        if (cancelado) {
+        if (descripcion.cancelado) {
 
             return null;
 
         }
 
         throw new GoogleNoDisponibleError(
-            'No fue posible abrir Google. Intenta de nuevo.'
+            descripcion.mensaje,
+            descripcion.codigo
         );
 
     }
 
     if (!idToken) {
 
+        const descripcion =
+            describirErrorGoogle({ code: 'SIN_ID_TOKEN' });
+
         throw new GoogleNoDisponibleError(
-            'No fue posible obtener la cuenta de Google. Intenta de nuevo.'
+            descripcion.mensaje,
+            descripcion.codigo
         );
 
     }

@@ -40,7 +40,8 @@ import {
 } from './HuevoRepository.api';
 
 
-async function obtenerEvolucionesAve(
+/** Tambien la usa la ficha en PDF (services/fichaAve). `foto_uri` es la clave. */
+export async function obtenerEvolucionesAve(
     aveId
 ) {
 
@@ -354,10 +355,27 @@ export async function obtenerCicloVidaAve(
                     obtenerTimestamp(
                         b.fecha
                     )
+                    ||
+                    // Con la misma fecha, el registro inicial va primero.
+                    Number(
+                        esRegistroInicial(
+                            b
+                        )
+                    )
+                    -
+                    Number(
+                        esRegistroInicial(
+                            a
+                        )
+                    )
             );
 
 
     let evolucionAnterior =
+        null;
+
+
+    let fotoInicialId =
         null;
 
 
@@ -374,10 +392,32 @@ export async function obtenerCicloVidaAve(
 
 
         if (
-            observacion.toLowerCase()
-            ===
-            'registro inicial'
+            esRegistroInicial(
+                item
+            )
         ) {
+
+            // Excepcion a V1 (solo modo API): la foto del alta tambien se ve.
+            if (
+                item.foto_uri
+                &&
+                evolucionAnterior === null
+            ) {
+
+                fotoInicialId =
+                    `evolucion-${item.id}`;
+
+                eventos.push({
+                    id: fotoInicialId,
+                    tipo: 'EVOLUCION',
+                    fecha: item.fecha,
+                    titulo: 'Registro inicial',
+                    detalle: 'Foto inicial del ave.',
+                    fotoUri: item.foto_uri
+                });
+
+            }
+
 
             evolucionAnterior =
                 item;
@@ -820,6 +860,16 @@ export async function obtenerCicloVidaAve(
             obtenerTimestamp(
                 a.fecha
             )
+            ||
+            // El alta y su foto comparten fecha: de abajo arriba se lee
+            // nacimiento o llegada, alta, foto inicial y lo demas.
+            (
+                fotoInicialId
+                    ? ordenEnEmpate(b, fotoInicialId)
+                        -
+                        ordenEnEmpate(a, fotoInicialId)
+                    : 0
+            )
     );
 
 
@@ -863,6 +913,52 @@ export async function registrarEventoCicloVida({
         throw traducirErrorAve(error);
 
     }
+
+}
+
+
+function esRegistroInicial(
+    evolucion
+) {
+
+    return normalizarTexto(
+        evolucion.observacion
+    )
+        .toLowerCase()
+        ===
+        'registro inicial';
+
+}
+
+
+function ordenEnEmpate(
+    evento,
+    fotoInicialId
+) {
+
+    if (
+        evento.tipo === 'NACIMIENTO'
+        ||
+        evento.tipo === 'LLEGADA'
+    ) {
+
+        return 0;
+
+    }
+
+
+    if (
+        evento.tipo === 'ALTA'
+    ) {
+
+        return 1;
+
+    }
+
+
+    return evento.id === fotoInicialId
+        ? 2
+        : 3;
 
 }
 

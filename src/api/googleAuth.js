@@ -17,16 +17,23 @@ import {
     loginConGoogle
 } from './accesoApi';
 
+import {
+    conCodigo,
+    describirErrorGoogle
+} from './googleErrores';
+
 
 export class GoogleNoDisponibleError extends Error {
 
-    constructor(message) {
+    constructor(message, codigoGoogle = null) {
 
         super(message);
 
         this.name = 'GoogleNoDisponibleError';
 
         this.code = 'GOOGLE_NO_DISPONIBLE';
+
+        this.codigoGoogle = codigoGoogle;
 
     }
 
@@ -55,11 +62,22 @@ const MENSAJES_POR_CODIGO = {
 
 export function mensajeErrorGoogle(err) {
 
-    return (
+    const mensaje =
         MENSAJES_POR_CODIGO[err?.code] ||
         err?.message ||
-        'No fue posible iniciar sesión con Google.'
-    );
+        'No fue posible iniciar sesión con Google.';
+
+    // Los de la libreria ya traen su codigo; sin conexion no aporta nada.
+    if (
+        err?.code === 'NETWORK_ERROR' ||
+        err?.code === 'GOOGLE_NO_DISPONIBLE'
+    ) {
+
+        return mensaje;
+
+    }
+
+    return conCodigo(mensaje, err?.code);
 
 }
 
@@ -141,22 +159,18 @@ export async function iniciarSesionConGoogle() {
 
         }
 
-        const codigo = String(err?.code ?? '');
+        const descripcion =
+            describirErrorGoogle(err, libreria?.statusCodes);
 
-        const cancelado =
-            codigo === String(libreria?.statusCodes?.SIGN_IN_CANCELLED) ||
-            codigo === 'SIGN_IN_CANCELLED' ||
-            codigo === '12501' ||
-            codigo === String(libreria?.statusCodes?.IN_PROGRESS);
-
-        if (cancelado) {
+        if (descripcion.cancelado) {
 
             return false;
 
         }
 
         throw new GoogleNoDisponibleError(
-            'No fue posible abrir el inicio con Google. Intenta de nuevo.'
+            descripcion.mensaje,
+            descripcion.codigo
         );
 
     }
@@ -169,8 +183,12 @@ export async function iniciarSesionConGoogle() {
 
     if (!idToken) {
 
+        const descripcion =
+            describirErrorGoogle({ code: 'SIN_ID_TOKEN' });
+
         throw new GoogleNoDisponibleError(
-            'No fue posible obtener la cuenta de Google. Intenta de nuevo.'
+            descripcion.mensaje,
+            descripcion.codigo
         );
 
     }

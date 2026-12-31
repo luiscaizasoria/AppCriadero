@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { vi } from "vitest";
@@ -13,7 +14,10 @@ export type Nodo = { type: unknown; props: Record<string, any> };
 
 export const porDefecto = (valor: unknown) => ({ __esModule: true, default: valor });
 
-export type Doble = Record<string, unknown>;
+/** Paquete de JavaScript puro instalado en la app (raíz del proyecto), sin sustituir. */
+export const requerirDeLaApp = createRequire(new URL("../../../package.json", import.meta.url));
+
+export type Doble =Record<string, unknown>;
 
 export type Reproduccion = {
   arbol: any;

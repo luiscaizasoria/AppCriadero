@@ -293,7 +293,9 @@ describe("app fotos: lecturas de los demás repositorios", () => {
     expect(evento("e2").detalle).toBe("Fotografía actualizada.");
     expect(evento("e3").detalle).toBe("Se actualizó la evolución del ave.");
     expect(evento("e2").fotoUri).toBeNull();
-    expect(servidor.enlaces().flat()).toEqual([clave("b")]);
+    // La foto inicial también se pide: el «Registro inicial» con foto se muestra.
+    expect(evento("e1").titulo).toBe("Registro inicial");
+    expect(servidor.enlaces().flat().sort()).toEqual([clave("a"), clave("b")]);
   });
 });
 
